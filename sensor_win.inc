@@ -1,0 +1,879 @@
+// Windows support for sensor.cpp. All reads are local to present devices.
+// This file is included in its own translation unit, outside Qt headers.
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#if !defined(_WIN32_WINNT) || (_WIN32_WINNT < 0x0a00)
+#undef _WIN32_WINNT
+#define _WIN32_WINNT 0x0a00
+#endif
+#include <windows.h>
+#include <setupapi.h>
+#include <cfgmgr32.h>
+#include <initguid.h>
+#include <devpkey.h>
+extern "C" {
+#include <hidsdi.h>
+}
+#include "sensor_packets.h"
+#include <cwctype>
+#include <map>
+#include <set>
+
+namespace sensor {
+namespace win {
+using packet::Byte;
+using packet::Controls;
+using packet::List;
+using packet::plausible;
+using packet::pressure;
+using packet::Profile;
+using packet::ratio;
+using packet::State;
+using packet::Text;
+using packet::View;
+using std::map;
+using std::set;
+using std::to_wstring;
+using std::vector;
+
+Text cap(Text s) {
+    for (auto &c : s)
+        c = std::towupper(c);
+    return s;
+}
+Text clean(Text s) {
+    for (auto &c : s)
+        if (c < 32 || (c >= 0x202a && c <= 0x202e) || (c >= 0x2066 && c <= 0x2069))
+            c = L' ';
+    auto i = s.find_first_not_of(L' ');
+    if (i == Text::npos)
+        return {};
+    s = s.substr(i);
+    s.resize(s.find_last_not_of(L' ') + 1);
+    return s;
+}
+Text hex4(unsigned i) {
+    wchar_t b[12];
+    swprintf(b, 12, L"%04X", i & 0xffff);
+    return b;
+}
+Text idOf(Text path) {
+    auto a = path.find(L"VID_"), b = path.find(L"PID_");
+    if (a == Text::npos || b == Text::npos || a + 8 > path.size() || b + 8 > path.size())
+        return {};
+    return path.substr(a + 4, 4) + L":" + path.substr(b + 4, 4);
+}
+Text apparentSerial(Text s) {
+    s = clean(s);
+    if (s.size() < 4 || s.size() > 128 || s.find_first_not_of(L"0 -") == Text::npos ||
+        s.find_first_of(L"&#{}\\/") != Text::npos)
+        return {};
+    auto u = cap(s);
+    if (u == L"UNKNOWN" || u == L"DEFAULT" || u == L"12345678" || u == L"0123456789" || u == L"NONE")
+        return {};
+    return s;
+}
+bool known(View id) {
+    auto vid = id.substr(0, 4);
+    return vid == L"28BD" || vid == L"256C" || vid == L"2FEB" || vid == L"056A" || vid == L"5543" ||
+           vid == L"0531" || id == L"0ED1:7821";
+}
+bool tablet(View id, View name) {
+    if (known(id))
+        return true;
+    Text u = cap(Text(name));
+    for (auto f : {L"BOSTO", L"VEIKK", L"HUION", L"DIGIDRAW", L"UGEE", L"XPPEN", L"XP-PEN", L"XENCELABS",
+                   L"TOURBOX", L"WACOM", L"PEN DISPLAY", L"PEN TABLET", L"GRAPHICS TABLET", L"DRAWING TABLET",
+                   L"DIGITIZER", L"GRAPHIC TABLET", L"TABLET DEVICE"})
+        if (u.find(f) != Text::npos)
+            return true;
+    return false;
+}
+Text label(View id) {
+    if (id == L"0ED1:7821")
+        return L"BOSTO 16HD ?";
+    if (id == L"28BD:0918")
+        return L"XPPen Star G960S Plus";
+    if (id == L"28BD:0202")
+        return L"XPPen ACK05";
+    if (id == L"056A:0331")
+        return L"Wacom ExpressKey Remote";
+    if (id == L"28BD:5202" || id == L"28BD:5203")
+        return L"Xencelabs Quick Keys";
+    if (id == L"2FEB:0009")
+        return L"VEIKK VK430 ?";
+    if (id == L"2FEB:000B")
+        return L"VEIKK Voila L VO1060";
+    if (id.substr(0, 4) == L"2FEB") {
+        for (auto &p : packet::profiles)
+            if (id == p.id)
+                return Text(p.name) + L" ?";
+        return L"VEIKK";
+    }
+    return {};
+}
+Text nodeID(DEVINST node) {
+    wchar_t path[MAX_DEVICE_ID_LEN] = {};
+    return CM_Get_Device_IDW(node, path, MAX_DEVICE_ID_LEN, 0) == CR_SUCCESS ? cap(path) : Text();
+}
+Text attribute(DEVINST node, const DEVPROPKEY &key) {
+    wchar_t val[512] = {};
+    ULONG size = sizeof(val) - 2;
+    DEVPROPTYPE type = 0;
+    return CM_Get_DevNode_PropertyW(node, &key, &type, (BYTE *)val, &size, 0) == CR_SUCCESS &&
+                   type == DEVPROP_TYPE_STRING
+               ? clean(val)
+               : Text();
+}
+Text pathOf(HANDLE device) {
+    UINT n = 0;
+    if (GetRawInputDeviceInfoW(device, RIDI_DEVICENAME, nullptr, &n) != 0 || n < 1 || n > 4096)
+        return {};
+    vector<wchar_t> b(n + 1);
+    return GetRawInputDeviceInfoW(device, RIDI_DEVICENAME, b.data(), &n) == UINT(-1) ? Text() : Text(b.data());
+}
+// Resolve HID collections to the parent USB device or equivalent Bluetooth instance.
+// Never group by VID PID or by product name alone.
+struct Identity {
+    Text key, desc, driver;
+};
+Identity locate(Text path) {
+    Identity r;
+    Text inst = cap(path);
+    auto last = inst.find(L"#{");
+    if (last != Text::npos)
+        inst.resize(last);
+    if (inst.size() > 4 && (inst.substr(0, 4) == L"\\\\?\\" || inst.substr(0, 4) == L"\\??\\"))
+        inst.erase(0, 4);
+    std::replace(inst.begin(), inst.end(), L'#', L'\\');
+    r.key = inst;
+    DEVINST node;
+    if (inst.empty() || CM_Locate_DevNodeW(&node, inst.data(), CM_LOCATE_DEVNODE_NORMAL) != CR_SUCCESS)
+        return r;
+    r.driver = attribute(node, DEVPKEY_Device_DriverDesc);
+    for (int i = 0; i < 10; i++) {
+        auto name = nodeID(node);
+        if (name.empty())
+            break;
+        auto desc = attribute(node, DEVPKEY_Device_BusReportedDeviceDesc);
+        if (!desc.empty())
+            r.desc = desc;
+        if ((name.find(L"USB\\VID_") == 0 && name.find(L"&MI_") == Text::npos) ||
+            name.find(L"BTHENUM\\DEV_") == 0 || name.find(L"BTHLE\\DEV_") == 0) {
+            r.key = name;
+            break;
+        }
+        DEVINST parent;
+        if (CM_Get_Parent(&parent, node, 0) != CR_SUCCESS)
+            break;
+        node = parent;
+    }
+    return r;
+}
+using Devices = map<Text, Device>;
+void usbInventory(Devices &items) {
+    auto set = SetupDiGetClassDevsW(nullptr, L"USB", nullptr, DIGCF_PRESENT | DIGCF_ALLCLASSES);
+    if (set == INVALID_HANDLE_VALUE)
+        return;
+    SP_DEVINFO_DATA info{};
+    info.cbSize = sizeof(info);
+    for (DWORD i = 0; SetupDiEnumDeviceInfo(set, i, &info); ++i) {
+        Text inst = nodeID(info.DevInst);
+        auto id = idOf(inst);
+        if (id.empty() || inst.find(L"&MI_") != Text::npos)
+            continue;
+        auto &d = items[inst];
+        d.key = inst;
+        d.usb = true;
+        d.vidpid = id;
+        d.name = attribute(info.DevInst, DEVPKEY_Device_BusReportedDeviceDesc);
+        if (d.name.empty())
+            d.name = attribute(info.DevInst, DEVPKEY_Device_DeviceDesc);
+        if (d.name.empty())
+            d.name = L"USB " + id;
+        d.driver = attribute(info.DevInst, DEVPKEY_Device_DriverDesc);
+        d.hardware = d.name;
+        d.candidate = tablet(id, d.name);
+        DWORD type = 0, flags = 0;
+        if (SetupDiGetDeviceRegistryPropertyW(set, &info, SPDRP_CAPABILITIES, &type,
+                                              reinterpret_cast<BYTE *>(&flags), sizeof(flags), nullptr) &&
+            (flags & CM_DEVCAP_UNIQUEID))
+            d.serial = d.usbSerial = apparentSerial(inst.substr(inst.rfind(L'\\') + 1));
+    }
+    SetupDiDestroyDeviceInfoList(set);
+}
+struct Endpoint {
+    Text key;
+    HANDLE handle = nullptr;
+    USHORT page = 0, usage = 0;
+    bool digitizer = false, touch = false;
+    int length = 0, pressureMax = -1;
+    vector<BYTE> mem;
+    const Profile *profile = nullptr;
+    const Controls *panel = nullptr;
+    map<int, State> states;
+    PHIDP_PREPARSED_DATA descriptor() {
+        return mem.empty() ? nullptr : reinterpret_cast<PHIDP_PREPARSED_DATA>(mem.data());
+    }
+    void load() {
+        UINT n = 0;
+        if (GetRawInputDeviceInfoW(handle, RIDI_PREPARSEDDATA, nullptr, &n) != 0 || !n || n > 1024 * 256)
+            return;
+        mem.resize(n);
+        if (GetRawInputDeviceInfoW(handle, RIDI_PREPARSEDDATA, mem.data(), &n) == UINT(-1)) {
+            mem.clear();
+            return;
+        }
+        HIDP_CAPS c{};
+        if (HidP_GetCaps(descriptor(), &c) != HIDP_STATUS_SUCCESS) {
+            mem.clear();
+            return;
+        }
+        length = c.InputReportByteLength;
+        HIDP_VALUE_CAPS v{};
+        USHORT count = 1;
+        if (HidP_GetSpecificValueCaps(HidP_Input, 13, 0, 48, &v, &count, descriptor()) == HIDP_STATUS_SUCCESS &&
+            count == 1 && v.LogicalMax > v.LogicalMin)
+            pressureMax = v.LogicalMax;
+    }
+};
+struct Pen {
+    Text key;
+    vector<POINTER_DEVICE_PROPERTY> axes;
+    int x = -1, y = -1, p = -1, battery = -1;
+    void load(HANDLE h) {
+        UINT n = 0;
+        if (!GetPointerDeviceProperties(h, &n, nullptr) || n > 512 || !n)
+            return;
+        vector<POINTER_DEVICE_PROPERTY> all(n);
+        if (!GetPointerDeviceProperties(h, &n, all.data()))
+            return;
+        for (auto &a : all) {
+            if (a.logicalMax <= a.logicalMin)
+                continue;
+            auto pg = a.usagePageId, u = a.usageId;
+            int *index = pg == 1 && u == 48      ? &x
+                         : pg == 1 && u == 49    ? &y
+                         : pg == 13 && u == 48   ? &p
+                         : pg == 13 && u == 0x3b ? &battery
+                                                 : nullptr;
+            if (index && *index < 0) {
+                *index = int(axes.size());
+                axes.push_back(a);
+            }
+        }
+    }
+    double fraction(int i, const LONG *data) const {
+        if (!data || i < 0)
+            return -1.;
+        return ratio(data[i], axes[i].logicalMin, axes[i].logicalMax);
+    }
+};
+Text fwMark(const Device &d) {
+    auto s = cap(d.firmware);
+    if (s.find(L"HUION_") == 0) {
+        auto k = s.find(L'_', 6);
+        if (k == Text::npos || s.size() != k + 7 || s.find_first_not_of(L"0123456789", k + 1) != Text::npos)
+            return {};
+        return s.substr(6, k - 6);
+    }
+    if (d.vidpid == L"2FEB:0009")
+        return s;
+    return {};
+}
+void descriptors(Device &d, const Text &path) {
+    if (path.empty())
+        return;
+    // Query strings with zero desired I/O access. No output or feature reports.
+    HANDLE h = CreateFileW(path.c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+                           FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE)
+        return;
+    wchar_t value[256] = {};
+    if (HidD_GetProductString(h, value, sizeof(value) - 2)) {
+        auto s = clean(value);
+        if (!s.empty() && s != d.hardware) {
+            if (d.hardware.empty())
+                d.hardware = s;
+            if (d.name.empty() || d.name.find(s) == Text::npos)
+                d.name = d.name.empty() ? s : d.name + L" · " + s;
+        }
+    }
+    if (HidD_GetSerialNumberString(h, value, sizeof(value) - 2)) {
+        d.hidSerial=apparentSerial(value);
+        if(!d.hidSerial.empty()) d.serial=d.hidSerial;
+    }
+    int idx = d.vidpid.find(L"256C:") == 0 ? 201 : d.vidpid == L"2FEB:0009" ? 23 : 0;
+    if (idx && d.firmware.empty() && HidD_GetIndexedString(h, idx, value, sizeof(value) - 2))
+        d.firmware = clean(value);
+    CloseHandle(h);
+}
+
+using Endpoints = map<HANDLE, Endpoint>;
+using Pointers = map<HANDLE, Pen>;
+void collectHid(Devices &items, Endpoints &endpoints) {
+    UINT count = 0;
+    if (GetRawInputDeviceList(nullptr, &count, sizeof(RAWINPUTDEVICELIST)) != 0 || count > 4096 || !count)
+        return;
+    vector<RAWINPUTDEVICELIST> list(count);
+    UINT n = GetRawInputDeviceList(list.data(), &count, sizeof(RAWINPUTDEVICELIST));
+    if (n == UINT(-1) || n > list.size())
+        return;
+    list.resize(n);
+    set<Text> queried;
+    for (const auto &entry : list) {
+        if (entry.dwType != RIM_TYPEHID)
+            continue;
+        auto h = entry.hDevice;
+        RID_DEVICE_INFO info{};
+        info.cbSize = sizeof(info);
+        UINT size = sizeof(info);
+        if (GetRawInputDeviceInfoW(h, RIDI_DEVICEINFO, &info, &size) == UINT(-1))
+            continue;
+        auto hid = info.hid;
+        auto pg = hid.usUsagePage, u = hid.usUsage;
+        bool pen = pg == 13 && (u == 1 || u == 2 || u == 0x20);
+        bool touch = pg == 13 && (u == 4 || u == 5);
+        bool pad = (pg == 1 && (u == 7 || u == 8)) || pg == 12 || pg == 13 || pg >= 0xff00;
+        if (!pen && !touch && !pad)
+            continue;
+        Text path = pathOf(h);
+        Identity loc = locate(path);
+        if (loc.key.empty())
+            continue;
+        Text id = hex4(hid.dwVendorId) + L":" + hex4(hid.dwProductId);
+        auto member = items.find(loc.key);
+        if (!pen && !touch && !tablet(id, loc.desc) && (member == items.end() || !member->second.candidate))
+            continue;
+        Device &d = items[loc.key];
+        d.key = loc.key;
+        if (d.vidpid.empty())
+            d.vidpid = id;
+        if (d.name.empty() && !loc.desc.empty())
+            d.name = loc.desc;
+        if (d.hardware.empty())
+            d.hardware = d.name;
+        if ((d.driver.empty() || pen) && !loc.driver.empty())
+            d.driver = loc.driver;
+        if ((pen || known(id) || d.candidate) && queried.insert(loc.key).second)
+            descriptors(d, path);
+        d.hid = true;
+        d.pen |= pen;
+        d.touch |= touch;
+        d.candidate |= pen || tablet(id, d.name);
+        if (d.name.empty())
+            d.name = (pen ? L"HID digitizer " : touch ? L"HID touch " : L"HID ") + id;
+        if (touch)
+            continue;
+        auto &a = endpoints[h];
+        a.handle = h;
+        a.key = d.key;
+        a.page = pg;
+        a.usage = u;
+        a.digitizer = pen;
+        a.load();
+        Text tag = fwMark(d);
+        a.profile = packet::identify(id, a.length, tag);
+        a.panel = packet::controlLayout(id, a.length, tag);
+        if (a.profile) {
+            auto &p = *a.profile;
+            d.pen = true;
+            packet::noteProfile(d, p);
+            d.controls |= p.buttons > 0;
+        }
+        if (a.pressureMax > 0 && pen)
+            d.pressureMax = a.pressureMax;
+        d.direct |= pen || a.profile;
+        d.controls |= bool(a.panel) || (!pen && pad);
+    }
+}
+void collectPointers(Devices &items, Endpoints &hid, Pointers &pointers) {
+    UINT n = 0;
+    if (!GetPointerDevices(&n, nullptr) || n > 512 || !n)
+        return;
+    vector<POINTER_DEVICE_INFO> list(n);
+    if (!GetPointerDevices(&n, list.data()) || n > list.size())
+        return;
+    list.resize(n);
+    for (auto &item : list) {
+        auto type = item.pointerDeviceType;
+        bool pen = type == POINTER_DEVICE_TYPE_INTEGRATED_PEN || type == POINTER_DEVICE_TYPE_EXTERNAL_PEN;
+        if (!pen && type != POINTER_DEVICE_TYPE_TOUCH)
+            continue;
+        HANDLE h = item.device;
+        if (!h)
+            continue;
+        Text product = clean(item.productString);
+        auto raw = hid.find(h);
+        auto bound = raw != hid.end() ? raw->second.key : locate(pathOf(h)).key;
+        // A pointer-only endpoint cannot safely be paired by model name with a
+        // USB interface. Keep a separate selection when Windows gives no link.
+        if (bound.empty())
+            bound = L"POINTER:" + to_wstring(reinterpret_cast<uintptr_t>(h));
+        Device &d = items[bound];
+        d.key = bound;
+        if (d.name.empty())
+            d.name = product.empty() ? (pen ? L"Windows Ink" : L"Windows Touch") : product;
+        if (d.hardware.empty())
+            d.hardware = product;
+        d.ink |= pen;
+        d.pen |= pen;
+        d.candidate |= pen;
+        d.touch |= !pen;
+        auto &p = pointers[h];
+        p.key = d.key;
+        p.load(h);
+        if (pen && p.p >= 0)
+            d.pointerPressureMax = p.axes[p.p].logicalMax;
+    }
+}
+struct Field {
+    int v = 0, lo = 0, hi = 0;
+    bool absolute = false, present = false;
+    double fraction() const { return present ? ratio(v, lo, hi) : -1.; }
+};
+struct Report {
+    PHIDP_PREPARSED_DATA pp;
+    PCHAR data;
+    ULONG length;
+    Field field(USHORT pg, USHORT u) {
+        if (!pp)
+            return {};
+        HIDP_VALUE_CAPS c{};
+        USHORT n = 1;
+        ULONG val = 0;
+        if (HidP_GetSpecificValueCaps(HidP_Input, pg, 0, u, &c, &n, pp) != HIDP_STATUS_SUCCESS || n != 1 ||
+            c.LogicalMax <= c.LogicalMin || !c.BitSize || c.BitSize > 32)
+            return {};
+        if (HidP_GetUsageValue(HidP_Input, pg, c.LinkCollection, u, &val, pp, data, length) != HIDP_STATUS_SUCCESS)
+            return {};
+        if (c.LogicalMin < 0 && c.BitSize < 32 && (val & (1u << (c.BitSize - 1))))
+            val |= ~0u << c.BitSize;
+        int v = static_cast<LONG>(val);
+        if (!plausible(v, c.LogicalMin, c.LogicalMax))
+            return {};
+        return {v, int(c.LogicalMin), int(c.LogicalMax), bool(c.IsAbsolute), true};
+    }
+    vector<USAGE> usages(USHORT pg, bool &valid) {
+        if (!pp) {
+            valid = false;
+            return {};
+        }
+        USAGE u[128];
+        ULONG n = 128;
+        valid = HidP_GetUsages(HidP_Input, pg, 0, u, &n, pp, data, length) == HIDP_STATUS_SUCCESS && n <= 128;
+        if (!valid)
+            return {};
+        return {u, u + n};
+    }
+    bool direct(Event &e) {
+        auto x = field(1, 48), y = field(1, 49);
+        if (!x.present || !x.absolute || !y.present || !y.absolute)
+            return false;
+        e.pen = true;
+        e.x = x.fraction();
+        e.y = y.fraction();
+        auto battery = field(13, 0x3b);
+        if (battery.present && battery.fraction() >= 0)
+            e.battery = int(battery.fraction() * 100 + .5);
+        auto p = field(13, 48);
+        if (p.present && p.lo >= 0)
+            pressure(e, p.v, p.lo, p.hi, true);
+        bool valid = false;
+        auto digitizer = usages(13, valid);
+        for (auto u : digitizer) {
+            e.contact |= u == 0x42 || u == 0x45;
+            e.side |= u == 0x44;
+            e.side2 |= u == 0x5a;
+            e.eraser |= u == 0x45 || u == 0x3c;
+        }
+        if (!valid && e.pressure < 0)
+            return false;
+        e.contact |= e.pressure > 0;
+        auto tilt = [this](USHORT u) {
+            LONG deg = 0;
+            if (HidP_GetScaledUsageValue(HidP_Input, 13, 0, u, &deg, pp, data, length) == HIDP_STATUS_SUCCESS &&
+                deg >= -90 && deg <= 90)
+                return int(deg);
+            return INT_MIN;
+        };
+        e.tiltX = tilt(61);
+        e.tiltY = tilt(62);
+        e.signalName = L"Digitizer HID";
+        return true;
+    }
+    void generic(State &s, List &out) {
+        bool valid = false;
+        auto buttons = usages(9, valid);
+        if (valid) {
+            uint64_t mask = 0;
+            for (auto u : buttons)
+                if (u && u <= 64)
+                    mask |= uint64_t(1) << (u - 1);
+            s.buttons(out, mask, L"HID usage", false);
+        }
+        for (auto u : {55, 56}) {
+            Field d = field(1, u);
+            if (d.present && !d.absolute && d.v >= -4096 && d.v <= 4096)
+                State::wheel(out, d.v, 1, u == 55 ? L"HID Dial" : L"HID Wheel", false);
+        }
+    }
+};
+// Legacy Neo has a TourBox-labelled HID device and a separate silicon
+// bridge. A lone CP210x port is NEVER treated as a controller.
+struct Neo {
+    Text device, port;
+    HANDLE handle = INVALID_HANDLE_VALUE;
+    HWND owner = nullptr;
+    UINT_PTR clock = 0;
+    State state;
+
+    static DEVINST parentOf(Text key) {
+        DEVINST node = 0, parent = 0;
+        if (CM_Locate_DevNodeW(&node, key.data(), CM_LOCATE_DEVNODE_NORMAL) != CR_SUCCESS)
+            return 0;
+        return CM_Get_Parent(&parent, node, 0) == CR_SUCCESS ? parent : 0;
+    }
+    void detect(Devices &devices) {
+        Text next, com;
+        for (auto &item : devices) {
+            auto &d = item.second;
+            if (d.vidpid != L"0483:5710" || cap(d.name).find(L"TOURBOX") == Text::npos)
+                continue;
+            auto parent = parentOf(d.key);
+            if (!parent)
+                continue;
+            vector<Text> siblings;
+            for (const auto &other : devices)
+                if (other.second.vidpid == L"10C4:EA60" && parentOf(other.first) == parent)
+                    siblings.push_back(other.first);
+            if (siblings.size() != 1)
+                continue;
+            DEVINST serial = 0;
+            if (CM_Locate_DevNodeW(&serial, siblings[0].data(), CM_LOCATE_DEVNODE_NORMAL) != CR_SUCCESS)
+                continue;
+            const auto title = cap(attribute(serial, DEVPKEY_Device_FriendlyName));
+            auto start = title.rfind(L"(COM");
+            if (start == Text::npos || title.back() != L')')
+                continue;
+            auto digits = title.substr(start + 4, title.size() - start - 5);
+            if (digits.empty() || digits.size() > 4 || digits.find_first_not_of(L"0123456789") != Text::npos)
+                continue;
+            if (!next.empty()) {
+                next.clear();
+                com.clear();
+                break;
+            }
+            next = d.key;
+            com = L"\\\\.\\COM" + digits;
+        }
+        if (next != device || com != port)
+            close();
+        device = next;
+        port = com;
+        if (!device.empty()) {
+            auto &d = devices.at(device);
+            d.name = L"TourBox Neo";
+            d.controls = d.candidate = d.direct = true;
+        }
+    }
+    void close() {
+        if (clock)
+            KillTimer(owner, clock);
+        clock = 0;
+        if (handle != INVALID_HANDLE_VALUE)
+            CloseHandle(handle);
+        handle = INVALID_HANDLE_VALUE;
+        state = State();
+    }
+    void open(HWND window, const Text &chosen, bool optedIn) {
+        if (!window || !optedIn || port.empty() || chosen != device || GetForegroundWindow() != window) {
+            close();
+            return;
+        }
+        if (handle != INVALID_HANDLE_VALUE && owner == window)
+            return;
+        close();
+        owner = window;
+        handle =
+            CreateFileW(port.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (handle == INVALID_HANDLE_VALUE)
+            return;
+        COMMTIMEOUTS timeout{};
+        timeout.ReadIntervalTimeout = MAXDWORD;
+        DCB config{};
+        config.DCBlength = sizeof config;
+        if (!GetCommState(handle, &config)) {
+            close();
+            return;
+        }
+        config.BaudRate = CBR_115200;
+        config.ByteSize = 8;
+        config.Parity = NOPARITY;
+        config.StopBits = ONESTOPBIT;
+        config.fOutX = config.fInX = config.fParity = FALSE;
+        config.fBinary = TRUE;
+        if (!SetCommState(handle, &config) || !SetCommTimeouts(handle, &timeout)) {
+            close();
+            return;
+        }
+        clock = SetTimer(owner, reinterpret_cast<UINT_PTR>(this), 16, nullptr);
+        if (!clock)
+            close();
+    }
+    void tick(List &out, MSG &msg) {
+        if (handle == INVALID_HANDLE_VALUE || msg.wParam != clock || msg.hwnd != owner)
+            return;
+        BYTE b[128];
+        DWORD n = 0;
+        if (!ReadFile(handle, b, sizeof(b), &n, nullptr)) {
+            close();
+            return;
+        }
+        for (DWORD i = 0; i < n; i++)
+            packet::neo(state, out, b[i]);
+        for(auto &e : out) e.time=msg.time;
+    }
+    ~Neo() { close(); }
+};
+} // namespace win
+using namespace win;
+struct Engine::Impl {
+    HWND hwnd = nullptr;
+    Text current;
+    Neo neo;
+    Devices devices;
+    Endpoints hid;
+    Pointers pointers;
+    bool request = false, direct = false;
+    set<std::pair<USHORT, USHORT>> registrations;
+    void clear() {
+        for (auto &it : hid)
+            it.second.states.clear();
+    }
+    void subscribe() {
+        neo.open(hwnd, current, request);
+        auto device = devices.find(current);
+        direct = request || (device != devices.end() && !device->second.ink);
+        set<std::pair<USHORT, USHORT>> wanted;
+        if (hwnd && device != devices.end()) {
+            for (auto &item : hid) {
+                auto &a = item.second;
+                if (a.key == current && a.page && a.usage)
+                    wanted.emplace(a.page, a.usage);
+            }
+        }
+        for (auto i = registrations.begin(); i != registrations.end();) {
+            if (wanted.count(*i)) {
+                ++i;
+                continue;
+            }
+            RAWINPUTDEVICE r{i->first, i->second, RIDEV_REMOVE, nullptr};
+            RegisterRawInputDevices(&r, 1, sizeof(r));
+            i = registrations.erase(i);
+        }
+        for (auto &item : wanted)
+            if (!registrations.count(item)) {
+                RAWINPUTDEVICE r{item.first, item.second, 0, hwnd};
+                if (RegisterRawInputDevices(&r, 1, sizeof(r)))
+                    registrations.insert(item);
+            }
+    }
+    void pointer(List &out, const MSG &msg) {
+        UINT id = GET_POINTERID_WPARAM(msg.wParam);
+        POINTER_INFO pi{};
+        if (!GetPointerInfo(id, &pi))
+            return;
+        auto it = pointers.find(pi.sourceDevice);
+        if (it == pointers.end() || it->second.key != current)
+            return;
+        Pen &p = it->second;
+        Event e;
+        e.time = pi.dwTime;
+        e.pointerId = int(id);
+        e.screenX = pi.ptPixelLocation.x;
+        e.screenY = pi.ptPixelLocation.y;
+        e.cancelled = pi.pointerFlags & POINTER_FLAG_CANCELED;
+        e.contact = !e.cancelled && msg.message != WM_POINTERUP && (pi.pointerFlags & POINTER_FLAG_INCONTACT);
+        if (pi.pointerType == PT_TOUCH) {
+            e.touch = true;
+            out.push_back(e);
+            return;
+        }
+        if (pi.pointerType != PT_PEN || direct)
+            return;
+        e.pen = true;
+        if (e.cancelled) {
+            out.push_back(e);
+            return;
+        }
+        POINTER_PEN_INFO data{};
+        if (!GetPointerPenInfo(id, &data))
+            return;
+        e.side = bool(data.penFlags & PEN_FLAG_BARREL);
+        e.eraser = bool(data.penFlags & (PEN_FLAG_INVERTED | PEN_FLAG_ERASER));
+        if (data.penMask & PEN_MASK_TILT_X)
+            e.tiltX = data.tiltX;
+        if (data.penMask & PEN_MASK_TILT_Y)
+            e.tiltY = data.tiltY;
+        LONG values[4] = {};
+        if (!p.axes.empty() && GetRawPointerDeviceData(id, 1, UINT(p.axes.size()), p.axes.data(), values)) {
+            auto x = p.fraction(p.x, values), y = p.fraction(p.y, values);
+            auto level = p.fraction(p.battery, values);
+            if (level >= 0)
+                e.battery = int(level * 100 + .5);
+            if (x >= 0 && y >= 0) {
+                e.x = x;
+                e.y = y;
+            }
+            if (p.p >= 0) {
+                auto &a = p.axes[p.p];
+                if (a.logicalMin >= 0)
+                    pressure(e, values[p.p], a.logicalMin, a.logicalMax, true);
+            }
+        }
+        if (e.pressure < 0 && (data.penMask & PEN_MASK_PRESSURE))
+            pressure(e, int(data.pressure), 0, 1024, false);
+        e.signalName = e.raw ? L"Pointer HID" : L"Windows Ink";
+        out.push_back(e);
+    }
+    void raw(List &out, const MSG &msg) {
+        auto h = reinterpret_cast<HRAWINPUT>(msg.lParam);
+        RAWINPUTHEADER header{};
+        UINT cb = sizeof(header);
+        if (GetRawInputData(h, RID_HEADER, &header, &cb, sizeof(header)) != sizeof(header) ||
+            header.dwType != RIM_TYPEHID || header.dwSize < sizeof(RAWINPUTHEADER) + 8 ||
+            header.dwSize > 1024 * 1024)
+            return;
+        auto it = hid.find(header.hDevice);
+        if (it == hid.end() || it->second.key != current)
+            return;
+        auto &ep = it->second;
+        auto &dev = devices.at(current);
+        cb = header.dwSize;
+        vector<BYTE> bytes(cb);
+        if (GetRawInputData(h, RID_INPUT, bytes.data(), &cb, sizeof(header)) != header.dwSize)
+            return;
+        auto &pkt = reinterpret_cast<RAWINPUT *>(bytes.data())->data.hid;
+        auto size = pkt.dwSizeHid;
+        if (!size || size > 65535 || pkt.dwCount > 4096 ||
+            pkt.dwCount > (bytes.data() + bytes.size() - pkt.bRawData) / size)
+            return;
+        for (DWORD j = 0; j < pkt.dwCount; j++) {
+            BYTE *b = pkt.bRawData + size * j;
+            auto &s = ep.states[b[0]];
+            if (packet::remote(s, out, dev.vidpid, fwMark(dev), b, int(size)))
+                continue;
+            if (ep.panel && packet::panel(s, out, *ep.panel, b, int(size)))
+                continue;
+            Report r{ep.descriptor(), reinterpret_cast<PCHAR>(b), size};
+            if (ep.profile && packet::vendor(s, out, *ep.profile, b, int(size), direct && !ep.digitizer))
+                continue;
+            if (ep.digitizer && direct) {
+                Event e;
+                if (r.direct(e)) {
+                    s.pen(out, e);
+                    continue;
+                }
+                if (ep.profile && packet::vendor(s, out, *ep.profile, b, int(size), true))
+                    continue;
+            }
+            if (!ep.digitizer)
+                r.generic(s, out);
+        }
+        const auto tag=fwMark(dev);
+        for (auto &e : out) {
+            e.time = msg.time;
+            if(e.mapped) {
+                e.reportLength=int(size);
+                e.reportId=dev.vidpid;
+                e.reportTag=tag;
+            }
+        }
+    }
+};
+
+Engine::Engine() : p(new Impl) {
+}
+Engine::~Engine() {
+    p->hwnd = nullptr;
+    p->subscribe();
+}
+void Engine::attach(void *hwnd) {
+    if (hwnd == p->hwnd)
+        return;
+    p->hwnd = nullptr;
+    p->subscribe();
+    p->hwnd = static_cast<HWND>(hwnd);
+    p->subscribe();
+}
+vector<Device> Engine::scan() {
+    Devices next;
+    Endpoints raw;
+    Pointers pens;
+    usbInventory(next);
+    collectHid(next, raw);
+    collectPointers(next, raw, pens);
+    p->neo.detect(next);
+    vector<Device> result;
+    for (auto &it : next) {
+        auto &d = it.second;
+        // A matched report signature is more specific than the VID:PID fallback.
+        Text model = d.profileName.empty() ? label(d.vidpid) : Text();
+        auto tag = fwMark(d);
+        if (tag == L"T21H")
+            model = L"Huion Keydial Mini K20";
+        if (cap(d.firmware).find(L"TURING_T253") == 0)
+            model = L"DigiDraw KeyDial K30";
+        if (!model.empty() && cap(d.name).find(cap(model)) == Text::npos)
+            d.name = model + (d.name.empty() ? Text() : L" · " + d.name);
+        result.push_back(d);
+    }
+    p->devices.swap(next);
+    p->hid.swap(raw);
+    p->pointers.swap(pens);
+    if (!p->devices.count(p->current))
+        p->current.clear();
+    p->subscribe();
+    return result;
+}
+void Engine::select(const std::wstring &key, bool direct) {
+    if (key != p->current || direct != p->request)
+        p->clear();
+    p->current = p->devices.count(key) ? key : Text();
+    p->request = direct;
+    p->subscribe();
+}
+vector<Event> Engine::events(void *nativeMsg) {
+    List out;
+    if (!nativeMsg || !p->hwnd || p->current.empty())
+        return out;
+    auto &msg = *static_cast<MSG *>(nativeMsg);
+    if (!p->neo.device.empty() && p->request && p->current == p->neo.device) {
+        if (msg.message == WM_ACTIVATEAPP || msg.message == WM_SETFOCUS)
+            p->neo.open(p->hwnd, p->current, msg.message == WM_SETFOCUS || msg.wParam != 0);
+        if (msg.message == WM_TIMER) {
+            if (GetForegroundWindow() == p->hwnd)
+                p->neo.tick(out, msg);
+            return out;
+        }
+    }
+    if (msg.message == WM_KILLFOCUS || msg.message == WM_CANCELMODE ||
+        (msg.message == WM_ACTIVATEAPP && !msg.wParam)) {
+        p->clear();
+        return out;
+    }
+    if (msg.message != WM_POINTERUP && msg.message != WM_POINTERDOWN && msg.message != WM_POINTERUPDATE &&
+        msg.message != WM_INPUT)
+        return out;
+    if (GetForegroundWindow() != p->hwnd)
+        return out;
+    if (msg.message == WM_INPUT) {
+        if (GET_RAWINPUT_CODE_WPARAM(msg.wParam) == RIM_INPUT)
+            p->raw(out, msg);
+    } else
+        p->pointer(out, msg);
+    return out;
+}
+} // namespace sensor

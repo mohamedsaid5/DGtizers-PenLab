@@ -1,0 +1,1377 @@
+{
+  "huion": [
+    {
+      "pid": 96,
+      "index": 147,
+      "format": 3,
+      "maxX": 53340,
+      "maxY": 33340,
+      "maxPressure": 8191,
+      "keys": 6,
+      "firmware": "T216"
+    },
+    {
+      "pid": 97,
+      "index": 144,
+      "format": 3,
+      "maxX": 69088,
+      "maxY": 43180,
+      "maxPressure": 8191,
+      "keys": 6,
+      "firmware": "T209"
+    },
+    {
+      "pid": 100,
+      "index": 150,
+      "format": 2,
+      "maxX": 50800,
+      "maxY": 31750,
+      "maxPressure": 8191,
+      "keys": 8,
+      "firmware": "T184"
+    },
+    {
+      "pid": 100,
+      "index": 143,
+      "format": 2,
+      "maxX": 55880,
+      "maxY": 34925,
+      "maxPressure": 8191,
+      "keys": 10,
+      "firmware": "T191"
+    },
+    {
+      "pid": 100,
+      "index": 1,
+      "format": 2,
+      "maxX": 50800,
+      "maxY": 31750,
+      "maxPressure": 8191,
+      "keys": 12,
+      "firmware": "T194"
+    },
+    {
+      "pid": 100,
+      "index": 137,
+      "format": 2,
+      "maxX": 32004,
+      "maxY": 19812,
+      "maxPressure": 8191,
+      "keys": 6,
+      "firmware": "T19g"
+    },
+    {
+      "pid": 100,
+      "index": 139,
+      "format": 2,
+      "maxX": 44199,
+      "maxY": 27599,
+      "maxPressure": 8191,
+      "keys": 4,
+      "firmware": "T19h"
+    },
+    {
+      "pid": 100,
+      "index": 138,
+      "format": 2,
+      "maxX": 55880,
+      "maxY": 34920,
+      "maxPressure": 8191,
+      "keys": 6,
+      "firmware": "T19k"
+    },
+    {
+      "pid": 100,
+      "index": 35,
+      "format": 2,
+      "maxX": 50800,
+      "maxY": 31750,
+      "maxPressure": 8191,
+      "keys": 12,
+      "firmware": "T205"
+    },
+    {
+      "pid": 100,
+      "index": 41,
+      "format": 1,
+      "maxX": 21200,
+      "maxY": 13200,
+      "maxPressure": 8191,
+      "keys": 0,
+      "firmware": "T210"
+    },
+    {
+      "pid": 100,
+      "index": 142,
+      "format": 2,
+      "maxX": 40640,
+      "maxY": 25400,
+      "maxPressure": 8191,
+      "keys": 8,
+      "firmware": "T211"
+    },
+    {
+      "pid": 100,
+      "index": 141,
+      "format": 2,
+      "maxX": 50800,
+      "maxY": 31760,
+      "maxPressure": 8191,
+      "keys": 8,
+      "firmware": "T212"
+    },
+    {
+      "pid": 100,
+      "index": 30,
+      "format": 1,
+      "maxX": 24384,
+      "maxY": 15238,
+      "maxPressure": 8191,
+      "keys": 4,
+      "firmware": "T217"
+    },
+    {
+      "pid": 100,
+      "index": 142,
+      "format": 2,
+      "maxX": 40640,
+      "maxY": 25400,
+      "maxPressure": 8191,
+      "keys": 8,
+      "firmware": "T224"
+    },
+    {
+      "pid": 100,
+      "index": 141,
+      "format": 2,
+      "maxX": 50800,
+      "maxY": 31760,
+      "maxPressure": 8191,
+      "keys": 8,
+      "firmware": "T229"
+    },
+    {
+      "pid": 100,
+      "index": 145,
+      "format": 2,
+      "maxX": 44200,
+      "maxY": 27600,
+      "maxPressure": 8191,
+      "keys": 8,
+      "firmware": "T22d"
+    },
+    {
+      "pid": 102,
+      "index": 26,
+      "format": 2,
+      "maxX": 32000,
+      "maxY": 20000,
+      "maxPressure": 8191,
+      "keys": 6,
+      "firmware": "T21j"
+    },
+    {
+      "pid": 103,
+      "index": 32,
+      "format": 2,
+      "maxX": 44200,
+      "maxY": 27600,
+      "maxPressure": 8191,
+      "keys": 11,
+      "firmware": "T21k"
+    },
+    {
+      "pid": 104,
+      "index": 44,
+      "format": 2,
+      "maxX": 53340,
+      "maxY": 33340,
+      "maxPressure": 8191,
+      "keys": 11,
+      "firmware": "T21m"
+    },
+    {
+      "pid": 109,
+      "index": 62,
+      "format": 3,
+      "maxX": 53580,
+      "maxY": 33640,
+      "maxPressure": 8191,
+      "keys": 4,
+      "firmware": "M171"
+    },
+    {
+      "pid": 109,
+      "index": 204,
+      "format": 2,
+      "maxX": 58752,
+      "maxY": 33048,
+      "maxPressure": 8191,
+      "keys": 4,
+      "firmware": "M182"
+    },
+    {
+      "pid": 109,
+      "index": 202,
+      "format": 3,
+      "maxX": 68840,
+      "maxY": 38720,
+      "maxPressure": 8191,
+      "keys": 6,
+      "firmware": "M183"
+    },
+    {
+      "pid": 109,
+      "index": 222,
+      "format": 2,
+      "maxX": 58752,
+      "maxY": 33048,
+      "maxPressure": 8191,
+      "keys": 10,
+      "firmware": "M19f"
+    },
+    {
+      "pid": 109,
+      "index": 218,
+      "format": 3,
+      "maxX": 95352,
+      "maxY": 53645,
+      "maxPressure": 8191,
+      "keys": 0,
+      "firmware": "M19g"
+    },
+    {
+      "pid": 109,
+      "index": 221,
+      "format": 3,
+      "maxX": 68840,
+      "maxY": 38720,
+      "maxPressure": 8191,
+      "keys": 10,
+      "firmware": "M19s"
+    },
+    {
+      "pid": 109,
+      "index": 208,
+      "format": 3,
+      "maxX": 95328,
+      "maxY": 53622,
+      "maxPressure": 8191,
+      "keys": 0,
+      "firmware": "M19t"
+    },
+    {
+      "pid": 109,
+      "index": 201,
+      "format": 3,
+      "maxX": 68840,
+      "maxY": 38720,
+      "maxPressure": 8191,
+      "keys": 0,
+      "firmware": "M202"
+    },
+    {
+      "pid": 109,
+      "index": 207,
+      "format": 3,
+      "maxX": 105370,
+      "maxY": 59270,
+      "maxPressure": 8191,
+      "keys": 0,
+      "firmware": "M205"
+    },
+    {
+      "pid": 109,
+      "index": 197,
+      "format": 3,
+      "maxX": 105370,
+      "maxY": 59270,
+      "maxPressure": 8191,
+      "keys": 0,
+      "firmware": "M207"
+    },
+    {
+      "pid": 109,
+      "index": 222,
+      "format": 2,
+      "maxX": 58752,
+      "maxY": 33048,
+      "maxPressure": 8191,
+      "keys": 10,
+      "firmware": "M20h"
+    },
+    {
+      "pid": 109,
+      "index": 78,
+      "format": 3,
+      "maxX": 69926,
+      "maxY": 39333,
+      "maxPressure": 8191,
+      "keys": 8,
+      "firmware": "M20q"
+    },
+    {
+      "pid": 109,
+      "index": 203,
+      "format": 2,
+      "maxX": 57293,
+      "maxY": 35808,
+      "maxPressure": 8191,
+      "keys": 7,
+      "firmware": "M210"
+    },
+    {
+      "pid": 109,
+      "index": 196,
+      "format": 3,
+      "maxX": 68840,
+      "maxY": 38720,
+      "maxPressure": 8191,
+      "keys": 10,
+      "firmware": "M211"
+    },
+    {
+      "pid": 109,
+      "index": 78,
+      "format": 3,
+      "maxX": 69926,
+      "maxY": 39333,
+      "maxPressure": 8191,
+      "keys": 8,
+      "firmware": "M214"
+    },
+    {
+      "pid": 109,
+      "index": 222,
+      "format": 2,
+      "maxX": 58752,
+      "maxY": 33048,
+      "maxPressure": 8191,
+      "keys": 10,
+      "firmware": "M215"
+    },
+    {
+      "pid": 109,
+      "index": 35,
+      "format": 2,
+      "maxX": 50800,
+      "maxY": 31750,
+      "maxPressure": 8191,
+      "keys": 12,
+      "firmware": "T167"
+    },
+    {
+      "pid": 109,
+      "index": 145,
+      "format": 2,
+      "maxX": 44200,
+      "maxY": 27600,
+      "maxPressure": 8191,
+      "keys": 8,
+      "firmware": "T172"
+    },
+    {
+      "pid": 109,
+      "index": 136,
+      "format": 1,
+      "maxX": 50800,
+      "maxY": 31750,
+      "maxPressure": 8191,
+      "keys": 12,
+      "firmware": "T174"
+    },
+    {
+      "pid": 109,
+      "index": 150,
+      "format": 1,
+      "maxX": 50800,
+      "maxY": 31750,
+      "maxPressure": 8191,
+      "keys": 8,
+      "firmware": "T175"
+    },
+    {
+      "pid": 109,
+      "index": 149,
+      "format": 1,
+      "maxX": 32000,
+      "maxY": 20400,
+      "maxPressure": 8191,
+      "keys": 4,
+      "firmware": "T181"
+    },
+    {
+      "pid": 109,
+      "index": 150,
+      "format": 2,
+      "maxX": 50800,
+      "maxY": 31750,
+      "maxPressure": 8191,
+      "keys": 8,
+      "firmware": "T184"
+    },
+    {
+      "pid": 109,
+      "index": 146,
+      "format": 3,
+      "maxX": 53340,
+      "maxY": 33020,
+      "maxPressure": 8191,
+      "keys": 8,
+      "firmware": "T18d"
+    },
+    {
+      "pid": 109,
+      "index": 143,
+      "format": 2,
+      "maxX": 55880,
+      "maxY": 34925,
+      "maxPressure": 8191,
+      "keys": 10,
+      "firmware": "T191"
+    },
+    {
+      "pid": 109,
+      "index": 148,
+      "format": 1,
+      "maxX": 32000,
+      "maxY": 20400,
+      "maxPressure": 8191,
+      "keys": 4,
+      "firmware": "T193"
+    },
+    {
+      "pid": 109,
+      "index": 1,
+      "format": 2,
+      "maxX": 50800,
+      "maxY": 31750,
+      "maxPressure": 8191,
+      "keys": 12,
+      "firmware": "T194"
+    },
+    {
+      "pid": 109,
+      "index": 25,
+      "format": 2,
+      "maxX": 51680,
+      "maxY": 32300,
+      "maxPressure": 8191,
+      "keys": 10,
+      "firmware": "T19c"
+    },
+    {
+      "pid": 109,
+      "index": 137,
+      "format": 2,
+      "maxX": 32004,
+      "maxY": 19812,
+      "maxPressure": 8191,
+      "keys": 6,
+      "firmware": "T19g"
+    },
+    {
+      "pid": 109,
+      "index": 139,
+      "format": 2,
+      "maxX": 44199,
+      "maxY": 27599,
+      "maxPressure": 8191,
+      "keys": 4,
+      "firmware": "T19h"
+    },
+    {
+      "pid": 109,
+      "index": 138,
+      "format": 2,
+      "maxX": 55880,
+      "maxY": 34920,
+      "maxPressure": 8191,
+      "keys": 6,
+      "firmware": "T19k"
+    },
+    {
+      "pid": 109,
+      "index": 35,
+      "format": 2,
+      "maxX": 50800,
+      "maxY": 31750,
+      "maxPressure": 8191,
+      "keys": 12,
+      "firmware": "T205"
+    },
+    {
+      "pid": 109,
+      "index": 41,
+      "format": 1,
+      "maxX": 21200,
+      "maxY": 13200,
+      "maxPressure": 8191,
+      "keys": 0,
+      "firmware": "T210"
+    },
+    {
+      "pid": 109,
+      "index": 141,
+      "format": 2,
+      "maxX": 50800,
+      "maxY": 31760,
+      "maxPressure": 8191,
+      "keys": 8,
+      "firmware": "T212"
+    },
+    {
+      "pid": 110,
+      "index": 224,
+      "format": 3,
+      "maxX": 95336,
+      "maxY": 53629,
+      "maxPressure": 8191,
+      "keys": 0,
+      "firmware": "M165"
+    },
+    {
+      "pid": 110,
+      "index": 205,
+      "format": 3,
+      "maxX": 95346,
+      "maxY": 53641,
+      "maxPressure": 8191,
+      "keys": 10,
+      "firmware": "M167"
+    },
+    {
+      "pid": 110,
+      "index": 62,
+      "format": 3,
+      "maxX": 53580,
+      "maxY": 33640,
+      "maxPressure": 8191,
+      "keys": 4,
+      "firmware": "M171"
+    },
+    {
+      "pid": 110,
+      "index": 225,
+      "format": 3,
+      "maxX": 68780,
+      "maxY": 38710,
+      "maxPressure": 8191,
+      "keys": 14,
+      "firmware": "M174"
+    },
+    {
+      "pid": 110,
+      "index": 199,
+      "format": 3,
+      "maxX": 95346,
+      "maxY": 53641,
+      "maxPressure": 8191,
+      "keys": 10,
+      "firmware": "M175"
+    },
+    {
+      "pid": 110,
+      "index": 204,
+      "format": 2,
+      "maxX": 58752,
+      "maxY": 33048,
+      "maxPressure": 8191,
+      "keys": 4,
+      "firmware": "M182"
+    },
+    {
+      "pid": 110,
+      "index": 198,
+      "format": 3,
+      "maxX": 105379,
+      "maxY": 59236,
+      "maxPressure": 8191,
+      "keys": 20,
+      "firmware": "M184"
+    },
+    {
+      "pid": 110,
+      "index": 219,
+      "format": 3,
+      "maxX": 86950,
+      "maxY": 47750,
+      "maxPressure": 8191,
+      "keys": 0,
+      "firmware": "M192"
+    },
+    {
+      "pid": 110,
+      "index": 134,
+      "format": 3,
+      "maxX": 70000,
+      "maxY": 43600,
+      "maxPressure": 8191,
+      "keys": 12,
+      "firmware": "T153"
+    },
+    {
+      "pid": 110,
+      "index": 35,
+      "format": 2,
+      "maxX": 50800,
+      "maxY": 31750,
+      "maxPressure": 8191,
+      "keys": 12,
+      "firmware": "T167"
+    },
+    {
+      "pid": 110,
+      "index": 145,
+      "format": 2,
+      "maxX": 44200,
+      "maxY": 27600,
+      "maxPressure": 8191,
+      "keys": 8,
+      "firmware": "T172"
+    },
+    {
+      "pid": 110,
+      "index": 136,
+      "format": 1,
+      "maxX": 50800,
+      "maxY": 31750,
+      "maxPressure": 8191,
+      "keys": 12,
+      "firmware": "T174"
+    },
+    {
+      "pid": 110,
+      "index": 150,
+      "format": 1,
+      "maxX": 50800,
+      "maxY": 31750,
+      "maxPressure": 8191,
+      "keys": 8,
+      "firmware": "T175"
+    },
+    {
+      "pid": 110,
+      "index": 149,
+      "format": 1,
+      "maxX": 32000,
+      "maxY": 20400,
+      "maxPressure": 8191,
+      "keys": 4,
+      "firmware": "T181"
+    },
+    {
+      "pid": 110,
+      "index": 150,
+      "format": 2,
+      "maxX": 50800,
+      "maxY": 31750,
+      "maxPressure": 8191,
+      "keys": 8,
+      "firmware": "T184"
+    },
+    {
+      "pid": 110,
+      "index": 133,
+      "format": 3,
+      "maxX": 70000,
+      "maxY": 43600,
+      "maxPressure": 8191,
+      "keys": 12,
+      "firmware": "T188"
+    },
+    {
+      "pid": 111,
+      "index": 25,
+      "format": 2,
+      "maxX": 51680,
+      "maxY": 32300,
+      "maxPressure": 8191,
+      "keys": 10,
+      "firmware": "T19c"
+    }
+  ],
+  "xp": [
+    {
+      "pid": 10499,
+      "length": 12,
+      "maxX": 50800,
+      "maxY": 31750,
+      "maxPressure": 8191
+    },
+    {
+      "pid": 2360,
+      "length": 12,
+      "maxX": 50800,
+      "maxY": 32000,
+      "maxPressure": 8191
+    },
+    {
+      "pid": 2359,
+      "length": 12,
+      "maxX": 31998,
+      "maxY": 19994,
+      "maxPressure": 8191
+    },
+    {
+      "pid": 2363,
+      "length": 12,
+      "maxX": 52644,
+      "maxY": 29611,
+      "maxPressure": 8191
+    },
+    {
+      "pid": 2364,
+      "length": 12,
+      "maxX": 68828,
+      "maxY": 38714,
+      "maxPressure": 8191
+    },
+    {
+      "pid": 2352,
+      "length": 12,
+      "maxX": 24384,
+      "maxY": 15240,
+      "maxPressure": 8191
+    },
+    {
+      "pid": 2324,
+      "length": 12,
+      "maxX": 15999,
+      "maxY": 9999,
+      "maxPressure": 8191
+    },
+    {
+      "pid": 2353,
+      "length": 12,
+      "maxX": 32000,
+      "maxY": 20320,
+      "maxPressure": 8191
+    },
+    {
+      "pid": 2344,
+      "length": 12,
+      "maxX": 35560,
+      "maxY": 22219,
+      "maxPressure": 8191
+    },
+    {
+      "pid": 2310,
+      "length": 12,
+      "maxX": 32999,
+      "maxY": 20599,
+      "maxPressure": 8191
+    },
+    {
+      "pid": 2395,
+      "length": 14,
+      "maxX": 68920,
+      "maxY": 43078,
+      "maxPressure": 16383
+    },
+    {
+      "pid": 2335,
+      "length": 12,
+      "maxX": 25634,
+      "maxY": 14415,
+      "maxPressure": 8191
+    },
+    {
+      "pid": 2323,
+      "length": 12,
+      "maxX": 10160,
+      "maxY": 7620,
+      "maxPressure": 8191
+    },
+    {
+      "pid": 2349,
+      "length": 12,
+      "maxX": 105370,
+      "maxY": 59270,
+      "maxPressure": 8191
+    },
+    {
+      "pid": 2347,
+      "length": 12,
+      "maxX": 29362,
+      "maxY": 16510,
+      "maxPressure": 8191
+    },
+    {
+      "pid": 2379,
+      "length": 12,
+      "maxX": 68214,
+      "maxY": 38359,
+      "maxPressure": 8191
+    },
+    {
+      "pid": 2345,
+      "length": 12,
+      "maxX": 20320,
+      "maxY": 15240,
+      "maxPressure": 8191
+    },
+    {
+      "pid": 2371,
+      "length": 14,
+      "maxX": 55798,
+      "maxY": 34798,
+      "maxPressure": 16383
+    },
+    {
+      "pid": 2348,
+      "length": 12,
+      "maxX": 68783,
+      "maxY": 38709,
+      "maxPressure": 8191
+    },
+    {
+      "pid": 2327,
+      "length": 12,
+      "maxX": 22860,
+      "maxY": 15240,
+      "maxPressure": 8191
+    },
+    {
+      "pid": 2350,
+      "length": 12,
+      "maxX": 69123,
+      "maxY": 38877,
+      "maxPressure": 8191
+    },
+    {
+      "pid": 2355,
+      "length": 12,
+      "maxX": 46024,
+      "maxY": 25908,
+      "maxPressure": 8191
+    },
+    {
+      "pid": 2372,
+      "length": 14,
+      "maxX": 76200,
+      "maxY": 45801,
+      "maxPressure": 16383
+    },
+    {
+      "pid": 2354,
+      "length": 12,
+      "maxX": 50901,
+      "maxY": 31861,
+      "maxPressure": 8191
+    },
+    {
+      "pid": 2311,
+      "length": 12,
+      "maxX": 50800,
+      "maxY": 30480,
+      "maxPressure": 8191
+    }
+  ],
+  "controls": [
+    {
+      "vid": 10429,
+      "pid": 514,
+      "length": 12,
+      "keys": 11,
+      "dials": 1,
+      "index": 79,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 514,
+      "length": 32,
+      "keys": 11,
+      "dials": 1,
+      "index": 79,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 2331,
+      "length": 10,
+      "keys": 20,
+      "dials": 2,
+      "index": 159,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 2331,
+      "length": 12,
+      "keys": 20,
+      "dials": 2,
+      "index": 159,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 2349,
+      "length": 12,
+      "keys": 20,
+      "dials": 2,
+      "index": 162,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 10498,
+      "length": 12,
+      "keys": 8,
+      "dials": 0,
+      "index": 4,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 2359,
+      "length": 12,
+      "keys": 10,
+      "dials": 0,
+      "index": 129,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 20996,
+      "length": 10,
+      "keys": 3,
+      "dials": 0,
+      "index": 47,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 20993,
+      "length": 10,
+      "keys": 3,
+      "dials": 0,
+      "index": 48,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 12,
+      "length": 8,
+      "keys": 6,
+      "dials": 0,
+      "index": 169,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 2330,
+      "length": 10,
+      "keys": 6,
+      "dials": 0,
+      "index": 169,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 98,
+      "length": 8,
+      "keys": 6,
+      "dials": 0,
+      "index": 86,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 2357,
+      "length": 10,
+      "keys": 8,
+      "dials": 0,
+      "index": 104,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 2381,
+      "length": 12,
+      "keys": 6,
+      "dials": 0,
+      "index": 186,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 2308,
+      "length": 10,
+      "keys": 8,
+      "dials": 0,
+      "index": 90,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 2382,
+      "length": 12,
+      "keys": 9,
+      "dials": 0,
+      "index": 174,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 2309,
+      "length": 12,
+      "keys": 8,
+      "dials": 0,
+      "index": 2,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 2306,
+      "length": 10,
+      "keys": 8,
+      "dials": 0,
+      "index": 2,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 2344,
+      "length": 12,
+      "keys": 8,
+      "dials": 0,
+      "index": 3,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 2310,
+      "length": 10,
+      "keys": 6,
+      "dials": 0,
+      "index": 82,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 2310,
+      "length": 12,
+      "keys": 6,
+      "dials": 0,
+      "index": 82,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 2335,
+      "length": 12,
+      "keys": 8,
+      "dials": 0,
+      "index": 176,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 2380,
+      "length": 12,
+      "keys": 10,
+      "dials": 0,
+      "index": 167,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 2051,
+      "length": 10,
+      "keys": 6,
+      "dials": 0,
+      "index": 113,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 2347,
+      "length": 12,
+      "keys": 8,
+      "dials": 0,
+      "index": 171,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 2328,
+      "length": 12,
+      "keys": 4,
+      "dials": 0,
+      "index": 0,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 2379,
+      "length": 12,
+      "keys": 8,
+      "dials": 0,
+      "index": 161,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 2378,
+      "length": 12,
+      "keys": 8,
+      "dials": 0,
+      "index": 181,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 2345,
+      "length": 12,
+      "keys": 6,
+      "dials": 0,
+      "index": 95,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 2317,
+      "length": 10,
+      "keys": 8,
+      "dials": 0,
+      "index": 168,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 2348,
+      "length": 12,
+      "keys": 8,
+      "dials": 0,
+      "index": 155,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 2327,
+      "length": 12,
+      "keys": 4,
+      "dials": 0,
+      "index": 81,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 2355,
+      "length": 12,
+      "keys": 8,
+      "dials": 1,
+      "index": 87,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 2313,
+      "length": 10,
+      "keys": 8,
+      "dials": 1,
+      "index": 89,
+      "firmware": ""
+    },
+    {
+      "vid": 10429,
+      "pid": 2356,
+      "length": 12,
+      "keys": 8,
+      "dials": 1,
+      "index": 88,
+      "firmware": ""
+    },
+    {
+      "vid": 9580,
+      "pid": 100,
+      "length": 12,
+      "keys": 4,
+      "dials": 0,
+      "index": 139,
+      "firmware": "T19h"
+    },
+    {
+      "vid": 9580,
+      "pid": 100,
+      "length": 12,
+      "keys": 6,
+      "dials": 0,
+      "index": 137,
+      "firmware": "T19g"
+    },
+    {
+      "vid": 9580,
+      "pid": 100,
+      "length": 12,
+      "keys": 6,
+      "dials": 0,
+      "index": 138,
+      "firmware": "T19k"
+    },
+    {
+      "vid": 9580,
+      "pid": 100,
+      "length": 12,
+      "keys": 8,
+      "dials": 0,
+      "index": 145,
+      "firmware": "T22d"
+    },
+    {
+      "vid": 9580,
+      "pid": 100,
+      "length": 12,
+      "keys": 10,
+      "dials": 0,
+      "index": 143,
+      "firmware": "T191"
+    },
+    {
+      "vid": 9580,
+      "pid": 100,
+      "length": 12,
+      "keys": 12,
+      "dials": 0,
+      "index": 1,
+      "firmware": "T194"
+    },
+    {
+      "vid": 9580,
+      "pid": 102,
+      "length": 12,
+      "keys": 6,
+      "dials": 0,
+      "index": 26,
+      "firmware": "T21j"
+    },
+    {
+      "vid": 9580,
+      "pid": 103,
+      "length": 12,
+      "keys": 11,
+      "dials": 1,
+      "index": 32,
+      "firmware": "T21k"
+    },
+    {
+      "vid": 9580,
+      "pid": 104,
+      "length": 12,
+      "keys": 11,
+      "dials": 0,
+      "index": 44,
+      "firmware": "T21m"
+    },
+    {
+      "vid": 9580,
+      "pid": 109,
+      "length": 12,
+      "keys": 4,
+      "dials": 0,
+      "index": 139,
+      "firmware": "T19h"
+    },
+    {
+      "vid": 9580,
+      "pid": 109,
+      "length": 12,
+      "keys": 4,
+      "dials": 0,
+      "index": 204,
+      "firmware": "M182"
+    },
+    {
+      "vid": 9580,
+      "pid": 109,
+      "length": 12,
+      "keys": 6,
+      "dials": 0,
+      "index": 137,
+      "firmware": "T19g"
+    },
+    {
+      "vid": 9580,
+      "pid": 109,
+      "length": 12,
+      "keys": 6,
+      "dials": 0,
+      "index": 138,
+      "firmware": "T19k"
+    },
+    {
+      "vid": 9580,
+      "pid": 109,
+      "length": 12,
+      "keys": 8,
+      "dials": 0,
+      "index": 141,
+      "firmware": "T212"
+    },
+    {
+      "vid": 9580,
+      "pid": 109,
+      "length": 12,
+      "keys": 10,
+      "dials": 0,
+      "index": 25,
+      "firmware": "T19c"
+    },
+    {
+      "vid": 9580,
+      "pid": 109,
+      "length": 12,
+      "keys": 10,
+      "dials": 0,
+      "index": 143,
+      "firmware": "T191"
+    },
+    {
+      "vid": 9580,
+      "pid": 109,
+      "length": 12,
+      "keys": 12,
+      "dials": 0,
+      "index": 1,
+      "firmware": "T194"
+    },
+    {
+      "vid": 9580,
+      "pid": 110,
+      "length": 12,
+      "keys": 4,
+      "dials": 0,
+      "index": 204,
+      "firmware": "M182"
+    },
+    {
+      "vid": 9580,
+      "pid": 110,
+      "length": 12,
+      "keys": 12,
+      "dials": 0,
+      "index": 35,
+      "firmware": "T167"
+    },
+    {
+      "vid": 9580,
+      "pid": 111,
+      "length": 12,
+      "keys": 8,
+      "dials": 0,
+      "index": 145,
+      "firmware": "T204"
+    },
+    {
+      "vid": 9580,
+      "pid": 111,
+      "length": 12,
+      "keys": 10,
+      "dials": 0,
+      "index": 25,
+      "firmware": "T19c"
+    }
+  ]
+}

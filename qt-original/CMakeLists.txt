@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.16)
+project(PenLab18Visuals LANGUAGES CXX)
+find_package(Qt5 5.12 REQUIRED COMPONENTS Core Gui Widgets)
+
+add_library(penlab18_visuals STATIC v18_test_page.cpp v18_test_page.h v18_visuals.cpp v18_visuals.h ../gui/penlab18_text.h)
+target_compile_features(penlab18_visuals PUBLIC cxx_std_17)
+target_include_directories(penlab18_visuals PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(penlab18_visuals PUBLIC Qt5::Core Qt5::Gui Qt5::Widgets)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(test_v18_visuals test_visuals.cpp)
+    target_link_libraries(test_v18_visuals PRIVATE penlab18_visuals)
+    add_test(NAME penlab18_visuals COMMAND test_v18_visuals)
+    set_tests_properties(penlab18_visuals PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
+
+if(BUILD_TESTING)
+    add_executable(test_v18_page test_page.cpp)
+    target_link_libraries(test_v18_page PRIVATE penlab18_visuals)
+    add_test(NAME penlab18_page COMMAND test_v18_page)
+    set_tests_properties(penlab18_page PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()

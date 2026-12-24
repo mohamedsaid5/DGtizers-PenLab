@@ -1,0 +1,339 @@
+﻿context,en,ar,offset_en,offset_ar
+Revisions,Multiple revisions. Check the revision and HID range.,توجد إصدارات مختلفة. راجع كود الإصدار ومدى HID.,360824,360736
+Revisions,Legacy 14-key edition. Check model number.,الإصدار القديم ذو 14 زرًا. راجع رقم الموديل.,360880,360928
+Revisions,Pressure differs by version. Check the exact model.,تختلف حساسية القلم بين الإصدارات. راجع كود الجهاز.,361008,361064
+Revisions,Requires a compatible TCL pen and a Windows pen input source.,يتطلب قلم TCL المتوافق. يلزم مصدر إدخال للقلم على ويندوز.,361160,361224
+DriverStatus,Direct test • Service offline,فحص مباشر • الخدمة غير نشطة,369584,369616
+DriverStatus,Matching driver,تحديد التعريف,369667,369683
+DriverStatus,Preparing package,تجهيز حزمة الشركة,369709,369728
+DriverStatus,Installing driver,تثبيت التعريف,369761,369779
+DriverStatus,Windows Update,بحث Windows Update,369805,369820
+DriverStatus,Waiting for USB,بانتظار USB,369842,369858
+DriverStatus,Driver registered,تعريف مسجّل,369877,369895
+DriverStatus,Vendor package installed,تم تثبيت حزمة الشركة,369917,369944
+DriverStatus,No verified match,تعريف غير محدد,369982,370000
+DriverStatus,Review conflict,تعارض يحتاج مراجعة,370027,370048
+DriverStatus,Check network,راجع اتصال الإنترنت,370083,370104
+DriverStatus,Package rejected,لم يُعتمد الملف,370141,370158
+DriverStatus,Check USB connection,راجع اتصال الجهاز,370187,370208
+DriverStatus,No matching update,لا يوجد تحديث مطابق,370241,370264
+DriverStatus,Multiple matches,أكتر من تطابق,370300,370317
+DriverStatus,Approval needed,موافقة مطلوبة,370342,370358
+DriverStatus,Windows driver installed,تم تحديث Windows للجهاز,370384,370416
+DriverStatus,Restart Windows,أعد تشغيل Windows,370453,370469
+DriverStatus,Switching driver,تبديل التعريف,370495,370512
+DriverStatus,Driver rollback,استعادة التعريف السابق,370538,370560
+DriverStatus,Native HID available,ضغط HID متاح فقط,370603,370624
+DriverStatus,Vendor package needed,يلزم اعتماد حزمة الشركة,370651,370680
+DriverStatus,Remote accessory,ريموت مستقل,370724,370741
+DriverStatus,Review driver • %1,راجع التعريف • %1,370763,370784
+DisplayWarnings,No confirmed pen display. Check the target monitor.,تأكد من اختيار الشاشة الصحيحة. لم يتم تحديد شاشة رسم.,371256,371160
+DisplayWarnings,The selected tablet has no screen. This test will run on the selected monitor.,الجهاز المحدد تابلت بدون شاشة. الاختبار سيعمل على شاشة الكمبيوتر المختارة.,371456,371312
+Tests,Horizontal,أفقي,371762,371753
+Tests,Diagonal,مائل,371773,371744
+Tests,Tablet HID,سطح التابلت HID,371927,371901
+Tests,Display only,الشاشة فقط,371938,371967
+Tests,Waiting for pen,انتظار القلم,371951,371877
+Tests,    •    Edges ,    •    الحواف ,371987,372005
+Tests,"Draw lightly, increase pressure, then lift the pen.",ارسم بضغط خفيف ثم زد الضغط تدريجيًا وارفع القلم.,372176,372088
+Tests,Repeat slowly. Check cable and driver if gaps persist.,كرّر الخط ببطء وراجع الكابل والتعريف. الانقطاع إشارة للمراجعة.,372232,372288
+Tests,"Release all keys, then press each one once.",حرّر الأزرار وكرر الضغط مرة واحدة على كل زر.,372408,372456
+Tests,Lift the pen to check for zero pressure.,ارفع القلم للتأكد من رجوع الضغط للصفر.,372536,372584
+Tests,Try light and firmer strokes without excessive force.,جرّب ضغطًا خفيفًا ثم أقوى دون استخدام قوة زائدة.,372656,372712
+Tests,Try keys and dials in both directions and cover the surface.,جرّب الأزرار والبكرات في الاتجاهين وغطّ سطح الرسم.,372800,372864
+Tests,Controller • No pen,وحدة تحكم • بدون قلم,373758,373720
+Tests,Revision 8192 / 16384,حسب الإصدار 8192 / 16384,373780,373808
+Tests,Revision 2048 / 8192,حسب الإصدار 2048 / 8192,373843,373864
+Tests,Model levels   %1,مستويات الموديل  %1,373898,373920
+Tests,Levels unknown,مستويات غير مؤكدة,373954,373976
+Settings,Export settings,تصدير الإعدادات,374048,374018
+Settings,Import settings,استيراد الإعدادات,374064,374080
+Settings,Apply to restore defaults.,اضغط حفظ لتطبيق القيم الافتراضية.,374262,374200
+Catalog,Specification source,مصدر المواصفات,374337,374358
+History,Peak    %1    |    %2,أعلى ضغط    %1    |    %2,374521,374544
+History,Pressure source or range differs. Values are not directly comparable.,اختلف مصدر الضغط أو المدى. لا تقارن الأرقام مباشرة.,374584,374656
+History,Same serial and model,مقارنة نفس السيريال والموديل,374944,374968
+History,No older test with this serial and model.,لا يوجد فحص أقدم بنفس السيريال والموديل.,375024,375072
+Warnings,Finish and save tests on all devices before editing.,أنه الفحص واحفظ التقرير لكل الأجهزة قبل تعديل الكتالوج.,375256,375312
+Warnings,Finish tests on the connected devices and save results first.,أنه فحوص الأجهزة واحفظ النتائج أولًا.,375416,375480
+Warnings,Discard unsaved test results?,هتضيع نتيجة الفحص غير المحفوظة. تكمّل؟,375549,375584
+Controls,Pressed and released,ضغط وتحرير الأزرار,375666,375688
+Controls,Battery   %1%,البطارية   %1%,375723,375737
+Controls,Battery unavailable,البطارية غير متاحة,375760,375784
+Controls,Unconfirmed key order. Signal numbers only.,ترتيب الإشارات غير مؤكد. تظهر الإشارات بالأرقام.,375920,375824
+Controls,"Press and release each key, then turn each dial both ways.",اضغط كل زر ثم ارفعه، ولف كل بكرة في الاتجاهين.,375968,376032
+Controls,Controller,وحدة التحكم,376181,376159
+Controls,Pen pressure,ضغط القلم,376192,376141
+Controls,Retest %1 missed areas,مناطق محتاجة إعادة اختبار %1,376259,376208
+Controls,Recheck key release and repeated signals,راجع تحرير الأزرار وتكرار الإشارة,376288,376336
+Controls,"Retry cable, USB port and driver",جرّب كابل أو منفذ آخر وراجع التعريف,376400,376440
+Controls,"Check nib, pen compatibility and driver",راجع سن القلم وتوافق القلم والتعريف,376512,376552
+Controls,Lift the pen and check zero pressure,ارفع القلم وراجع رجوع الضغط للصفر,376624,376664
+Grid,"Start the test first, then open the grid on the target screen.",ابدأ الفحص الأول، وبعدها افتح الشبكة على الشاشة المطلوبة.,377128,377016
+Grid,Trace the line • G grid • Esc exit,اتبع الخط بالقلم • G للشبكة • Esc خروج,377552,377592
+Grid,Cover cells and edges    •    R reset    •    Esc exit,غطّي الخانات والحواف   •   R إعادة   •   Esc خروج,377664,377728
+Grid,    1 horizontal   2 diagonal,    1 أفقي   2 مائل,377809,377895
+Grid,Pass 2 • Recheck %1 areas,جولة ٢ • راجع %1,377839,377867
+Grid,N second pass,N جولة ثانية,377923,377937
+Pressure,HID   /   Raw,HID   /   ضغط خام,378355,378146
+Pressure,Qt   /   Relative 0–1000,Qt   /   مقياس نسبي 0–1000,378286,378176
+Pressure,HID   /   Driver,HID   /   ضغط التعريف,378338,378216
+Pressure,Windows Ink   /   System,Windows Ink   /   ضغط النظام,378313,378248
+Pressure,Peak    %1 of %2,أعلى قراءة    %1 من %2,378369,378392
+Settings,Finish and save the test on all devices first.,أنهِ الفحص واحفظ النتيجة لكل الأجهزة أولًا.,378480,378528
+Settings,Save failed,تعذر الحفظ,378608,378620
+Settings,Settings saved and applied,تم حفظ وتطبيق الإعدادات,378640,378672
+Catalog,Back to test,رجوع للفحص,378727,378740
+Catalog,Device catalog,كتالوج الأجهزة,378815,378787
+Catalog,Deleted models,المحذوفات,378830,378768
+Catalog,"Search by name, model or USB ID",ابحث بالاسم أو الموديل أو USB ID,378848,378880
+Catalog,Add,إضافة,378934,378938
+Catalog,Edit,تعديل,378949,378954
+Catalog,Delete,حذف,378987,378980
+Catalog,Restore,استرجاع,378994,378965
+Catalog,Catalog,الكتالوج,379027,379002
+Catalog,Open,عرض,379035,379040
+Catalog,Edit model,تعديل الموديل,379145,379087
+Catalog,Add model,إضافة موديل,379135,379113
+Catalog,Brand and name,الاسم والشركة,379156,379171
+Catalog,Model code,كود الموديل,379197,379208
+Catalog,Choose image,اختيار صورة,379230,379243
+Catalog,Save model,حفظ الموديل,379265,379276
+Catalog,"Local changes only. Built-in USB IDs, maps and driver rules stay unchanged.",التعديل محلي. معرفات الأجهزة الأصلية وخرائطها وخدمة التعريفات محمية.,379304,379384
+Catalog,Cancel,إلغاء,379511,379518
+Settings,Settings,الإعدادات,379581,379562
+Settings,Dark mode,الوضع الداكن,379590,379600
+Settings,Language,اللغة,379624,379633
+Settings,Collapse sidebar,طي القائمة الجانبية,379644,379664
+Settings,Drawing grid dots,نقط خلفية الرسم,379701,379719
+Settings,Full screen when starting a test,بدء الرسم بملء الشاشة,379752,379792
+Settings,Maximum brush width,سُمك القلم عند أقصى ضغط,379832,379856
+Settings,Changing language or theme reloads the interface. Backups exclude catalog and reports.,تغيير اللغة والمظهر يعيد فتح الواجهة. ملفات الإعدادات لا تحتوي على الكتالوج أو التقارير.,379904,379992
+Settings,Apply,حفظ وتطبيق,380154,380160
+Settings,Defaults,الافتراضي,380180,380189
+Settings,Export,تصدير,380208,380215
+Settings,Import,استيراد,380226,380233
+Settings,Expand,فتح القائمة,380297,380275
+Settings,Collapse,طي القائمة,380304,380313
+Drawing,Touches %1   •   Peak %2,نقاط اللمس %1   •   أقصى عدد %2,381265,381296
+Drawing,"Draw lightly, then gradually increase pressure",ارسم بخفة ثم زوّد الضغط تدريجيًا,381552,381352
+Drawing,Connect a tablet or select a model from the catalog,وصّل التابلت أو اختار موديل من الكتالوج,381496,381416
+DriverStatus,Local updates not configured,التحديث المحلي غير مهيأ,381739,381768
+Device,Testing one of %1,فحص جهاز واحد من %1,381938,381832
+Device,%1 connected • Choose one,متصل %1 • اختر جهازًا,381910,381872
+Device,●   Testing,●   الفحص شغال,382062,381956
+Device,○   Offline,○   غير متصل,382032,381982
+Device,●   Connected,●   الجهاز متصل,382046,382004
+Device,Connect a data cable to test. You can browse models now.,وصّل كابل البيانات لبدء القياس. ممكن تتصفح الموديلات دلوقتي.,382080,382144
+Device,HID pressure only. Connect one tablet for Windows Ink.,متاح ضغط HID للجهاز المحدد فقط. للرسم أو Windows Ink وصّل تابلت واحد.,382256,382312
+Device,Tablet buttons    %1 of 4     ·     Verify actual key positions,أزرار التابلت    %1 من 4     ·     ترتيب الإضاءة يحتاج تأكيد عملي,382424,382496
+Device,Watch pressure and pen buttons during the test.,راقب الضغط وأزرار القلم أثناء الفحص.,382608,382656
+Device,Select ACK05 in Devices,اختر ACK05 من قائمة الأجهزة,382723,382752
+Device,Touch the shortcut row with the pen • Position only,المس صف الاختصارات بالقلم • نختبر الموضع فقط,382800,382856
+Device,%1 keys seen • ,تم رصد %1 زر • ,382939,382957
+Device,Multiple devices • Drawing and pressure require separate HID reports.,وضع الأجهزة المتعددة • الضغط والرسم حسب إتاحة تقارير HID المستقلة.,382984,383056
+Device,"Waiting for device-specific input. If the driver merges pens, connect one tablet.",في انتظار إشارة خاصة بالجهاز. لو التعريف بيدمج الأقلام، جرّب توصيل جهاز واحد.,383176,383264
+Device,End test,إنهاء الفحص,383427,383405
+Device,Start test,بدء الفحص,383436,383447
+Device,Device,الجهاز,383478,383465
+Device,Draw,رسم,383485,383490
+Device,Select the separate ACK05 in Devices to test its controls.,التحكم عبر ACK05 منفصل. اختاره من قائمة الأجهزة لاختباره.,383504,383568
+Device,Numbered input only • Physical order is unverified.,إشارات مرقّمة • لا يوجد ترتيب موثّق لهذا الإصدار.,383672,383728
+Device,Reference layout • Check against the physical device.,خريطة مرجعية • راجع التطابق على الجهاز الفعلي.,383824,383880
+Device,No built-in key map. Available input is shown by number.,لا توجد خريطة لأزرار مدمجة. تظهر الإشارات المتاحة بالأرقام.,383968,384032
+Device,Legacy Neo serial only • Close the vendor app if the port is busy.,نسخة Neo التسلسلية فقط • أغلق برنامج الشركة لو المنفذ مشغول.,384144,384216
+Device,Reference layout • Verify on hardware,ترتيب بمراجع • يلزم اختبار ميداني,384328,384480
+Device,Experimental layout • Check key order,خريطة تجريبية • تحقق من ترتيب الأزرار,384368,384408
+Results,"Preliminary pressure, key and dial results • Test ",النتيجة الأولية للضغط والأزرار والبكرات • رقم الفحص ,384912,384808
+Results,Draw continuously    %1 / 60 s    •    %2 samples    •    Session gaps %3,ارسم باستمرار    %1 / 60 ث    •    %2 عينة    •    فجوات الجلسة %3,385008,385088
+Results,Waiting for pressure,في انتظار إشارة ضغط,385349,385376
+Results,Peak    —,أعلى قراءة    —,385412,385424
+Results,"Start a test, then draw with increasing pressure.",ابدأ الفحص وجرّب الضغط بخفة، وبعدين زوّد الضغط تدريجيًا.,385456,385512
+Results,Change    —,التغيّر    —,385616,385630
+Results,Describe the fault you reproduced,اكتب العطل الذي تأكدت منه بعد إعادة التجربة,385736,385656
+Results,Confirm fault,تأكيد العطل,385770,385784
+Results,Pressure,الضغط,385817,385806
+Results,Metrics,القياسات,385843,385826
+Results,This device is being tested in another window.,الجهاز قيد الفحص في نافذة أخرى.,385856,385904
+Device,Select a model from the catalog,اختار الموديل من الكتالوج,386072,385984
+Device,Waiting for connection,في انتظار التوصيل,386104,386032
+Device,No device,بدون جهاز,386127,386137
+Device,Preview only,معاينة فقط,386175,386155
+Device,Manual,اختيار يدوي,386188,386229
+Device,Automatic,تعرّف تلقائي,386195,386205
+Device,Waiting for device,في انتظار الجهاز,386303,386272
+Device,No serial reported • Enter here,السيريال غير مُرسل • أدخله هنا,386328,386368
+Device,Printed serial number,الرقم المطبوع على الجهاز,386425,386448
+Device,Select one device,اختار جهازًا واحدًا,386590,386496
+Device,No tablet connected,لا يوجد تابلت متصل,386570,386536
+Device,Back to catalog,رجوع للكتالوج,386626,386642
+Device,Use for ,اختيار للجهاز ,386668,386677
+Display,Display test,اختبار الشاشة,386730,386743
+Display,Pixel check • all colors,فحص البكسلات • كل الألوان,386785,386816
+Display,White,أبيض,386864,386870
+Display,Black,أسود,386879,386885
+Display,Red,أحمر,386894,386898
+Display,Green,أخضر,386907,386913
+Display,Blue,أزرق,386922,386927
+Display,Gray,رمادي,386936,386941
+Display,Grayscale ramp,تدرج الرمادي,386952,386967
+Display,Geometry grid,شبكة هندسية,386991,387005
+Display,Checkerboard,مربعات التباين,387027,387040
+Display,Manual click,يدوي بالنقر,387068,387081
+Display,Every 2 seconds,كل ثانيتين,387103,387119
+Display,Every 5 seconds,كل ٥ ثواني,387139,387155
+Display,Every 10 seconds,كل ١٠ ثواني,387174,387191
+Display,Display   /   Test pattern   /   Advance,الشاشة   /   نمط الفحص   /   التنقل,387216,387264
+Display,Inspect pixels and uniformity visually. Click to advance colors. Esc exits.,عاين اللون والتجانس بنفسك. اضغط للتنقل بين الألوان وEsc للخروج.,387320,387400
+Display,Start full screen test,بدء الاختبار بملء الشاشة,387513,387536
+Navigation,Save report,حفظ التقرير,387726,387738
+Navigation,Clear,مسح الرسم,387760,387766
+Navigation,Test,الفحص,387784,387789
+Navigation,History,سجل الفحوصات,387832,387840
+Navigation,Device status,حالة الأجهزة,387864,387878
+Navigation,Pen tests,اختبارات القلم,387902,387912
+Navigation,Tablet test,فحص جهاز الرسم,387940,387952
+Navigation,Rescan,إعادة اكتشاف الأجهزة,388005,388016
+Navigation,Info,بيانات,388055,388060
+Navigation,Model,اختيار الموديل,388073,388079
+TestNames,Pressure & release,الضغط والتحرير,388107,388126
+TestNames,Tilt & hover,الميل والتحويم,388154,388167
+TestNames,Buttons & eraser,الأزرار والاستيكة,388195,388216
+TestNames,Jitter,ثبات القلم,388250,388257
+TestNames,Free drawing,الرسم الحر,388277,388290
+TestNames,Coverage,تغطية السطح,388310,388319
+TestNames,Horizontal line,الخط الأفقي,388341,388357
+TestNames,Diagonal line,الخط المائل,388379,388393
+TestNames,Sample rate & gaps,معدل العينات والفجوات,388415,388440
+TestNames,Device photo,صورة الجهاز,389494,387704
+TestNames,Keys & dials,الأزرار والبكرات,389507,389520
+TestNames,Parallax,دقة الموضع,389552,389561
+TestNames,Multi-touch,اللمس المتعدد,389581,389593
+TestNames,Palm rejection,رفض راحة اليد,389619,389634
+TestNames,Stress test,التحمّل,389659,389671
+TestNames,Pressure curve,منحنى الضغط,390747,390762
+Instructions,"Press lightly, increase pressure, then lift.",ابدأ بخفة وزوّد الضغط ثم ارفع القلم.,388488,388536
+Instructions,"Hover above the surface, then tilt in both directions.",حرّك القلم فوق السطح ثم مِله يمين وشمال.,388608,388664
+Instructions,Press both pen buttons and try the eraser end if present.,اضغط الزرين وجرّب طرف الاستيكة لو موجود.,388744,388808
+Instructions,Hold the tip still on one point.,ثبّت سن القلم على نقطة واحدة.,388888,388928
+Instructions,Draw full screen. Esc returns to the test.,ارسم بحرية في ملء الشاشة واخرج بـ Esc.,388984,389032
+Instructions,Cover all cells and edges. N starts a second pass.,غطّي كل الخانات والحواف. اضغط N لجولة ثانية.,389104,389160
+Instructions,Trace the horizontal guide.,اتبع الخط الأفقي بالقلم.,389239,389272
+Instructions,Trace the diagonal guide.,اتبع الخط المائل بالقلم.,389317,389344
+Instructions,Draw continuously and watch the metrics.,ارسم خط مستمر وراجع القياسات.,389392,389440
+Instructions,Catalog photo,صورة المنتج من الكتالوج,389686,389704
+Instructions,Press each key and turn dials both ways. Select a separate remote in Devices.,اضغط الأزرار ولفّ البكرات في الاتجاهين. اختر الريموت من قائمة الأجهزة إن كان مستقلاً.,389752,389832
+Instructions,Visual check • Compare tip and ink at corners and center in full screen.,فحص بصري للشاشة • قارن السن بنقطة الرسم عند الزوايا والمنتصف بملء الشاشة.,389992,390072
+Instructions,Touch with several fingers. Windows touch counter requires one tablet.,المس اللوحة بأكثر من إصبع. العداد يعرض لمس ويندوز عند توصيل جهاز واحد.,390208,390280
+Instructions,Visual check • Rest your palm while drawing and look for stray strokes.,فحص بصري • أرح يدك وارسم وتأكد من عدم وجود خطوط زائدة.,390408,390488
+Instructions,Draw for one minute and inspect gaps and sample rate.,ارسم باستمرار لمدة دقيقة وراجع الفجوات ومعدل العينات.,390592,390648
+Instructions,Solid line is input. Dashed line previews smoothing without changing the reading.,الخط المتصل للقراءة الواردة والمتقطع لتجربة التنعيم فقط. القياس الأصلي محفوظ.,390784,390872
+Tests,Full grid,التغطية,391015,391025
+Tests,Result,النتيجة,391040,391047
+Tests,Full screen • F11,ملء الشاشة • F11,391078,391098
+Tests,Exit  Esc,خروج  Esc,391126,391136
+Tests,Serial unavailable,السيريال غير متاح تلقائيًا,391150,391176
+Tests,Light,فاتح,391249,391226
+Tests,Dark,داكن,391244,391235
+DeviceStatus,Connected %1   •   ,متصل %1   •   ,391492,391514
+DeviceStatus,PenLab 18   /   USB service %1,PenLab 18   /   خدمة USB %1,391536,391568
+DeviceStatus,Central policies • Huion %1   DigiDraw %2,سياسات التوزيع المركزي • Huion %1   DigiDraw %2,391600,391648
+DeviceStatus,IT approval of a signed package is required for this model. Direct tests depend on device input.,المطلوب من مسؤول النظام اعتماد حزمة موقعة لهذا الموديل. الفحص المباشر متاح حسب إشارات الجهاز.,391720,391824
+DeviceStatus,Driver switching paused for multiple devices or ambiguous matches.,أوقفنا تبديل التعريف عند تعدد الأجهزة أو التطابقات.,392000,392072
+DeviceStatus,Serial   %1    [%2]     •     Driver   %3     •     Firmware   %4,السيريال   %1    [%2]     •     التعريف   %3     •     البرنامج الثابت   %4,392168,392240
+DeviceStatus,USB revision   %1    •    Map   %2    •    %3 HID,إصدار USB   %1    •    الخريطة   %2    •    %3 HID,392352,392408
+DeviceStatus,    HID %1/%2    %3 bytes    pressure max %4    buttons %5    wheel %6,    HID %1/%2    %3 بايت    أقصى ضغط %4    أزرار %5    بكرة %6,392480,392552
+DeviceStatus,Catalog specs   ,مواصفات الكتالوج   ,392635,392656
+DeviceStatus,Battery %1%,البطارية %1%,392691,392703
+DeviceStatus,No drawing tablet detected. Connect a data cable.,لا يوجد تابلت متصل. وصّل كابل البيانات.,392728,392784
+DeviceStatus,Displays,الشاشات,392855,392864
+DeviceStatus,Refresh,تحديث,393103,393111
+DeviceStatus,Copy,نسخ البيانات,393122,393127
+DeviceStatus,IT guide,دليل مسؤول النظام,393151,393160
+Settings,Invalid settings file,ملف إعدادات غير صالح,393254,393216
+Settings,Review and apply the imported settings.,راجع الإعدادات واضغط حفظ للتطبيق.,393280,393320
+History,"Scan a barcode or search by test ID, serial or model",امسح الباركود أو ابحث برقم الفحص أو السيريال أو الموديل,393384,393440
+History,Export PDF,تصدير PDF,393542,393553
+History,Print label,طباعة ملصق,393568,393580
+History,Compare,مقارنة بالسابق,393600,393608
+History,Details,عرض التفاصيل,393636,393644
+History,No saved tests,لا توجد فحوصات محفوظة,393668,393688
+Updates,Update verification failed • Current version retained,تعذر التحقق من التحديث • النسخة الحالية مستمرة,393736,393792
+Updates,Approved catalog loaded,تم تحميل الكتالوج المعتمد,394012,394040
+Updates,Incompatible catalog update,تحديث الكتالوج غير متوافق,394088,394120
+Updates,Cannot open catalog. Restart the original PenLab executable.,تعذر فتح كتالوج البرنامج. أعد تشغيل ملف PenLab الأصلي.,394168,394232
+Updates,Cannot read catalog,تعذر قراءة بيانات الكتالوج,394325,394352
+Updates,Catalog or pressure validation failed. Restore the original files.,فشل التحقق الداخلي من كتالوج الأجهزة أو نطاق الضغط. أعد فك الحزمة.,394408,394480
+Catalog,Enter a name and code.,أدخل الاسم والكود.,398182,398208
+Catalog,USB ID in use. Leave blank for manual selection.,المعرّف مستخدم. اتركه فارغًا للاختيار اليدوي.,398248,398304
+Catalog,Invalid or oversized image,صورة غير صالحة أو كبيرة جدًا,398388,398416
+Catalog,Cannot save image,تعذر حفظ الصورة,398468,398486
+Catalog,Could not save. Check for another running copy.,تعذر الحفظ. راجع وجود نسخة أخرى مفتوحة.,398520,398568
+Catalog,Move to Deleted? Built-in recognition and test history are kept.,نقل الموديل للمحذوفات؟ التعرف الأصلي وسجل الفحص محفوظين.,398696,398768
+Catalog,Export failed,فشل التصدير,398949,398873
+Catalog,Settings exported,تم تصدير الإعدادات,398931,398896
+Results,Test results,نتيجة الفحص,399508,399486
+Results,Pen zones by coordinates • Shortcut execution not verified,مناطق قلم حسب الإحداثيات • تشغيل الاختصارات غير مؤكد,399528,399592
+Results,Test ACK05 in its own device window.,اختبر الريموت ACK05 من نافذة الجهاز المستقل.,399696,399736
+Results,Reference map • Check button order on hardware,خريطة مرجعية • أكّد ترتيب الأزرار على الجهاز,399816,399872
+Results,Tablet buttons    ,أزرار التابلت    ,399955,399974
+Results,Long hold • Release and retry,ضغط مطوّل • حرّر الزر وأعد الاختبار,400232,400008
+Results,Rapid double press • Retry,ضغطتان متقاربتان • كرر التجربة,400196,400080
+Results,Pressed,مضغوط,400188,400177
+Results,Both directions,الاتجاهان,400354,400264
+Results,No movement,لم تُرصد حركة,400328,400283
+Results,One direction,اتجاه واحد,400340,400308
+Results,This result covers the tablet only. Test ACK05 separately.,النتيجة تخص التابلت وحده. اختبر ACK05 منفصلًا.,400376,400440
+Results,"PASS covers pressure variation, release and required buttons and dials only. It does not certify the entire device.",تقييم PASS يخص اختبار تغيّر الضغط والتحرير والأزرار والبكرات المطلوبة فقط. لا يمثل شهادة سلامة للجهاز.,400520,400640
+Results,Touch all 48 cells and all four edges. Retry missed areas. An empty cell alone does not prove a defect.,اختبار التغطية يقسم مساحة الرسم إلى 48 خانة. غطّها بالقلم وأعد تجربة الخانات الفارغة. الفراغ وحده لا يؤكد عطلًا.,400824,400928
+Results,Hold the pen still to measure jitter. Delay measures event arrival only. First pressure is not force in grams.,ثبّت القلم لقياس تشتت الموضع. تأخر الحدث هو زمن وصوله للتطبيق فقط. أول قراءة ضغط ليست قياس قوة بالجرام.,401136,401248
+Results,A dash means there is insufficient data.,علامة — تعني عدم توفر قياس كافٍ.,401440,401488
+Results,Record a confirmed fault,تسجيل عطل مؤكّد يدويًا,401594,401552
+Results,Undo fault,إلغاء تأكيد العطل,401619,401632
+Report,Could not save report,تعذر حفظ التقرير,401912,401936
+Report,Saved to test history.,تم الحفظ في سجل الفحوصات.,401967,401992
+Report,Printer unavailable,تعذر الاتصال بالطابعة,402084,402104
+Report,Pen inspection report,تقرير فحص القلم,402170,402192
+Report,Test ID,رقم الفحص,402221,402229
+Report,Date,تاريخ الفحص,402247,402252
+Report,Serial number,السيريال,402274,402288
+Report,Serial source,مصدر السيريال,402305,402319
+Report,Pressure source,مصدر الضغط,402345,402361
+Report,Peak pressure,أعلى ضغط مسجل,402381,402395
+Report,Samples,عدد العينات,402420,402428
+Report,Tablet buttons detected,أزرار التابلت المرصودة,402450,402480
+Report,Detected,تم رصدها,402568,402523
+Report,Not detected,لم تُرصد,402555,402539
+Report,Eraser,إشارة الاستيكة,402577,402584
+Report,Results reflect available signals. Missing data alone does not prove a fault.,النتيجة تخص الإشارات المتاحة أثناء الفحص. غياب الإشارة وحده لا يثبت وجود عطل.,402616,402696
+Report,Measurements and drawing   •   ,القياسات وعينة الرسم   •   ,402840,402880
+Measurements,"Pressure  %1    •    First  %2
+Rate  %3    •    Delay  %4
+Jitter  %5    •    Cells  %6 / 48
+Tilt  %7    •    Hover  %8
+Gaps  %9    •    Jumps  %10
+Rapid  %11    •    Held  %12
+Dials  D1 %13    D2 %14","الضغط  %1    •    أول قراءة موجبة  %2
+معدل العينات  %3    •    تأخر وصول الحدث  %4
+تشتت الثبات  %5    •    تغطية  %6 / 48
+الميل  %7    •    تحويم  %8
+فجوات  %9    •    قفزات ضغط  %10
+ضغطات متقاربة  %11    •    ضغط مطوّل  %12
+دوران  D1 %13    D2 %14",373328,372960
+History,"Previous  →  Selected
+","السابق  ←  المحدد
+",374459,374488
+History,"
+Coverage sources differ or are unknown","
+مصدر التغطية غير متطابق أو غير معروف",374752,374792
+History,"
+Cells covered    %1    |    %2","
+الخانات المغطاة    %1    |    %2",374864,374896
+Controls,"Pen button 1     %1
+Pen button 2     %2
+Eraser               %3","زر القلم الأول      %1
+زر القلم الثاني     %2
+الاستيكة             %3",384560,384624
+Pressure,"Distinct nonzero readings  %1
+","قيم ضغط مختلفة مرصودة  %1
+",385192,385224

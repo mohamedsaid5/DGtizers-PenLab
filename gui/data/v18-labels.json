@@ -1,0 +1,2200 @@
+[
+  {
+    "context": "Revisions",
+    "en": "Multiple revisions. Check the revision and HID range.",
+    "ar": "توجد إصدارات مختلفة. راجع كود الإصدار ومدى HID.",
+    "offset_en": 360824,
+    "offset_ar": 360736
+  },
+  {
+    "context": "Revisions",
+    "en": "Legacy 14-key edition. Check model number.",
+    "ar": "الإصدار القديم ذو 14 زرًا. راجع رقم الموديل.",
+    "offset_en": 360880,
+    "offset_ar": 360928
+  },
+  {
+    "context": "Revisions",
+    "en": "Pressure differs by version. Check the exact model.",
+    "ar": "تختلف حساسية القلم بين الإصدارات. راجع كود الجهاز.",
+    "offset_en": 361008,
+    "offset_ar": 361064
+  },
+  {
+    "context": "Revisions",
+    "en": "Requires a compatible TCL pen and a Windows pen input source.",
+    "ar": "يتطلب قلم TCL المتوافق. يلزم مصدر إدخال للقلم على ويندوز.",
+    "offset_en": 361160,
+    "offset_ar": 361224
+  },
+  {
+    "context": "DriverStatus",
+    "en": "Direct test • Service offline",
+    "ar": "فحص مباشر • الخدمة غير نشطة",
+    "offset_en": 369584,
+    "offset_ar": 369616
+  },
+  {
+    "context": "DriverStatus",
+    "en": "Matching driver",
+    "ar": "تحديد التعريف",
+    "offset_en": 369667,
+    "offset_ar": 369683
+  },
+  {
+    "context": "DriverStatus",
+    "en": "Preparing package",
+    "ar": "تجهيز حزمة الشركة",
+    "offset_en": 369709,
+    "offset_ar": 369728
+  },
+  {
+    "context": "DriverStatus",
+    "en": "Installing driver",
+    "ar": "تثبيت التعريف",
+    "offset_en": 369761,
+    "offset_ar": 369779
+  },
+  {
+    "context": "DriverStatus",
+    "en": "Windows Update",
+    "ar": "بحث Windows Update",
+    "offset_en": 369805,
+    "offset_ar": 369820
+  },
+  {
+    "context": "DriverStatus",
+    "en": "Waiting for USB",
+    "ar": "بانتظار USB",
+    "offset_en": 369842,
+    "offset_ar": 369858
+  },
+  {
+    "context": "DriverStatus",
+    "en": "Driver registered",
+    "ar": "تعريف مسجّل",
+    "offset_en": 369877,
+    "offset_ar": 369895
+  },
+  {
+    "context": "DriverStatus",
+    "en": "Vendor package installed",
+    "ar": "تم تثبيت حزمة الشركة",
+    "offset_en": 369917,
+    "offset_ar": 369944
+  },
+  {
+    "context": "DriverStatus",
+    "en": "No verified match",
+    "ar": "تعريف غير محدد",
+    "offset_en": 369982,
+    "offset_ar": 370000
+  },
+  {
+    "context": "DriverStatus",
+    "en": "Review conflict",
+    "ar": "تعارض يحتاج مراجعة",
+    "offset_en": 370027,
+    "offset_ar": 370048
+  },
+  {
+    "context": "DriverStatus",
+    "en": "Check network",
+    "ar": "راجع اتصال الإنترنت",
+    "offset_en": 370083,
+    "offset_ar": 370104
+  },
+  {
+    "context": "DriverStatus",
+    "en": "Package rejected",
+    "ar": "لم يُعتمد الملف",
+    "offset_en": 370141,
+    "offset_ar": 370158
+  },
+  {
+    "context": "DriverStatus",
+    "en": "Check USB connection",
+    "ar": "راجع اتصال الجهاز",
+    "offset_en": 370187,
+    "offset_ar": 370208
+  },
+  {
+    "context": "DriverStatus",
+    "en": "No matching update",
+    "ar": "لا يوجد تحديث مطابق",
+    "offset_en": 370241,
+    "offset_ar": 370264
+  },
+  {
+    "context": "DriverStatus",
+    "en": "Multiple matches",
+    "ar": "أكتر من تطابق",
+    "offset_en": 370300,
+    "offset_ar": 370317
+  },
+  {
+    "context": "DriverStatus",
+    "en": "Approval needed",
+    "ar": "موافقة مطلوبة",
+    "offset_en": 370342,
+    "offset_ar": 370358
+  },
+  {
+    "context": "DriverStatus",
+    "en": "Windows driver installed",
+    "ar": "تم تحديث Windows للجهاز",
+    "offset_en": 370384,
+    "offset_ar": 370416
+  },
+  {
+    "context": "DriverStatus",
+    "en": "Restart Windows",
+    "ar": "أعد تشغيل Windows",
+    "offset_en": 370453,
+    "offset_ar": 370469
+  },
+  {
+    "context": "DriverStatus",
+    "en": "Switching driver",
+    "ar": "تبديل التعريف",
+    "offset_en": 370495,
+    "offset_ar": 370512
+  },
+  {
+    "context": "DriverStatus",
+    "en": "Driver rollback",
+    "ar": "استعادة التعريف السابق",
+    "offset_en": 370538,
+    "offset_ar": 370560
+  },
+  {
+    "context": "DriverStatus",
+    "en": "Native HID available",
+    "ar": "ضغط HID متاح فقط",
+    "offset_en": 370603,
+    "offset_ar": 370624
+  },
+  {
+    "context": "DriverStatus",
+    "en": "Vendor package needed",
+    "ar": "يلزم اعتماد حزمة الشركة",
+    "offset_en": 370651,
+    "offset_ar": 370680
+  },
+  {
+    "context": "DriverStatus",
+    "en": "Remote accessory",
+    "ar": "ريموت مستقل",
+    "offset_en": 370724,
+    "offset_ar": 370741
+  },
+  {
+    "context": "DriverStatus",
+    "en": "Review driver • %1",
+    "ar": "راجع التعريف • %1",
+    "offset_en": 370763,
+    "offset_ar": 370784
+  },
+  {
+    "context": "DisplayWarnings",
+    "en": "No confirmed pen display. Check the target monitor.",
+    "ar": "تأكد من اختيار الشاشة الصحيحة. لم يتم تحديد شاشة رسم.",
+    "offset_en": 371256,
+    "offset_ar": 371160
+  },
+  {
+    "context": "DisplayWarnings",
+    "en": "The selected tablet has no screen. This test will run on the selected monitor.",
+    "ar": "الجهاز المحدد تابلت بدون شاشة. الاختبار سيعمل على شاشة الكمبيوتر المختارة.",
+    "offset_en": 371456,
+    "offset_ar": 371312
+  },
+  {
+    "context": "Tests",
+    "en": "Horizontal",
+    "ar": "أفقي",
+    "offset_en": 371762,
+    "offset_ar": 371753
+  },
+  {
+    "context": "Tests",
+    "en": "Diagonal",
+    "ar": "مائل",
+    "offset_en": 371773,
+    "offset_ar": 371744
+  },
+  {
+    "context": "Tests",
+    "en": "Tablet HID",
+    "ar": "سطح التابلت HID",
+    "offset_en": 371927,
+    "offset_ar": 371901
+  },
+  {
+    "context": "Tests",
+    "en": "Display only",
+    "ar": "الشاشة فقط",
+    "offset_en": 371938,
+    "offset_ar": 371967
+  },
+  {
+    "context": "Tests",
+    "en": "Waiting for pen",
+    "ar": "انتظار القلم",
+    "offset_en": 371951,
+    "offset_ar": 371877
+  },
+  {
+    "context": "Tests",
+    "en": "    •    Edges ",
+    "ar": "    •    الحواف ",
+    "offset_en": 371987,
+    "offset_ar": 372005
+  },
+  {
+    "context": "Tests",
+    "en": "Draw lightly, increase pressure, then lift the pen.",
+    "ar": "ارسم بضغط خفيف ثم زد الضغط تدريجيًا وارفع القلم.",
+    "offset_en": 372176,
+    "offset_ar": 372088
+  },
+  {
+    "context": "Tests",
+    "en": "Repeat slowly. Check cable and driver if gaps persist.",
+    "ar": "كرّر الخط ببطء وراجع الكابل والتعريف. الانقطاع إشارة للمراجعة.",
+    "offset_en": 372232,
+    "offset_ar": 372288
+  },
+  {
+    "context": "Tests",
+    "en": "Release all keys, then press each one once.",
+    "ar": "حرّر الأزرار وكرر الضغط مرة واحدة على كل زر.",
+    "offset_en": 372408,
+    "offset_ar": 372456
+  },
+  {
+    "context": "Tests",
+    "en": "Lift the pen to check for zero pressure.",
+    "ar": "ارفع القلم للتأكد من رجوع الضغط للصفر.",
+    "offset_en": 372536,
+    "offset_ar": 372584
+  },
+  {
+    "context": "Tests",
+    "en": "Try light and firmer strokes without excessive force.",
+    "ar": "جرّب ضغطًا خفيفًا ثم أقوى دون استخدام قوة زائدة.",
+    "offset_en": 372656,
+    "offset_ar": 372712
+  },
+  {
+    "context": "Tests",
+    "en": "Try keys and dials in both directions and cover the surface.",
+    "ar": "جرّب الأزرار والبكرات في الاتجاهين وغطّ سطح الرسم.",
+    "offset_en": 372800,
+    "offset_ar": 372864
+  },
+  {
+    "context": "Tests",
+    "en": "Controller • No pen",
+    "ar": "وحدة تحكم • بدون قلم",
+    "offset_en": 373758,
+    "offset_ar": 373720
+  },
+  {
+    "context": "Tests",
+    "en": "Revision 8192 / 16384",
+    "ar": "حسب الإصدار 8192 / 16384",
+    "offset_en": 373780,
+    "offset_ar": 373808
+  },
+  {
+    "context": "Tests",
+    "en": "Revision 2048 / 8192",
+    "ar": "حسب الإصدار 2048 / 8192",
+    "offset_en": 373843,
+    "offset_ar": 373864
+  },
+  {
+    "context": "Tests",
+    "en": "Model levels   %1",
+    "ar": "مستويات الموديل  %1",
+    "offset_en": 373898,
+    "offset_ar": 373920
+  },
+  {
+    "context": "Tests",
+    "en": "Levels unknown",
+    "ar": "مستويات غير مؤكدة",
+    "offset_en": 373954,
+    "offset_ar": 373976
+  },
+  {
+    "context": "Settings",
+    "en": "Export settings",
+    "ar": "تصدير الإعدادات",
+    "offset_en": 374048,
+    "offset_ar": 374018
+  },
+  {
+    "context": "Settings",
+    "en": "Import settings",
+    "ar": "استيراد الإعدادات",
+    "offset_en": 374064,
+    "offset_ar": 374080
+  },
+  {
+    "context": "Settings",
+    "en": "Apply to restore defaults.",
+    "ar": "اضغط حفظ لتطبيق القيم الافتراضية.",
+    "offset_en": 374262,
+    "offset_ar": 374200
+  },
+  {
+    "context": "Catalog",
+    "en": "Specification source",
+    "ar": "مصدر المواصفات",
+    "offset_en": 374337,
+    "offset_ar": 374358
+  },
+  {
+    "context": "History",
+    "en": "Peak    %1    |    %2",
+    "ar": "أعلى ضغط    %1    |    %2",
+    "offset_en": 374521,
+    "offset_ar": 374544
+  },
+  {
+    "context": "History",
+    "en": "Pressure source or range differs. Values are not directly comparable.",
+    "ar": "اختلف مصدر الضغط أو المدى. لا تقارن الأرقام مباشرة.",
+    "offset_en": 374584,
+    "offset_ar": 374656
+  },
+  {
+    "context": "History",
+    "en": "Same serial and model",
+    "ar": "مقارنة نفس السيريال والموديل",
+    "offset_en": 374944,
+    "offset_ar": 374968
+  },
+  {
+    "context": "History",
+    "en": "No older test with this serial and model.",
+    "ar": "لا يوجد فحص أقدم بنفس السيريال والموديل.",
+    "offset_en": 375024,
+    "offset_ar": 375072
+  },
+  {
+    "context": "Warnings",
+    "en": "Finish and save tests on all devices before editing.",
+    "ar": "أنه الفحص واحفظ التقرير لكل الأجهزة قبل تعديل الكتالوج.",
+    "offset_en": 375256,
+    "offset_ar": 375312
+  },
+  {
+    "context": "Warnings",
+    "en": "Finish tests on the connected devices and save results first.",
+    "ar": "أنه فحوص الأجهزة واحفظ النتائج أولًا.",
+    "offset_en": 375416,
+    "offset_ar": 375480
+  },
+  {
+    "context": "Warnings",
+    "en": "Discard unsaved test results?",
+    "ar": "هتضيع نتيجة الفحص غير المحفوظة. تكمّل؟",
+    "offset_en": 375549,
+    "offset_ar": 375584
+  },
+  {
+    "context": "Controls",
+    "en": "Pressed and released",
+    "ar": "ضغط وتحرير الأزرار",
+    "offset_en": 375666,
+    "offset_ar": 375688
+  },
+  {
+    "context": "Controls",
+    "en": "Battery   %1%",
+    "ar": "البطارية   %1%",
+    "offset_en": 375723,
+    "offset_ar": 375737
+  },
+  {
+    "context": "Controls",
+    "en": "Battery unavailable",
+    "ar": "البطارية غير متاحة",
+    "offset_en": 375760,
+    "offset_ar": 375784
+  },
+  {
+    "context": "Controls",
+    "en": "Unconfirmed key order. Signal numbers only.",
+    "ar": "ترتيب الإشارات غير مؤكد. تظهر الإشارات بالأرقام.",
+    "offset_en": 375920,
+    "offset_ar": 375824
+  },
+  {
+    "context": "Controls",
+    "en": "Press and release each key, then turn each dial both ways.",
+    "ar": "اضغط كل زر ثم ارفعه، ولف كل بكرة في الاتجاهين.",
+    "offset_en": 375968,
+    "offset_ar": 376032
+  },
+  {
+    "context": "Controls",
+    "en": "Controller",
+    "ar": "وحدة التحكم",
+    "offset_en": 376181,
+    "offset_ar": 376159
+  },
+  {
+    "context": "Controls",
+    "en": "Pen pressure",
+    "ar": "ضغط القلم",
+    "offset_en": 376192,
+    "offset_ar": 376141
+  },
+  {
+    "context": "Controls",
+    "en": "Retest %1 missed areas",
+    "ar": "مناطق محتاجة إعادة اختبار %1",
+    "offset_en": 376259,
+    "offset_ar": 376208
+  },
+  {
+    "context": "Controls",
+    "en": "Recheck key release and repeated signals",
+    "ar": "راجع تحرير الأزرار وتكرار الإشارة",
+    "offset_en": 376288,
+    "offset_ar": 376336
+  },
+  {
+    "context": "Controls",
+    "en": "Retry cable, USB port and driver",
+    "ar": "جرّب كابل أو منفذ آخر وراجع التعريف",
+    "offset_en": 376400,
+    "offset_ar": 376440
+  },
+  {
+    "context": "Controls",
+    "en": "Check nib, pen compatibility and driver",
+    "ar": "راجع سن القلم وتوافق القلم والتعريف",
+    "offset_en": 376512,
+    "offset_ar": 376552
+  },
+  {
+    "context": "Controls",
+    "en": "Lift the pen and check zero pressure",
+    "ar": "ارفع القلم وراجع رجوع الضغط للصفر",
+    "offset_en": 376624,
+    "offset_ar": 376664
+  },
+  {
+    "context": "Grid",
+    "en": "Start the test first, then open the grid on the target screen.",
+    "ar": "ابدأ الفحص الأول، وبعدها افتح الشبكة على الشاشة المطلوبة.",
+    "offset_en": 377128,
+    "offset_ar": 377016
+  },
+  {
+    "context": "Grid",
+    "en": "Trace the line • G grid • Esc exit",
+    "ar": "اتبع الخط بالقلم • G للشبكة • Esc خروج",
+    "offset_en": 377552,
+    "offset_ar": 377592
+  },
+  {
+    "context": "Grid",
+    "en": "Cover cells and edges    •    R reset    •    Esc exit",
+    "ar": "غطّي الخانات والحواف   •   R إعادة   •   Esc خروج",
+    "offset_en": 377664,
+    "offset_ar": 377728
+  },
+  {
+    "context": "Grid",
+    "en": "    1 horizontal   2 diagonal",
+    "ar": "    1 أفقي   2 مائل",
+    "offset_en": 377809,
+    "offset_ar": 377895
+  },
+  {
+    "context": "Grid",
+    "en": "Pass 2 • Recheck %1 areas",
+    "ar": "جولة ٢ • راجع %1",
+    "offset_en": 377839,
+    "offset_ar": 377867
+  },
+  {
+    "context": "Grid",
+    "en": "N second pass",
+    "ar": "N جولة ثانية",
+    "offset_en": 377923,
+    "offset_ar": 377937
+  },
+  {
+    "context": "Pressure",
+    "en": "HID   /   Raw",
+    "ar": "HID   /   ضغط خام",
+    "offset_en": 378355,
+    "offset_ar": 378146
+  },
+  {
+    "context": "Pressure",
+    "en": "Qt   /   Relative 0–1000",
+    "ar": "Qt   /   مقياس نسبي 0–1000",
+    "offset_en": 378286,
+    "offset_ar": 378176
+  },
+  {
+    "context": "Pressure",
+    "en": "HID   /   Driver",
+    "ar": "HID   /   ضغط التعريف",
+    "offset_en": 378338,
+    "offset_ar": 378216
+  },
+  {
+    "context": "Pressure",
+    "en": "Windows Ink   /   System",
+    "ar": "Windows Ink   /   ضغط النظام",
+    "offset_en": 378313,
+    "offset_ar": 378248
+  },
+  {
+    "context": "Pressure",
+    "en": "Peak    %1 of %2",
+    "ar": "أعلى قراءة    %1 من %2",
+    "offset_en": 378369,
+    "offset_ar": 378392
+  },
+  {
+    "context": "Settings",
+    "en": "Finish and save the test on all devices first.",
+    "ar": "أنهِ الفحص واحفظ النتيجة لكل الأجهزة أولًا.",
+    "offset_en": 378480,
+    "offset_ar": 378528
+  },
+  {
+    "context": "Settings",
+    "en": "Save failed",
+    "ar": "تعذر الحفظ",
+    "offset_en": 378608,
+    "offset_ar": 378620
+  },
+  {
+    "context": "Settings",
+    "en": "Settings saved and applied",
+    "ar": "تم حفظ وتطبيق الإعدادات",
+    "offset_en": 378640,
+    "offset_ar": 378672
+  },
+  {
+    "context": "Catalog",
+    "en": "Back to test",
+    "ar": "رجوع للفحص",
+    "offset_en": 378727,
+    "offset_ar": 378740
+  },
+  {
+    "context": "Catalog",
+    "en": "Device catalog",
+    "ar": "كتالوج الأجهزة",
+    "offset_en": 378815,
+    "offset_ar": 378787
+  },
+  {
+    "context": "Catalog",
+    "en": "Deleted models",
+    "ar": "المحذوفات",
+    "offset_en": 378830,
+    "offset_ar": 378768
+  },
+  {
+    "context": "Catalog",
+    "en": "Search by name, model or USB ID",
+    "ar": "ابحث بالاسم أو الموديل أو USB ID",
+    "offset_en": 378848,
+    "offset_ar": 378880
+  },
+  {
+    "context": "Catalog",
+    "en": "Add",
+    "ar": "إضافة",
+    "offset_en": 378934,
+    "offset_ar": 378938
+  },
+  {
+    "context": "Catalog",
+    "en": "Edit",
+    "ar": "تعديل",
+    "offset_en": 378949,
+    "offset_ar": 378954
+  },
+  {
+    "context": "Catalog",
+    "en": "Delete",
+    "ar": "حذف",
+    "offset_en": 378987,
+    "offset_ar": 378980
+  },
+  {
+    "context": "Catalog",
+    "en": "Restore",
+    "ar": "استرجاع",
+    "offset_en": 378994,
+    "offset_ar": 378965
+  },
+  {
+    "context": "Catalog",
+    "en": "Catalog",
+    "ar": "الكتالوج",
+    "offset_en": 379027,
+    "offset_ar": 379002
+  },
+  {
+    "context": "Catalog",
+    "en": "Open",
+    "ar": "عرض",
+    "offset_en": 379035,
+    "offset_ar": 379040
+  },
+  {
+    "context": "Catalog",
+    "en": "Edit model",
+    "ar": "تعديل الموديل",
+    "offset_en": 379145,
+    "offset_ar": 379087
+  },
+  {
+    "context": "Catalog",
+    "en": "Add model",
+    "ar": "إضافة موديل",
+    "offset_en": 379135,
+    "offset_ar": 379113
+  },
+  {
+    "context": "Catalog",
+    "en": "Brand and name",
+    "ar": "الاسم والشركة",
+    "offset_en": 379156,
+    "offset_ar": 379171
+  },
+  {
+    "context": "Catalog",
+    "en": "Model code",
+    "ar": "كود الموديل",
+    "offset_en": 379197,
+    "offset_ar": 379208
+  },
+  {
+    "context": "Catalog",
+    "en": "Choose image",
+    "ar": "اختيار صورة",
+    "offset_en": 379230,
+    "offset_ar": 379243
+  },
+  {
+    "context": "Catalog",
+    "en": "Save model",
+    "ar": "حفظ الموديل",
+    "offset_en": 379265,
+    "offset_ar": 379276
+  },
+  {
+    "context": "Catalog",
+    "en": "Local changes only. Built-in USB IDs, maps and driver rules stay unchanged.",
+    "ar": "التعديل محلي. معرفات الأجهزة الأصلية وخرائطها وخدمة التعريفات محمية.",
+    "offset_en": 379304,
+    "offset_ar": 379384
+  },
+  {
+    "context": "Catalog",
+    "en": "Cancel",
+    "ar": "إلغاء",
+    "offset_en": 379511,
+    "offset_ar": 379518
+  },
+  {
+    "context": "Settings",
+    "en": "Settings",
+    "ar": "الإعدادات",
+    "offset_en": 379581,
+    "offset_ar": 379562
+  },
+  {
+    "context": "Settings",
+    "en": "Dark mode",
+    "ar": "الوضع الداكن",
+    "offset_en": 379590,
+    "offset_ar": 379600
+  },
+  {
+    "context": "Settings",
+    "en": "Language",
+    "ar": "اللغة",
+    "offset_en": 379624,
+    "offset_ar": 379633
+  },
+  {
+    "context": "Settings",
+    "en": "Collapse sidebar",
+    "ar": "طي القائمة الجانبية",
+    "offset_en": 379644,
+    "offset_ar": 379664
+  },
+  {
+    "context": "Settings",
+    "en": "Drawing grid dots",
+    "ar": "نقط خلفية الرسم",
+    "offset_en": 379701,
+    "offset_ar": 379719
+  },
+  {
+    "context": "Settings",
+    "en": "Full screen when starting a test",
+    "ar": "بدء الرسم بملء الشاشة",
+    "offset_en": 379752,
+    "offset_ar": 379792
+  },
+  {
+    "context": "Settings",
+    "en": "Maximum brush width",
+    "ar": "سُمك القلم عند أقصى ضغط",
+    "offset_en": 379832,
+    "offset_ar": 379856
+  },
+  {
+    "context": "Settings",
+    "en": "Changing language or theme reloads the interface. Backups exclude catalog and reports.",
+    "ar": "تغيير اللغة والمظهر يعيد فتح الواجهة. ملفات الإعدادات لا تحتوي على الكتالوج أو التقارير.",
+    "offset_en": 379904,
+    "offset_ar": 379992
+  },
+  {
+    "context": "Settings",
+    "en": "Apply",
+    "ar": "حفظ وتطبيق",
+    "offset_en": 380154,
+    "offset_ar": 380160
+  },
+  {
+    "context": "Settings",
+    "en": "Defaults",
+    "ar": "الافتراضي",
+    "offset_en": 380180,
+    "offset_ar": 380189
+  },
+  {
+    "context": "Settings",
+    "en": "Export",
+    "ar": "تصدير",
+    "offset_en": 380208,
+    "offset_ar": 380215
+  },
+  {
+    "context": "Settings",
+    "en": "Import",
+    "ar": "استيراد",
+    "offset_en": 380226,
+    "offset_ar": 380233
+  },
+  {
+    "context": "Settings",
+    "en": "Expand",
+    "ar": "فتح القائمة",
+    "offset_en": 380297,
+    "offset_ar": 380275
+  },
+  {
+    "context": "Settings",
+    "en": "Collapse",
+    "ar": "طي القائمة",
+    "offset_en": 380304,
+    "offset_ar": 380313
+  },
+  {
+    "context": "Drawing",
+    "en": "Touches %1   •   Peak %2",
+    "ar": "نقاط اللمس %1   •   أقصى عدد %2",
+    "offset_en": 381265,
+    "offset_ar": 381296
+  },
+  {
+    "context": "Drawing",
+    "en": "Draw lightly, then gradually increase pressure",
+    "ar": "ارسم بخفة ثم زوّد الضغط تدريجيًا",
+    "offset_en": 381552,
+    "offset_ar": 381352
+  },
+  {
+    "context": "Drawing",
+    "en": "Connect a tablet or select a model from the catalog",
+    "ar": "وصّل التابلت أو اختار موديل من الكتالوج",
+    "offset_en": 381496,
+    "offset_ar": 381416
+  },
+  {
+    "context": "DriverStatus",
+    "en": "Local updates not configured",
+    "ar": "التحديث المحلي غير مهيأ",
+    "offset_en": 381739,
+    "offset_ar": 381768
+  },
+  {
+    "context": "Device",
+    "en": "Testing one of %1",
+    "ar": "فحص جهاز واحد من %1",
+    "offset_en": 381938,
+    "offset_ar": 381832
+  },
+  {
+    "context": "Device",
+    "en": "%1 connected • Choose one",
+    "ar": "متصل %1 • اختر جهازًا",
+    "offset_en": 381910,
+    "offset_ar": 381872
+  },
+  {
+    "context": "Device",
+    "en": "●   Testing",
+    "ar": "●   الفحص شغال",
+    "offset_en": 382062,
+    "offset_ar": 381956
+  },
+  {
+    "context": "Device",
+    "en": "○   Offline",
+    "ar": "○   غير متصل",
+    "offset_en": 382032,
+    "offset_ar": 381982
+  },
+  {
+    "context": "Device",
+    "en": "●   Connected",
+    "ar": "●   الجهاز متصل",
+    "offset_en": 382046,
+    "offset_ar": 382004
+  },
+  {
+    "context": "Device",
+    "en": "Connect a data cable to test. You can browse models now.",
+    "ar": "وصّل كابل البيانات لبدء القياس. ممكن تتصفح الموديلات دلوقتي.",
+    "offset_en": 382080,
+    "offset_ar": 382144
+  },
+  {
+    "context": "Device",
+    "en": "HID pressure only. Connect one tablet for Windows Ink.",
+    "ar": "متاح ضغط HID للجهاز المحدد فقط. للرسم أو Windows Ink وصّل تابلت واحد.",
+    "offset_en": 382256,
+    "offset_ar": 382312
+  },
+  {
+    "context": "Device",
+    "en": "Tablet buttons    %1 of 4     ·     Verify actual key positions",
+    "ar": "أزرار التابلت    %1 من 4     ·     ترتيب الإضاءة يحتاج تأكيد عملي",
+    "offset_en": 382424,
+    "offset_ar": 382496
+  },
+  {
+    "context": "Device",
+    "en": "Watch pressure and pen buttons during the test.",
+    "ar": "راقب الضغط وأزرار القلم أثناء الفحص.",
+    "offset_en": 382608,
+    "offset_ar": 382656
+  },
+  {
+    "context": "Device",
+    "en": "Select ACK05 in Devices",
+    "ar": "اختر ACK05 من قائمة الأجهزة",
+    "offset_en": 382723,
+    "offset_ar": 382752
+  },
+  {
+    "context": "Device",
+    "en": "Touch the shortcut row with the pen • Position only",
+    "ar": "المس صف الاختصارات بالقلم • نختبر الموضع فقط",
+    "offset_en": 382800,
+    "offset_ar": 382856
+  },
+  {
+    "context": "Device",
+    "en": "%1 keys seen • ",
+    "ar": "تم رصد %1 زر • ",
+    "offset_en": 382939,
+    "offset_ar": 382957
+  },
+  {
+    "context": "Device",
+    "en": "Multiple devices • Drawing and pressure require separate HID reports.",
+    "ar": "وضع الأجهزة المتعددة • الضغط والرسم حسب إتاحة تقارير HID المستقلة.",
+    "offset_en": 382984,
+    "offset_ar": 383056
+  },
+  {
+    "context": "Device",
+    "en": "Waiting for device-specific input. If the driver merges pens, connect one tablet.",
+    "ar": "في انتظار إشارة خاصة بالجهاز. لو التعريف بيدمج الأقلام، جرّب توصيل جهاز واحد.",
+    "offset_en": 383176,
+    "offset_ar": 383264
+  },
+  {
+    "context": "Device",
+    "en": "End test",
+    "ar": "إنهاء الفحص",
+    "offset_en": 383427,
+    "offset_ar": 383405
+  },
+  {
+    "context": "Device",
+    "en": "Start test",
+    "ar": "بدء الفحص",
+    "offset_en": 383436,
+    "offset_ar": 383447
+  },
+  {
+    "context": "Device",
+    "en": "Device",
+    "ar": "الجهاز",
+    "offset_en": 383478,
+    "offset_ar": 383465
+  },
+  {
+    "context": "Device",
+    "en": "Draw",
+    "ar": "رسم",
+    "offset_en": 383485,
+    "offset_ar": 383490
+  },
+  {
+    "context": "Device",
+    "en": "Select the separate ACK05 in Devices to test its controls.",
+    "ar": "التحكم عبر ACK05 منفصل. اختاره من قائمة الأجهزة لاختباره.",
+    "offset_en": 383504,
+    "offset_ar": 383568
+  },
+  {
+    "context": "Device",
+    "en": "Numbered input only • Physical order is unverified.",
+    "ar": "إشارات مرقّمة • لا يوجد ترتيب موثّق لهذا الإصدار.",
+    "offset_en": 383672,
+    "offset_ar": 383728
+  },
+  {
+    "context": "Device",
+    "en": "Reference layout • Check against the physical device.",
+    "ar": "خريطة مرجعية • راجع التطابق على الجهاز الفعلي.",
+    "offset_en": 383824,
+    "offset_ar": 383880
+  },
+  {
+    "context": "Device",
+    "en": "No built-in key map. Available input is shown by number.",
+    "ar": "لا توجد خريطة لأزرار مدمجة. تظهر الإشارات المتاحة بالأرقام.",
+    "offset_en": 383968,
+    "offset_ar": 384032
+  },
+  {
+    "context": "Device",
+    "en": "Legacy Neo serial only • Close the vendor app if the port is busy.",
+    "ar": "نسخة Neo التسلسلية فقط • أغلق برنامج الشركة لو المنفذ مشغول.",
+    "offset_en": 384144,
+    "offset_ar": 384216
+  },
+  {
+    "context": "Device",
+    "en": "Reference layout • Verify on hardware",
+    "ar": "ترتيب بمراجع • يلزم اختبار ميداني",
+    "offset_en": 384328,
+    "offset_ar": 384480
+  },
+  {
+    "context": "Device",
+    "en": "Experimental layout • Check key order",
+    "ar": "خريطة تجريبية • تحقق من ترتيب الأزرار",
+    "offset_en": 384368,
+    "offset_ar": 384408
+  },
+  {
+    "context": "Results",
+    "en": "Preliminary pressure, key and dial results • Test ",
+    "ar": "النتيجة الأولية للضغط والأزرار والبكرات • رقم الفحص ",
+    "offset_en": 384912,
+    "offset_ar": 384808
+  },
+  {
+    "context": "Results",
+    "en": "Draw continuously    %1 / 60 s    •    %2 samples    •    Session gaps %3",
+    "ar": "ارسم باستمرار    %1 / 60 ث    •    %2 عينة    •    فجوات الجلسة %3",
+    "offset_en": 385008,
+    "offset_ar": 385088
+  },
+  {
+    "context": "Results",
+    "en": "Waiting for pressure",
+    "ar": "في انتظار إشارة ضغط",
+    "offset_en": 385349,
+    "offset_ar": 385376
+  },
+  {
+    "context": "Results",
+    "en": "Peak    —",
+    "ar": "أعلى قراءة    —",
+    "offset_en": 385412,
+    "offset_ar": 385424
+  },
+  {
+    "context": "Results",
+    "en": "Start a test, then draw with increasing pressure.",
+    "ar": "ابدأ الفحص وجرّب الضغط بخفة، وبعدين زوّد الضغط تدريجيًا.",
+    "offset_en": 385456,
+    "offset_ar": 385512
+  },
+  {
+    "context": "Results",
+    "en": "Change    —",
+    "ar": "التغيّر    —",
+    "offset_en": 385616,
+    "offset_ar": 385630
+  },
+  {
+    "context": "Results",
+    "en": "Describe the fault you reproduced",
+    "ar": "اكتب العطل الذي تأكدت منه بعد إعادة التجربة",
+    "offset_en": 385736,
+    "offset_ar": 385656
+  },
+  {
+    "context": "Results",
+    "en": "Confirm fault",
+    "ar": "تأكيد العطل",
+    "offset_en": 385770,
+    "offset_ar": 385784
+  },
+  {
+    "context": "Results",
+    "en": "Pressure",
+    "ar": "الضغط",
+    "offset_en": 385817,
+    "offset_ar": 385806
+  },
+  {
+    "context": "Results",
+    "en": "Metrics",
+    "ar": "القياسات",
+    "offset_en": 385843,
+    "offset_ar": 385826
+  },
+  {
+    "context": "Results",
+    "en": "This device is being tested in another window.",
+    "ar": "الجهاز قيد الفحص في نافذة أخرى.",
+    "offset_en": 385856,
+    "offset_ar": 385904
+  },
+  {
+    "context": "Device",
+    "en": "Select a model from the catalog",
+    "ar": "اختار الموديل من الكتالوج",
+    "offset_en": 386072,
+    "offset_ar": 385984
+  },
+  {
+    "context": "Device",
+    "en": "Waiting for connection",
+    "ar": "في انتظار التوصيل",
+    "offset_en": 386104,
+    "offset_ar": 386032
+  },
+  {
+    "context": "Device",
+    "en": "No device",
+    "ar": "بدون جهاز",
+    "offset_en": 386127,
+    "offset_ar": 386137
+  },
+  {
+    "context": "Device",
+    "en": "Preview only",
+    "ar": "معاينة فقط",
+    "offset_en": 386175,
+    "offset_ar": 386155
+  },
+  {
+    "context": "Device",
+    "en": "Manual",
+    "ar": "اختيار يدوي",
+    "offset_en": 386188,
+    "offset_ar": 386229
+  },
+  {
+    "context": "Device",
+    "en": "Automatic",
+    "ar": "تعرّف تلقائي",
+    "offset_en": 386195,
+    "offset_ar": 386205
+  },
+  {
+    "context": "Device",
+    "en": "Waiting for device",
+    "ar": "في انتظار الجهاز",
+    "offset_en": 386303,
+    "offset_ar": 386272
+  },
+  {
+    "context": "Device",
+    "en": "No serial reported • Enter here",
+    "ar": "السيريال غير مُرسل • أدخله هنا",
+    "offset_en": 386328,
+    "offset_ar": 386368
+  },
+  {
+    "context": "Device",
+    "en": "Printed serial number",
+    "ar": "الرقم المطبوع على الجهاز",
+    "offset_en": 386425,
+    "offset_ar": 386448
+  },
+  {
+    "context": "Device",
+    "en": "Select one device",
+    "ar": "اختار جهازًا واحدًا",
+    "offset_en": 386590,
+    "offset_ar": 386496
+  },
+  {
+    "context": "Device",
+    "en": "No tablet connected",
+    "ar": "لا يوجد تابلت متصل",
+    "offset_en": 386570,
+    "offset_ar": 386536
+  },
+  {
+    "context": "Device",
+    "en": "Back to catalog",
+    "ar": "رجوع للكتالوج",
+    "offset_en": 386626,
+    "offset_ar": 386642
+  },
+  {
+    "context": "Device",
+    "en": "Use for ",
+    "ar": "اختيار للجهاز ",
+    "offset_en": 386668,
+    "offset_ar": 386677
+  },
+  {
+    "context": "Display",
+    "en": "Display test",
+    "ar": "اختبار الشاشة",
+    "offset_en": 386730,
+    "offset_ar": 386743
+  },
+  {
+    "context": "Display",
+    "en": "Pixel check • all colors",
+    "ar": "فحص البكسلات • كل الألوان",
+    "offset_en": 386785,
+    "offset_ar": 386816
+  },
+  {
+    "context": "Display",
+    "en": "White",
+    "ar": "أبيض",
+    "offset_en": 386864,
+    "offset_ar": 386870
+  },
+  {
+    "context": "Display",
+    "en": "Black",
+    "ar": "أسود",
+    "offset_en": 386879,
+    "offset_ar": 386885
+  },
+  {
+    "context": "Display",
+    "en": "Red",
+    "ar": "أحمر",
+    "offset_en": 386894,
+    "offset_ar": 386898
+  },
+  {
+    "context": "Display",
+    "en": "Green",
+    "ar": "أخضر",
+    "offset_en": 386907,
+    "offset_ar": 386913
+  },
+  {
+    "context": "Display",
+    "en": "Blue",
+    "ar": "أزرق",
+    "offset_en": 386922,
+    "offset_ar": 386927
+  },
+  {
+    "context": "Display",
+    "en": "Gray",
+    "ar": "رمادي",
+    "offset_en": 386936,
+    "offset_ar": 386941
+  },
+  {
+    "context": "Display",
+    "en": "Grayscale ramp",
+    "ar": "تدرج الرمادي",
+    "offset_en": 386952,
+    "offset_ar": 386967
+  },
+  {
+    "context": "Display",
+    "en": "Geometry grid",
+    "ar": "شبكة هندسية",
+    "offset_en": 386991,
+    "offset_ar": 387005
+  },
+  {
+    "context": "Display",
+    "en": "Checkerboard",
+    "ar": "مربعات التباين",
+    "offset_en": 387027,
+    "offset_ar": 387040
+  },
+  {
+    "context": "Display",
+    "en": "Manual click",
+    "ar": "يدوي بالنقر",
+    "offset_en": 387068,
+    "offset_ar": 387081
+  },
+  {
+    "context": "Display",
+    "en": "Every 2 seconds",
+    "ar": "كل ثانيتين",
+    "offset_en": 387103,
+    "offset_ar": 387119
+  },
+  {
+    "context": "Display",
+    "en": "Every 5 seconds",
+    "ar": "كل ٥ ثواني",
+    "offset_en": 387139,
+    "offset_ar": 387155
+  },
+  {
+    "context": "Display",
+    "en": "Every 10 seconds",
+    "ar": "كل ١٠ ثواني",
+    "offset_en": 387174,
+    "offset_ar": 387191
+  },
+  {
+    "context": "Display",
+    "en": "Display   /   Test pattern   /   Advance",
+    "ar": "الشاشة   /   نمط الفحص   /   التنقل",
+    "offset_en": 387216,
+    "offset_ar": 387264
+  },
+  {
+    "context": "Display",
+    "en": "Inspect pixels and uniformity visually. Click to advance colors. Esc exits.",
+    "ar": "عاين اللون والتجانس بنفسك. اضغط للتنقل بين الألوان وEsc للخروج.",
+    "offset_en": 387320,
+    "offset_ar": 387400
+  },
+  {
+    "context": "Display",
+    "en": "Start full screen test",
+    "ar": "بدء الاختبار بملء الشاشة",
+    "offset_en": 387513,
+    "offset_ar": 387536
+  },
+  {
+    "context": "Navigation",
+    "en": "Save report",
+    "ar": "حفظ التقرير",
+    "offset_en": 387726,
+    "offset_ar": 387738
+  },
+  {
+    "context": "Navigation",
+    "en": "Clear",
+    "ar": "مسح الرسم",
+    "offset_en": 387760,
+    "offset_ar": 387766
+  },
+  {
+    "context": "Navigation",
+    "en": "Test",
+    "ar": "الفحص",
+    "offset_en": 387784,
+    "offset_ar": 387789
+  },
+  {
+    "context": "Navigation",
+    "en": "History",
+    "ar": "سجل الفحوصات",
+    "offset_en": 387832,
+    "offset_ar": 387840
+  },
+  {
+    "context": "Navigation",
+    "en": "Device status",
+    "ar": "حالة الأجهزة",
+    "offset_en": 387864,
+    "offset_ar": 387878
+  },
+  {
+    "context": "Navigation",
+    "en": "Pen tests",
+    "ar": "اختبارات القلم",
+    "offset_en": 387902,
+    "offset_ar": 387912
+  },
+  {
+    "context": "Navigation",
+    "en": "Tablet test",
+    "ar": "فحص جهاز الرسم",
+    "offset_en": 387940,
+    "offset_ar": 387952
+  },
+  {
+    "context": "Navigation",
+    "en": "Rescan",
+    "ar": "إعادة اكتشاف الأجهزة",
+    "offset_en": 388005,
+    "offset_ar": 388016
+  },
+  {
+    "context": "Navigation",
+    "en": "Info",
+    "ar": "بيانات",
+    "offset_en": 388055,
+    "offset_ar": 388060
+  },
+  {
+    "context": "Navigation",
+    "en": "Model",
+    "ar": "اختيار الموديل",
+    "offset_en": 388073,
+    "offset_ar": 388079
+  },
+  {
+    "context": "TestNames",
+    "en": "Pressure & release",
+    "ar": "الضغط والتحرير",
+    "offset_en": 388107,
+    "offset_ar": 388126
+  },
+  {
+    "context": "TestNames",
+    "en": "Tilt & hover",
+    "ar": "الميل والتحويم",
+    "offset_en": 388154,
+    "offset_ar": 388167
+  },
+  {
+    "context": "TestNames",
+    "en": "Buttons & eraser",
+    "ar": "الأزرار والاستيكة",
+    "offset_en": 388195,
+    "offset_ar": 388216
+  },
+  {
+    "context": "TestNames",
+    "en": "Jitter",
+    "ar": "ثبات القلم",
+    "offset_en": 388250,
+    "offset_ar": 388257
+  },
+  {
+    "context": "TestNames",
+    "en": "Free drawing",
+    "ar": "الرسم الحر",
+    "offset_en": 388277,
+    "offset_ar": 388290
+  },
+  {
+    "context": "TestNames",
+    "en": "Coverage",
+    "ar": "تغطية السطح",
+    "offset_en": 388310,
+    "offset_ar": 388319
+  },
+  {
+    "context": "TestNames",
+    "en": "Horizontal line",
+    "ar": "الخط الأفقي",
+    "offset_en": 388341,
+    "offset_ar": 388357
+  },
+  {
+    "context": "TestNames",
+    "en": "Diagonal line",
+    "ar": "الخط المائل",
+    "offset_en": 388379,
+    "offset_ar": 388393
+  },
+  {
+    "context": "TestNames",
+    "en": "Sample rate & gaps",
+    "ar": "معدل العينات والفجوات",
+    "offset_en": 388415,
+    "offset_ar": 388440
+  },
+  {
+    "context": "TestNames",
+    "en": "Device photo",
+    "ar": "صورة الجهاز",
+    "offset_en": 389494,
+    "offset_ar": 387704
+  },
+  {
+    "context": "TestNames",
+    "en": "Keys & dials",
+    "ar": "الأزرار والبكرات",
+    "offset_en": 389507,
+    "offset_ar": 389520
+  },
+  {
+    "context": "TestNames",
+    "en": "Parallax",
+    "ar": "دقة الموضع",
+    "offset_en": 389552,
+    "offset_ar": 389561
+  },
+  {
+    "context": "TestNames",
+    "en": "Multi-touch",
+    "ar": "اللمس المتعدد",
+    "offset_en": 389581,
+    "offset_ar": 389593
+  },
+  {
+    "context": "TestNames",
+    "en": "Palm rejection",
+    "ar": "رفض راحة اليد",
+    "offset_en": 389619,
+    "offset_ar": 389634
+  },
+  {
+    "context": "TestNames",
+    "en": "Stress test",
+    "ar": "التحمّل",
+    "offset_en": 389659,
+    "offset_ar": 389671
+  },
+  {
+    "context": "TestNames",
+    "en": "Pressure curve",
+    "ar": "منحنى الضغط",
+    "offset_en": 390747,
+    "offset_ar": 390762
+  },
+  {
+    "context": "Instructions",
+    "en": "Press lightly, increase pressure, then lift.",
+    "ar": "ابدأ بخفة وزوّد الضغط ثم ارفع القلم.",
+    "offset_en": 388488,
+    "offset_ar": 388536
+  },
+  {
+    "context": "Instructions",
+    "en": "Hover above the surface, then tilt in both directions.",
+    "ar": "حرّك القلم فوق السطح ثم مِله يمين وشمال.",
+    "offset_en": 388608,
+    "offset_ar": 388664
+  },
+  {
+    "context": "Instructions",
+    "en": "Press both pen buttons and try the eraser end if present.",
+    "ar": "اضغط الزرين وجرّب طرف الاستيكة لو موجود.",
+    "offset_en": 388744,
+    "offset_ar": 388808
+  },
+  {
+    "context": "Instructions",
+    "en": "Hold the tip still on one point.",
+    "ar": "ثبّت سن القلم على نقطة واحدة.",
+    "offset_en": 388888,
+    "offset_ar": 388928
+  },
+  {
+    "context": "Instructions",
+    "en": "Draw full screen. Esc returns to the test.",
+    "ar": "ارسم بحرية في ملء الشاشة واخرج بـ Esc.",
+    "offset_en": 388984,
+    "offset_ar": 389032
+  },
+  {
+    "context": "Instructions",
+    "en": "Cover all cells and edges. N starts a second pass.",
+    "ar": "غطّي كل الخانات والحواف. اضغط N لجولة ثانية.",
+    "offset_en": 389104,
+    "offset_ar": 389160
+  },
+  {
+    "context": "Instructions",
+    "en": "Trace the horizontal guide.",
+    "ar": "اتبع الخط الأفقي بالقلم.",
+    "offset_en": 389239,
+    "offset_ar": 389272
+  },
+  {
+    "context": "Instructions",
+    "en": "Trace the diagonal guide.",
+    "ar": "اتبع الخط المائل بالقلم.",
+    "offset_en": 389317,
+    "offset_ar": 389344
+  },
+  {
+    "context": "Instructions",
+    "en": "Draw continuously and watch the metrics.",
+    "ar": "ارسم خط مستمر وراجع القياسات.",
+    "offset_en": 389392,
+    "offset_ar": 389440
+  },
+  {
+    "context": "Instructions",
+    "en": "Catalog photo",
+    "ar": "صورة المنتج من الكتالوج",
+    "offset_en": 389686,
+    "offset_ar": 389704
+  },
+  {
+    "context": "Instructions",
+    "en": "Press each key and turn dials both ways. Select a separate remote in Devices.",
+    "ar": "اضغط الأزرار ولفّ البكرات في الاتجاهين. اختر الريموت من قائمة الأجهزة إن كان مستقلاً.",
+    "offset_en": 389752,
+    "offset_ar": 389832
+  },
+  {
+    "context": "Instructions",
+    "en": "Visual check • Compare tip and ink at corners and center in full screen.",
+    "ar": "فحص بصري للشاشة • قارن السن بنقطة الرسم عند الزوايا والمنتصف بملء الشاشة.",
+    "offset_en": 389992,
+    "offset_ar": 390072
+  },
+  {
+    "context": "Instructions",
+    "en": "Touch with several fingers. Windows touch counter requires one tablet.",
+    "ar": "المس اللوحة بأكثر من إصبع. العداد يعرض لمس ويندوز عند توصيل جهاز واحد.",
+    "offset_en": 390208,
+    "offset_ar": 390280
+  },
+  {
+    "context": "Instructions",
+    "en": "Visual check • Rest your palm while drawing and look for stray strokes.",
+    "ar": "فحص بصري • أرح يدك وارسم وتأكد من عدم وجود خطوط زائدة.",
+    "offset_en": 390408,
+    "offset_ar": 390488
+  },
+  {
+    "context": "Instructions",
+    "en": "Draw for one minute and inspect gaps and sample rate.",
+    "ar": "ارسم باستمرار لمدة دقيقة وراجع الفجوات ومعدل العينات.",
+    "offset_en": 390592,
+    "offset_ar": 390648
+  },
+  {
+    "context": "Instructions",
+    "en": "Solid line is input. Dashed line previews smoothing without changing the reading.",
+    "ar": "الخط المتصل للقراءة الواردة والمتقطع لتجربة التنعيم فقط. القياس الأصلي محفوظ.",
+    "offset_en": 390784,
+    "offset_ar": 390872
+  },
+  {
+    "context": "Tests",
+    "en": "Full grid",
+    "ar": "التغطية",
+    "offset_en": 391015,
+    "offset_ar": 391025
+  },
+  {
+    "context": "Tests",
+    "en": "Result",
+    "ar": "النتيجة",
+    "offset_en": 391040,
+    "offset_ar": 391047
+  },
+  {
+    "context": "Tests",
+    "en": "Full screen • F11",
+    "ar": "ملء الشاشة • F11",
+    "offset_en": 391078,
+    "offset_ar": 391098
+  },
+  {
+    "context": "Tests",
+    "en": "Exit  Esc",
+    "ar": "خروج  Esc",
+    "offset_en": 391126,
+    "offset_ar": 391136
+  },
+  {
+    "context": "Tests",
+    "en": "Serial unavailable",
+    "ar": "السيريال غير متاح تلقائيًا",
+    "offset_en": 391150,
+    "offset_ar": 391176
+  },
+  {
+    "context": "Tests",
+    "en": "Light",
+    "ar": "فاتح",
+    "offset_en": 391249,
+    "offset_ar": 391226
+  },
+  {
+    "context": "Tests",
+    "en": "Dark",
+    "ar": "داكن",
+    "offset_en": 391244,
+    "offset_ar": 391235
+  },
+  {
+    "context": "DeviceStatus",
+    "en": "Connected %1   •   ",
+    "ar": "متصل %1   •   ",
+    "offset_en": 391492,
+    "offset_ar": 391514
+  },
+  {
+    "context": "DeviceStatus",
+    "en": "PenLab 18   /   USB service %1",
+    "ar": "PenLab 18   /   خدمة USB %1",
+    "offset_en": 391536,
+    "offset_ar": 391568
+  },
+  {
+    "context": "DeviceStatus",
+    "en": "Central policies • Huion %1   DigiDraw %2",
+    "ar": "سياسات التوزيع المركزي • Huion %1   DigiDraw %2",
+    "offset_en": 391600,
+    "offset_ar": 391648
+  },
+  {
+    "context": "DeviceStatus",
+    "en": "IT approval of a signed package is required for this model. Direct tests depend on device input.",
+    "ar": "المطلوب من مسؤول النظام اعتماد حزمة موقعة لهذا الموديل. الفحص المباشر متاح حسب إشارات الجهاز.",
+    "offset_en": 391720,
+    "offset_ar": 391824
+  },
+  {
+    "context": "DeviceStatus",
+    "en": "Driver switching paused for multiple devices or ambiguous matches.",
+    "ar": "أوقفنا تبديل التعريف عند تعدد الأجهزة أو التطابقات.",
+    "offset_en": 392000,
+    "offset_ar": 392072
+  },
+  {
+    "context": "DeviceStatus",
+    "en": "Serial   %1    [%2]     •     Driver   %3     •     Firmware   %4",
+    "ar": "السيريال   %1    [%2]     •     التعريف   %3     •     البرنامج الثابت   %4",
+    "offset_en": 392168,
+    "offset_ar": 392240
+  },
+  {
+    "context": "DeviceStatus",
+    "en": "USB revision   %1    •    Map   %2    •    %3 HID",
+    "ar": "إصدار USB   %1    •    الخريطة   %2    •    %3 HID",
+    "offset_en": 392352,
+    "offset_ar": 392408
+  },
+  {
+    "context": "DeviceStatus",
+    "en": "    HID %1/%2    %3 bytes    pressure max %4    buttons %5    wheel %6",
+    "ar": "    HID %1/%2    %3 بايت    أقصى ضغط %4    أزرار %5    بكرة %6",
+    "offset_en": 392480,
+    "offset_ar": 392552
+  },
+  {
+    "context": "DeviceStatus",
+    "en": "Catalog specs   ",
+    "ar": "مواصفات الكتالوج   ",
+    "offset_en": 392635,
+    "offset_ar": 392656
+  },
+  {
+    "context": "DeviceStatus",
+    "en": "Battery %1%",
+    "ar": "البطارية %1%",
+    "offset_en": 392691,
+    "offset_ar": 392703
+  },
+  {
+    "context": "DeviceStatus",
+    "en": "No drawing tablet detected. Connect a data cable.",
+    "ar": "لا يوجد تابلت متصل. وصّل كابل البيانات.",
+    "offset_en": 392728,
+    "offset_ar": 392784
+  },
+  {
+    "context": "DeviceStatus",
+    "en": "Displays",
+    "ar": "الشاشات",
+    "offset_en": 392855,
+    "offset_ar": 392864
+  },
+  {
+    "context": "DeviceStatus",
+    "en": "Refresh",
+    "ar": "تحديث",
+    "offset_en": 393103,
+    "offset_ar": 393111
+  },
+  {
+    "context": "DeviceStatus",
+    "en": "Copy",
+    "ar": "نسخ البيانات",
+    "offset_en": 393122,
+    "offset_ar": 393127
+  },
+  {
+    "context": "DeviceStatus",
+    "en": "IT guide",
+    "ar": "دليل مسؤول النظام",
+    "offset_en": 393151,
+    "offset_ar": 393160
+  },
+  {
+    "context": "Settings",
+    "en": "Invalid settings file",
+    "ar": "ملف إعدادات غير صالح",
+    "offset_en": 393254,
+    "offset_ar": 393216
+  },
+  {
+    "context": "Settings",
+    "en": "Review and apply the imported settings.",
+    "ar": "راجع الإعدادات واضغط حفظ للتطبيق.",
+    "offset_en": 393280,
+    "offset_ar": 393320
+  },
+  {
+    "context": "History",
+    "en": "Scan a barcode or search by test ID, serial or model",
+    "ar": "امسح الباركود أو ابحث برقم الفحص أو السيريال أو الموديل",
+    "offset_en": 393384,
+    "offset_ar": 393440
+  },
+  {
+    "context": "History",
+    "en": "Export PDF",
+    "ar": "تصدير PDF",
+    "offset_en": 393542,
+    "offset_ar": 393553
+  },
+  {
+    "context": "History",
+    "en": "Print label",
+    "ar": "طباعة ملصق",
+    "offset_en": 393568,
+    "offset_ar": 393580
+  },
+  {
+    "context": "History",
+    "en": "Compare",
+    "ar": "مقارنة بالسابق",
+    "offset_en": 393600,
+    "offset_ar": 393608
+  },
+  {
+    "context": "History",
+    "en": "Details",
+    "ar": "عرض التفاصيل",
+    "offset_en": 393636,
+    "offset_ar": 393644
+  },
+  {
+    "context": "History",
+    "en": "No saved tests",
+    "ar": "لا توجد فحوصات محفوظة",
+    "offset_en": 393668,
+    "offset_ar": 393688
+  },
+  {
+    "context": "Updates",
+    "en": "Update verification failed • Current version retained",
+    "ar": "تعذر التحقق من التحديث • النسخة الحالية مستمرة",
+    "offset_en": 393736,
+    "offset_ar": 393792
+  },
+  {
+    "context": "Updates",
+    "en": "Approved catalog loaded",
+    "ar": "تم تحميل الكتالوج المعتمد",
+    "offset_en": 394012,
+    "offset_ar": 394040
+  },
+  {
+    "context": "Updates",
+    "en": "Incompatible catalog update",
+    "ar": "تحديث الكتالوج غير متوافق",
+    "offset_en": 394088,
+    "offset_ar": 394120
+  },
+  {
+    "context": "Updates",
+    "en": "Cannot open catalog. Restart the original PenLab executable.",
+    "ar": "تعذر فتح كتالوج البرنامج. أعد تشغيل ملف PenLab الأصلي.",
+    "offset_en": 394168,
+    "offset_ar": 394232
+  },
+  {
+    "context": "Updates",
+    "en": "Cannot read catalog",
+    "ar": "تعذر قراءة بيانات الكتالوج",
+    "offset_en": 394325,
+    "offset_ar": 394352
+  },
+  {
+    "context": "Updates",
+    "en": "Catalog or pressure validation failed. Restore the original files.",
+    "ar": "فشل التحقق الداخلي من كتالوج الأجهزة أو نطاق الضغط. أعد فك الحزمة.",
+    "offset_en": 394408,
+    "offset_ar": 394480
+  },
+  {
+    "context": "Catalog",
+    "en": "Enter a name and code.",
+    "ar": "أدخل الاسم والكود.",
+    "offset_en": 398182,
+    "offset_ar": 398208
+  },
+  {
+    "context": "Catalog",
+    "en": "USB ID in use. Leave blank for manual selection.",
+    "ar": "المعرّف مستخدم. اتركه فارغًا للاختيار اليدوي.",
+    "offset_en": 398248,
+    "offset_ar": 398304
+  },
+  {
+    "context": "Catalog",
+    "en": "Invalid or oversized image",
+    "ar": "صورة غير صالحة أو كبيرة جدًا",
+    "offset_en": 398388,
+    "offset_ar": 398416
+  },
+  {
+    "context": "Catalog",
+    "en": "Cannot save image",
+    "ar": "تعذر حفظ الصورة",
+    "offset_en": 398468,
+    "offset_ar": 398486
+  },
+  {
+    "context": "Catalog",
+    "en": "Could not save. Check for another running copy.",
+    "ar": "تعذر الحفظ. راجع وجود نسخة أخرى مفتوحة.",
+    "offset_en": 398520,
+    "offset_ar": 398568
+  },
+  {
+    "context": "Catalog",
+    "en": "Move to Deleted? Built-in recognition and test history are kept.",
+    "ar": "نقل الموديل للمحذوفات؟ التعرف الأصلي وسجل الفحص محفوظين.",
+    "offset_en": 398696,
+    "offset_ar": 398768
+  },
+  {
+    "context": "Catalog",
+    "en": "Export failed",
+    "ar": "فشل التصدير",
+    "offset_en": 398949,
+    "offset_ar": 398873
+  },
+  {
+    "context": "Catalog",
+    "en": "Settings exported",
+    "ar": "تم تصدير الإعدادات",
+    "offset_en": 398931,
+    "offset_ar": 398896
+  },
+  {
+    "context": "Results",
+    "en": "Test results",
+    "ar": "نتيجة الفحص",
+    "offset_en": 399508,
+    "offset_ar": 399486
+  },
+  {
+    "context": "Results",
+    "en": "Pen zones by coordinates • Shortcut execution not verified",
+    "ar": "مناطق قلم حسب الإحداثيات • تشغيل الاختصارات غير مؤكد",
+    "offset_en": 399528,
+    "offset_ar": 399592
+  },
+  {
+    "context": "Results",
+    "en": "Test ACK05 in its own device window.",
+    "ar": "اختبر الريموت ACK05 من نافذة الجهاز المستقل.",
+    "offset_en": 399696,
+    "offset_ar": 399736
+  },
+  {
+    "context": "Results",
+    "en": "Reference map • Check button order on hardware",
+    "ar": "خريطة مرجعية • أكّد ترتيب الأزرار على الجهاز",
+    "offset_en": 399816,
+    "offset_ar": 399872
+  },
+  {
+    "context": "Results",
+    "en": "Tablet buttons    ",
+    "ar": "أزرار التابلت    ",
+    "offset_en": 399955,
+    "offset_ar": 399974
+  },
+  {
+    "context": "Results",
+    "en": "Long hold • Release and retry",
+    "ar": "ضغط مطوّل • حرّر الزر وأعد الاختبار",
+    "offset_en": 400232,
+    "offset_ar": 400008
+  },
+  {
+    "context": "Results",
+    "en": "Rapid double press • Retry",
+    "ar": "ضغطتان متقاربتان • كرر التجربة",
+    "offset_en": 400196,
+    "offset_ar": 400080
+  },
+  {
+    "context": "Results",
+    "en": "Pressed",
+    "ar": "مضغوط",
+    "offset_en": 400188,
+    "offset_ar": 400177
+  },
+  {
+    "context": "Results",
+    "en": "Both directions",
+    "ar": "الاتجاهان",
+    "offset_en": 400354,
+    "offset_ar": 400264
+  },
+  {
+    "context": "Results",
+    "en": "No movement",
+    "ar": "لم تُرصد حركة",
+    "offset_en": 400328,
+    "offset_ar": 400283
+  },
+  {
+    "context": "Results",
+    "en": "One direction",
+    "ar": "اتجاه واحد",
+    "offset_en": 400340,
+    "offset_ar": 400308
+  },
+  {
+    "context": "Results",
+    "en": "This result covers the tablet only. Test ACK05 separately.",
+    "ar": "النتيجة تخص التابلت وحده. اختبر ACK05 منفصلًا.",
+    "offset_en": 400376,
+    "offset_ar": 400440
+  },
+  {
+    "context": "Results",
+    "en": "PASS covers pressure variation, release and required buttons and dials only. It does not certify the entire device.",
+    "ar": "تقييم PASS يخص اختبار تغيّر الضغط والتحرير والأزرار والبكرات المطلوبة فقط. لا يمثل شهادة سلامة للجهاز.",
+    "offset_en": 400520,
+    "offset_ar": 400640
+  },
+  {
+    "context": "Results",
+    "en": "Touch all 48 cells and all four edges. Retry missed areas. An empty cell alone does not prove a defect.",
+    "ar": "اختبار التغطية يقسم مساحة الرسم إلى 48 خانة. غطّها بالقلم وأعد تجربة الخانات الفارغة. الفراغ وحده لا يؤكد عطلًا.",
+    "offset_en": 400824,
+    "offset_ar": 400928
+  },
+  {
+    "context": "Results",
+    "en": "Hold the pen still to measure jitter. Delay measures event arrival only. First pressure is not force in grams.",
+    "ar": "ثبّت القلم لقياس تشتت الموضع. تأخر الحدث هو زمن وصوله للتطبيق فقط. أول قراءة ضغط ليست قياس قوة بالجرام.",
+    "offset_en": 401136,
+    "offset_ar": 401248
+  },
+  {
+    "context": "Results",
+    "en": "A dash means there is insufficient data.",
+    "ar": "علامة — تعني عدم توفر قياس كافٍ.",
+    "offset_en": 401440,
+    "offset_ar": 401488
+  },
+  {
+    "context": "Results",
+    "en": "Record a confirmed fault",
+    "ar": "تسجيل عطل مؤكّد يدويًا",
+    "offset_en": 401594,
+    "offset_ar": 401552
+  },
+  {
+    "context": "Results",
+    "en": "Undo fault",
+    "ar": "إلغاء تأكيد العطل",
+    "offset_en": 401619,
+    "offset_ar": 401632
+  },
+  {
+    "context": "Report",
+    "en": "Could not save report",
+    "ar": "تعذر حفظ التقرير",
+    "offset_en": 401912,
+    "offset_ar": 401936
+  },
+  {
+    "context": "Report",
+    "en": "Saved to test history.",
+    "ar": "تم الحفظ في سجل الفحوصات.",
+    "offset_en": 401967,
+    "offset_ar": 401992
+  },
+  {
+    "context": "Report",
+    "en": "Printer unavailable",
+    "ar": "تعذر الاتصال بالطابعة",
+    "offset_en": 402084,
+    "offset_ar": 402104
+  },
+  {
+    "context": "Report",
+    "en": "Pen inspection report",
+    "ar": "تقرير فحص القلم",
+    "offset_en": 402170,
+    "offset_ar": 402192
+  },
+  {
+    "context": "Report",
+    "en": "Test ID",
+    "ar": "رقم الفحص",
+    "offset_en": 402221,
+    "offset_ar": 402229
+  },
+  {
+    "context": "Report",
+    "en": "Date",
+    "ar": "تاريخ الفحص",
+    "offset_en": 402247,
+    "offset_ar": 402252
+  },
+  {
+    "context": "Report",
+    "en": "Serial number",
+    "ar": "السيريال",
+    "offset_en": 402274,
+    "offset_ar": 402288
+  },
+  {
+    "context": "Report",
+    "en": "Serial source",
+    "ar": "مصدر السيريال",
+    "offset_en": 402305,
+    "offset_ar": 402319
+  },
+  {
+    "context": "Report",
+    "en": "Pressure source",
+    "ar": "مصدر الضغط",
+    "offset_en": 402345,
+    "offset_ar": 402361
+  },
+  {
+    "context": "Report",
+    "en": "Peak pressure",
+    "ar": "أعلى ضغط مسجل",
+    "offset_en": 402381,
+    "offset_ar": 402395
+  },
+  {
+    "context": "Report",
+    "en": "Samples",
+    "ar": "عدد العينات",
+    "offset_en": 402420,
+    "offset_ar": 402428
+  },
+  {
+    "context": "Report",
+    "en": "Tablet buttons detected",
+    "ar": "أزرار التابلت المرصودة",
+    "offset_en": 402450,
+    "offset_ar": 402480
+  },
+  {
+    "context": "Report",
+    "en": "Detected",
+    "ar": "تم رصدها",
+    "offset_en": 402568,
+    "offset_ar": 402523
+  },
+  {
+    "context": "Report",
+    "en": "Not detected",
+    "ar": "لم تُرصد",
+    "offset_en": 402555,
+    "offset_ar": 402539
+  },
+  {
+    "context": "Report",
+    "en": "Eraser",
+    "ar": "إشارة الاستيكة",
+    "offset_en": 402577,
+    "offset_ar": 402584
+  },
+  {
+    "context": "Report",
+    "en": "Results reflect available signals. Missing data alone does not prove a fault.",
+    "ar": "النتيجة تخص الإشارات المتاحة أثناء الفحص. غياب الإشارة وحده لا يثبت وجود عطل.",
+    "offset_en": 402616,
+    "offset_ar": 402696
+  },
+  {
+    "context": "Report",
+    "en": "Measurements and drawing   •   ",
+    "ar": "القياسات وعينة الرسم   •   ",
+    "offset_en": 402840,
+    "offset_ar": 402880
+  },
+  {
+    "context": "Measurements",
+    "en": "Pressure  %1    •    First  %2\nRate  %3    •    Delay  %4\nJitter  %5    •    Cells  %6 / 48\nTilt  %7    •    Hover  %8\nGaps  %9    •    Jumps  %10\nRapid  %11    •    Held  %12\nDials  D1 %13    D2 %14",
+    "ar": "الضغط  %1    •    أول قراءة موجبة  %2\nمعدل العينات  %3    •    تأخر وصول الحدث  %4\nتشتت الثبات  %5    •    تغطية  %6 / 48\nالميل  %7    •    تحويم  %8\nفجوات  %9    •    قفزات ضغط  %10\nضغطات متقاربة  %11    •    ضغط مطوّل  %12\nدوران  D1 %13    D2 %14",
+    "offset_en": 373328,
+    "offset_ar": 372960
+  },
+  {
+    "context": "History",
+    "en": "Previous  →  Selected\n",
+    "ar": "السابق  ←  المحدد\n",
+    "offset_en": 374459,
+    "offset_ar": 374488
+  },
+  {
+    "context": "History",
+    "en": "\nCoverage sources differ or are unknown",
+    "ar": "\nمصدر التغطية غير متطابق أو غير معروف",
+    "offset_en": 374752,
+    "offset_ar": 374792
+  },
+  {
+    "context": "History",
+    "en": "\nCells covered    %1    |    %2",
+    "ar": "\nالخانات المغطاة    %1    |    %2",
+    "offset_en": 374864,
+    "offset_ar": 374896
+  },
+  {
+    "context": "Controls",
+    "en": "Pen button 1     %1\nPen button 2     %2\nEraser               %3",
+    "ar": "زر القلم الأول      %1\nزر القلم الثاني     %2\nالاستيكة             %3",
+    "offset_en": 384560,
+    "offset_ar": 384624
+  },
+  {
+    "context": "Pressure",
+    "en": "Distinct nonzero readings  %1\n",
+    "ar": "قيم ضغط مختلفة مرصودة  %1\n",
+    "offset_en": 385192,
+    "offset_ar": 385224
+  }
+]

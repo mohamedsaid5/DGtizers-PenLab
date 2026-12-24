@@ -1,0 +1,31 @@
+QWidget{font-family:"Segoe UI","DejaVu Sans";font-size:14px;color:#22343e}
+ QDialog,Desk{background:#f1f5f6}
+ #side{background:#142c35}
+ QFrame#card{background:white;border:1px solid #e0e8eb;border-radius:18px}
+ QPushButton,QLineEdit,QComboBox{border-radius:10px;background:#f5f8fa;padding:0px 12px;border:1px solid #dbe5ea}
+ QPushButton:hover{background:#e4efee}
+ QPushButton:disabled{color:#95a5b1;border-color:#e7edef;background:#eef3f4}
+ QPushButton#primary{background:#08796f;color:white;border:0px;font-weight:600;min-height:40px;padding:0 24px}
+ QPushButton#primary:hover{background:#09645d}
+ QPushButton#primary:disabled{background:#b9cacb}
+ QPushButton#nav,QPushButton#chosen{background:transparent;color:#e5eff0;padding:0px 8px;text-align:right;border:none;min-height:42px}
+ QPushButton#nav:hover,QPushButton#chosen{background:#29505a}
+
+ QScrollBar:vertical{width:12px;margin:5px 2px;background:transparent;border:none}
+ QScrollBar::handle:vertical{background:#94b4b4;border-radius:4px;min-height:48px}
+ QScrollBar::handle:vertical:hover{background:#418f88}
+ QScrollBar:horizontal{height:12px;margin:2px 5px;background:transparent;border:none}
+ QScrollBar::handle:horizontal{background:#94b4b4;border-radius:4px;min-width:48px}
+ QScrollBar::add-line,QScrollBar::sub-line{height:0;width:0;border:none;background:transparent}
+ QScrollBar::add-page,QScrollBar::sub-page{background:transparent}
+ QLineEdit:focus{border:1px solid #08796f}
+ QListWidget{border:0px;background:white;border-radius:14px;padding:6px}
+ QListWidget::item{border-radius:12px;padding:6px}
+ QListWidget::item:selected{background:#d7f3eb;color:#104b44}
+ QListWidget::item:hover{background:#e9f3f5}
+QListWidget#tasks{outline:none;font-size:13px;border:none;padding:2px} QListWidget#tasks::item{padding:0 5px;border-radius:7px} QListWidget#tasks::item:selected{color:white;background:#097668} QPushButton{outline:none}
+ QComboBox::drop-down{border:0;width:22px}
+ QComboBox,QSpinBox{padding:3px 10px;border-radius:9px}
+ QTextBrowser,QPlainTextEdit{padding:9px;border:1px solid #75929b;border-radius:10px}
+ QCheckBox{spacing:9px}
+ QPushButton#nav,QPushButton#chosen{min-height:35px;font-size:13px}
