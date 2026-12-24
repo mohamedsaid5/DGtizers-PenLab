@@ -124,6 +124,17 @@ public:
         if(!ar && step==Diagonal && label.width()<104)title="Diagonal";
         if(!ar && step==Curve && label.width()<104)title="Curve";
         if(!ar&&step==Controls&&label.width()<95)title="Controls";
+        if(QFontMetrics(f).horizontalAdvance(title)>label.width()){
+            if(step==Pressure)title=L("Pressure","الضغط");
+            if(step==PenKeys)title=L("Pen & eraser","أزرار القلم");
+            if(step==Palm)title=L("Palm","راحة اليد");
+            if(step==Controls)title=L("Controls","التحكم");
+            if(step==Rate)title=L("Rate & gaps","العينات");
+            if(step==Tilt)title=L("Tilt & hover","الميل");
+            if(step==Horizontal)title=L("Horizontal","أفقي");
+            if(step==Diagonal)title=L("Diagonal","قطري");
+            if(step==Curve)title=L("Curve","المنحنى");
+        }
         p->setFont(f);p->setPen(fg);
         p->drawText(label,Qt::AlignAbsolute|(ar?Qt::AlignRight:Qt::AlignLeft)|Qt::AlignVCenter,
                     QFontMetrics(f).elidedText(title,Qt::ElideRight,int(label.width())));

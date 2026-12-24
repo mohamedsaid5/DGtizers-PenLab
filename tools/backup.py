@@ -5,7 +5,7 @@ from tempfile import NamedTemporaryFile
 from zipfile import ZipFile, ZIP_DEFLATED
 import sys
 root=Path(__file__).resolve().parents[1]
-dest=Path(sys.argv[1]) if len(sys.argv)>1 else root/'dist'/'PenLab-1-Beta-Interactive-Source.zip'
+dest=Path(sys.argv[1]) if len(sys.argv)>1 else root/'dist'/'PenLab-1-Beta-5-Source.zip'
 dest.parent.mkdir(exist_ok=True,parents=True)
 files=[]
 for p in root.rglob('*'):
@@ -14,9 +14,9 @@ for p in root.rglob('*'):
     if rel.as_posix()=="SOURCE.sha256":continue
     if any(x in rel.parts for x in ('build','dist','.git','__pycache__')):continue
     if len(rel.parts)>1 and rel.parts[0] not in ('assets','IT','tests','tools','notices','packaging','gui','qt-original','original'):continue
-    if p.suffix.lower() in {'.ui','.cpp','.h','.inc','.txt','.md','.sh','.rc','.nsi','.ico','.py','.sha256','.gpl3','.lgpl3','.qss','.csv','.ts','.qrc','.json','.png','.jpg'}:
+    if p.name==".gitignore" or p.suffix.lower() in {'.ui','.cpp','.h','.inc','.txt','.md','.sh','.rc','.nsi','.ico','.py','.sha256','.gpl3','.lgpl3','.qss','.csv','.ts','.qrc','.json','.png','.jpg'}:
         files.append(rel.as_posix())
-for needed in ('main.cpp','sensor.cpp','sensor_win.inc','driver.cpp','wintab.h','tools/backup.py','assets/specs.json','core.h','packaging/penlab.nsi','assets/data/models.json','build.sh',
+for needed in ('widgets.h','artwork.h','presence.h','tests/presence.cpp','tests/photos.cpp','tests/performance.cpp','tests/visual_audit.cpp','tests/visual_audit.sh','tools/review.py','main.cpp','sensor.cpp','sensor_win.inc','driver.cpp','wintab.h','tools/backup.py','assets/specs.json','core.h','packaging/penlab.nsi','assets/data/models.json','build.sh',
                'graph.h','guided.inc','interface.h','gui/test_guide.ui','gui/ui_test_guide.h','classic-page.inc','qt-original/v18_test_page.cpp','qt-original/v18_visuals.cpp',
                'gui/penlab18_text.h','original/catalog18.h','original/ink.h','tests/physical.cpp','README-AR.md',
                'start.inc','pages.inc','reports.inc','surface.h','tests/workflow.cpp','tests/lab.inc','penlab.ico','surface_guides.h','tests/canvas.cpp','tests/interaction.cpp','tests/tests_reports.cpp','tests/steps.cpp','tools/compile-ui.sh'):

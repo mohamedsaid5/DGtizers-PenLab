@@ -7,7 +7,9 @@ Engine::Engine() : p(new Impl) {
 Engine::~Engine() = default;
 void Engine::attach(void *) {
 }
-std::vector<Device> Engine::scan() {
+std::vector<Device> Engine::scan(Diagnostics *stats) {
+    if (stats)
+        *stats = {};
     return {};
 }
 void Engine::select(const std::wstring &, bool) {

@@ -14,8 +14,14 @@
 #include <devpkey.h>
 extern "C" {
 #include <hidsdi.h>
+#if defined(__MINGW32__) && !defined(CM_Get_Device_Interface_Property)
+// MinGW-w64 12 ships the cfgmgr32 import but omits this SDK declaration.
+CMAPI CONFIGRET WINAPI CM_Get_Device_Interface_PropertyW(PCWSTR, const DEVPROPKEY *, DEVPROPTYPE *,
+                                                        PBYTE, PULONG, ULONG);
+#endif
 }
 #include "sensor_packets.h"
+#include "presence.h"
 #include <cwctype>
 #include <map>
 #include <set>
@@ -34,7 +40,6 @@ using packet::Text;
 using packet::View;
 using std::map;
 using std::set;
-using std::to_wstring;
 using std::vector;
 
 Text cap(Text s) {
@@ -133,63 +138,131 @@ Text pathOf(HANDLE device) {
     vector<wchar_t> b(n + 1);
     return GetRawInputDeviceInfoW(device, RIDI_DEVICENAME, b.data(), &n) == UINT(-1) ? Text() : Text(b.data());
 }
-// Resolve HID collections to the parent USB device or equivalent Bluetooth instance.
-// Never group by VID PID or by product name alone.
+using Devices = map<Text, Device>;
 struct Identity {
     Text key, desc, driver;
+    presence::State state = presence::State::unbound;
 };
-Identity locate(Text path) {
-    Identity r;
-    Text inst = cap(path);
-    auto last = inst.find(L"#{");
-    if (last != Text::npos)
-        inst.resize(last);
-    if (inst.size() > 4 && (inst.substr(0, 4) == L"\\\\?\\" || inst.substr(0, 4) == L"\\??\\"))
-        inst.erase(0, 4);
-    std::replace(inst.begin(), inst.end(), L'#', L'\\');
-    r.key = inst;
-    DEVINST node;
-    if (inst.empty() || CM_Locate_DevNodeW(&node, inst.data(), CM_LOCATE_DEVNODE_NORMAL) != CR_SUCCESS)
-        return r;
-    r.driver = attribute(node, DEVPKEY_Device_DriverDesc);
-    for (int i = 0; i < 10; i++) {
-        auto name = nodeID(node);
-        if (name.empty())
-            break;
-        auto desc = attribute(node, DEVPKEY_Device_BusReportedDeviceDesc);
-        if (!desc.empty())
-            r.desc = desc;
-        if ((name.find(L"USB\\VID_") == 0 && name.find(L"&MI_") == Text::npos) ||
-            name.find(L"BTHENUM\\DEV_") == 0 || name.find(L"BTHLE\\DEV_") == 0) {
-            r.key = name;
-            break;
-        }
-        DEVINST parent;
-        if (CM_Get_Parent(&parent, node, 0) != CR_SUCCESS)
-            break;
-        node = parent;
-    }
-    return r;
+
+bool reportedFalse(DEVINST node, const DEVPROPKEY &key) {
+    DEVPROP_BOOLEAN value = DEVPROP_TRUE;
+    ULONG size = sizeof(value);
+    DEVPROPTYPE type = 0;
+    return CM_Get_DevNode_PropertyW(node, &key, &type, reinterpret_cast<BYTE *>(&value), &size, 0) ==
+               CR_SUCCESS && type == DEVPROP_TYPE_BOOLEAN && value == DEVPROP_FALSE;
 }
-using Devices = map<Text, Device>;
-void usbInventory(Devices &items) {
+
+presence::Node inspect(DEVINST node) {
+    auto id = nodeID(node);
+    ULONG flags = 0, problem = 0;
+    presence::Status status;
+    status.available = CM_Get_DevNode_Status(&flags, &problem, node, 0) == CR_SUCCESS;
+    status.started = flags & DN_STARTED;
+    status.problem = flags & DN_HAS_PROBLEM;
+    status.noDriver = problem == CM_PROB_FAILED_INSTALL || problem == CM_PROB_NOT_CONFIGURED;
+    status.removing = flags & (DN_WILL_BE_REMOVED | DN_QUERY_REMOVE_PENDING | DN_QUERY_REMOVE_ACTIVE);
+    status.disconnected = (flags & DN_DEVICE_DISCONNECTED) || reportedFalse(node, DEVPKEY_Device_IsPresent);
+    if (presence::bluetooth(id))
+        status.disconnected |= reportedFalse(node, DEVPKEY_DeviceContainer_IsConnected);
+    auto service = cap(attribute(node, DEVPKEY_Device_Service));
+    return {id, presence::assess(id, service, status)};
+}
+
+// Every cache is per scan. A replug always requires fresh PnP evidence, even
+// when Windows reuses the same handle, VID/PID, instance string or device name.
+struct Snapshot {
+    map<DEVINST, presence::Node> nodes;
+    map<HANDLE, Identity> handles;
+    Diagnostics stats;
+
+    presence::Decision walk(DEVINST node, presence::Source source, DEVINST &anchor) {
+        vector<presence::Node> path;
+        for (int i = 0; i < 20; ++i) {
+            auto found = nodes.find(node);
+            if (found == nodes.end())
+                found = nodes.emplace(node, inspect(node)).first;
+            const auto &n = found->second;
+            path.push_back(n);
+            anchor = node;
+            if (n.id.empty() || (n.state != presence::State::ready &&
+                                 !(i == 0 && n.state == presence::State::driverless)))
+                break;
+            if (source == presence::Source::input) {
+                if (presence::usbDevice(n.id) || presence::bluetooth(n.id) || presence::integrated(n.id) ||
+                    presence::starts(n.id, L"BTH\\") || presence::starts(n.id, L"USB\\ROOT_HUB"))
+                    break;
+            } else if (!presence::starts(n.id, L"USB\\"))
+                break;
+            DEVINST parent;
+            if (CM_Get_Parent(&parent, node, 0) != CR_SUCCESS || parent == node)
+                break;
+            node = parent;
+        }
+        return presence::resolve(source, path);
+    }
+
+    Identity locate(Text path, const Devices &items) {
+        // Ask Windows for the interface ID. Turning a symbolic link into a
+        // string key before proving it is active is how drivers became pens.
+        if (path.empty())
+            return {};
+        if (presence::starts(path, L"\\??\\"))
+            path.replace(0, 4, L"\\\\?\\");
+        wchar_t instance[MAX_DEVICE_ID_LEN] = {};
+        DEVPROPTYPE type = 0;
+        ULONG size = sizeof(instance);
+        if (CM_Get_Device_Interface_PropertyW(path.c_str(), &DEVPKEY_Device_InstanceId, &type,
+                reinterpret_cast<BYTE *>(instance), &size, 0) != CR_SUCCESS ||
+            type != DEVPROP_TYPE_STRING || !*instance)
+            return {};
+        DEVPROP_BOOLEAN enabled = DEVPROP_FALSE;
+        size = sizeof(enabled);
+        if (CM_Get_Device_Interface_PropertyW(path.c_str(), &DEVPKEY_DeviceInterface_Enabled, &type,
+                reinterpret_cast<BYTE *>(&enabled), &size, 0) != CR_SUCCESS ||
+            type != DEVPROP_TYPE_BOOLEAN || enabled != DEVPROP_TRUE)
+            return {{}, {}, {}, presence::State::offline};
+        DEVINST node, anchor;
+        if (CM_Locate_DevNodeW(&node, instance, CM_LOCATE_DEVNODE_NORMAL) != CR_SUCCESS)
+            return {{}, {}, {}, presence::State::offline};
+        auto route = walk(node, presence::Source::input, anchor);
+        route = presence::confirmInput(route, items.count(route.key) != 0);
+        if (!route)
+            return {{}, {}, {}, route.state};
+        auto description = attribute(anchor, DEVPKEY_Device_BusReportedDeviceDesc);
+        if (description.empty() && node != anchor)
+            description = attribute(node, DEVPKEY_Device_BusReportedDeviceDesc);
+        return {route.key, description, attribute(node, DEVPKEY_Device_DriverDesc), route.state};
+    }
+
+    const Identity &input(HANDLE h, const Text &path, const Devices &items) {
+        auto found = handles.find(h);
+        if (found == handles.end()) {
+            found = handles.emplace(h, locate(path, items)).first;
+            presence::count(stats, found->second.state);
+        }
+        return found->second;
+    }
+};
+void usbInventory(Devices &items, Snapshot &scan) {
     auto set = SetupDiGetClassDevsW(nullptr, L"USB", nullptr, DIGCF_PRESENT | DIGCF_ALLCLASSES);
     if (set == INVALID_HANDLE_VALUE)
         return;
     SP_DEVINFO_DATA info{};
     info.cbSize = sizeof(info);
     for (DWORD i = 0; SetupDiEnumDeviceInfo(set, i, &info); ++i) {
-        Text inst = nodeID(info.DevInst);
-        auto id = idOf(inst);
-        if (id.empty() || inst.find(L"&MI_") != Text::npos)
+        if (!presence::usbDevice(nodeID(info.DevInst)))
             continue;
+        DEVINST anchor;
+        auto route = scan.walk(info.DevInst, presence::Source::usbInventory, anchor);
+        if (!route)
+            continue;
+        const auto &inst = route.key;
+        auto id = idOf(inst);
         auto &d = items[inst];
         d.key = inst;
         d.usb = true;
         d.vidpid = id;
         d.name = attribute(info.DevInst, DEVPKEY_Device_BusReportedDeviceDesc);
-        if (d.name.empty())
-            d.name = attribute(info.DevInst, DEVPKEY_Device_DeviceDesc);
         if (d.name.empty())
             d.name = L"USB " + id;
         d.driver = attribute(info.DevInst, DEVPKEY_Device_DriverDesc);
@@ -312,7 +385,7 @@ void descriptors(Device &d, const Text &path) {
 
 using Endpoints = map<HANDLE, Endpoint>;
 using Pointers = map<HANDLE, Pen>;
-void collectHid(Devices &items, Endpoints &endpoints) {
+void collectHid(Devices &items, Endpoints &endpoints, Snapshot &scan) {
     UINT count = 0;
     if (GetRawInputDeviceList(nullptr, &count, sizeof(RAWINPUTDEVICELIST)) != 0 || count > 4096 || !count)
         return;
@@ -339,7 +412,7 @@ void collectHid(Devices &items, Endpoints &endpoints) {
         if (!pen && !touch && !pad)
             continue;
         Text path = pathOf(h);
-        Identity loc = locate(path);
+        const auto &loc = scan.input(h, path, items);
         if (loc.key.empty())
             continue;
         Text id = hex4(hid.dwVendorId) + L":" + hex4(hid.dwProductId);
@@ -388,7 +461,7 @@ void collectHid(Devices &items, Endpoints &endpoints) {
         d.controls |= bool(a.panel) || (!pen && pad);
     }
 }
-void collectPointers(Devices &items, Endpoints &hid, Pointers &pointers) {
+void collectPointers(Devices &items, Pointers &pointers, Snapshot &scan) {
     UINT n = 0;
     if (!GetPointerDevices(&n, nullptr) || n > 512 || !n)
         return;
@@ -405,14 +478,16 @@ void collectPointers(Devices &items, Endpoints &hid, Pointers &pointers) {
         if (!h)
             continue;
         Text product = clean(item.productString);
-        auto raw = hid.find(h);
-        auto bound = raw != hid.end() ? raw->second.key : locate(pathOf(h)).key;
-        // A pointer-only endpoint cannot safely be paired by model name with a
-        // USB interface. Keep a separate selection when Windows gives no link.
-        if (bound.empty())
-            bound = L"POINTER:" + to_wstring(reinterpret_cast<uintptr_t>(h));
+        const auto &loc = scan.input(h, pathOf(h), items);
+        if (loc.key.empty())
+            continue;
+        const auto &bound = loc.key;
         Device &d = items[bound];
         d.key = bound;
+        if (d.driver.empty())
+            d.driver = loc.driver;
+        if (d.name.empty())
+            d.name = loc.desc;
         if (d.name.empty())
             d.name = product.empty() ? (pen ? L"Windows Ink" : L"Windows Touch") : product;
         if (d.hardware.empty())
@@ -675,7 +750,7 @@ struct Engine::Impl {
         }
         for (auto &item : wanted)
             if (!registrations.count(item)) {
-                RAWINPUTDEVICE r{item.first, item.second, 0, hwnd};
+                RAWINPUTDEVICE r{item.first, item.second, RIDEV_DEVNOTIFY, hwnd};
                 if (RegisterRawInputDevices(&r, 1, sizeof(r)))
                     registrations.insert(item);
             }
@@ -808,13 +883,16 @@ void Engine::attach(void *hwnd) {
     p->hwnd = static_cast<HWND>(hwnd);
     p->subscribe();
 }
-vector<Device> Engine::scan() {
+vector<Device> Engine::scan(Diagnostics *stats) {
     Devices next;
     Endpoints raw;
     Pointers pens;
-    usbInventory(next);
-    collectHid(next, raw);
-    collectPointers(next, raw, pens);
+    Snapshot snapshot;
+    usbInventory(next, snapshot);
+    collectHid(next, raw, snapshot);
+    collectPointers(next, pens, snapshot);
+    if (stats)
+        *stats = snapshot.stats;
     p->neo.detect(next);
     vector<Device> result;
     for (auto &it : next) {

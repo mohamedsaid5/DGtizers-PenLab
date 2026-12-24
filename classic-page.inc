@@ -25,10 +25,11 @@ void testsPage() {
     connection=label("",13,teal(),600);
     deviceList=combo();
     deviceList->setIconSize(QSize(25,21));
-    deviceList->setLayoutDirection(Qt::LeftToRight);
+    deviceList->setAccessibleName(L("Connected device","الجهاز المتصل"));
     auto scanButton=iconBtn(8,L("Rescan","إعادة البحث"),[this]{scan();});
     auto infoButton=btn("",[this]{go(4);});
     auto choose=btn("",[this]{
+        ensurePage(2);
         search->clear();
         removed->setChecked(false);
         go(2);

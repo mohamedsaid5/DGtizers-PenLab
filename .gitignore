@@ -1,0 +1,16 @@
+/build/
+/dist/
+/shots/
+__pycache__/
+*.pyc
+*.user
+*.exe
+*.dll
+*.bundle
+*.o
+*.lock
+*.ini
+*.jsonl
+.env
+.vs/
+.idea/

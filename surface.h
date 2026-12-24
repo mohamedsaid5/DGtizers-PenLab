@@ -3,55 +3,7 @@
 #include "core.h"
 #include "original/ink.h"
 #include "surface_guides.h"
-// Cached artwork is composited at runtime. Coordinates always refer to the entire original.
-static QPixmap artwork(S file, int limit = 1600) {
-    if (file.isEmpty())
-        return {};
-    S key = file + n(limit) + n(dark);
-    QPixmap pic;
-    if (QPixmapCache::find(key, &pic))
-        return pic;
-    QImageReader r(file);
-    auto z = r.size();
-    if (!z.isValid() || z.width() > 10000 || z.height() > 10000)
-        return {};
-    if (z.width() > limit || z.height() > limit)
-        r.setScaledSize(z.scaled(limit, limit, Qt::KeepAspectRatio));
-    QImage im = r.read().convertToFormat(QImage::Format_ARGB32);
-    if (dark && !im.isNull()) {
-        int w = im.width(), h = im.height();
-        QVector<int> queue;
-        auto add = [&](int i) {
-            QRgb &c = ((QRgb *)im.bits())[i];
-            if (qAlpha(c) && qMin(qMin(qRed(c), qGreen(c)), qBlue(c)) > 224) {
-                c = 0;
-                queue << i;
-            }
-        };
-        for (int i = 0; i < w; ++i) {
-            add(i);
-            add((h - 1) * w + i);
-        }
-        for (int j = 0; j < h; ++j) {
-            add(j * w);
-            add(j * w + w - 1);
-        }
-        for (int i = 0; i < queue.size(); i++) {
-            int a = queue[i];
-            if (a % w)
-                add(a - 1);
-            if (a % w < w - 1)
-                add(a + 1);
-            if (a >= w)
-                add(a - w);
-            if (a < w * (h - 1))
-                add(a + w);
-        }
-    }
-    pic = QPixmap::fromImage(im);
-    QPixmapCache::insert(key, pic);
-    return pic;
-}
+#include "artwork.h"
 static QRectF fit(QSize obj, QRectF r) {
     if (obj.isEmpty() || r.isEmpty())
         return {};
@@ -59,9 +11,18 @@ static QRectF fit(QSize obj, QRectF r) {
     s.scale(r.size(), Qt::KeepAspectRatio);
     return QRectF(r.center() - QPointF(s.width() / 2, s.height() / 2), s);
 }
-static void drawPic(QPainter &p, QPixmap im, QRectF r) {
-    if (!im.isNull())
-        p.drawPixmap(r, im, QRectF(im.rect()));
+static void drawPic(QPainter &p, const QPixmap &im, QRectF r) {
+    if (im.isNull() || r.isEmpty()) return;
+    const QSize size=(r.size()*p.device()->devicePixelRatioF()).toSize();
+    if (!size.isEmpty() && im.width()>1.5*size.width()) {
+        const S key="penlab:scaled:"+S::number(im.cacheKey())+":"+n(size.width())+":"+n(size.height());
+        QPixmap antialiased;
+        if (!QPixmapCache::find(key,&antialiased)) {
+            antialiased=im.scaled(size,Qt::IgnoreAspectRatio,Qt::SmoothTransformation);
+            QPixmapCache::insert(key,antialiased);
+        }
+        p.drawPixmap(r,antialiased,QRectF(antialiased.rect()));
+    } else p.drawPixmap(r,im,QRectF(im.rect()));
 }
 static void textAt(QPainter &p, QRectF r, S text, S color, int size = 13, int flags = Qt::AlignCenter) {
     p.setPen(QColor(color));
@@ -133,9 +94,14 @@ class Surface : public QWidget {
         auto &m = model;
         bool pen = (!map && a.task == PenKeys && !m.pen.isEmpty());
         bool reference = map && !m.layout.isEmpty();
-        QPixmap pic = artwork(pen ? m.pen : reference ? m.layout : m.photo);
+        QPixmap pic = artwork(pen ? m.pen : reference ? m.layout : m.photo,1600,pen || reference);
         QRectF r = fit(pic.size(), QRectF(rect()).adjusted(12, 14, -12, map || a.task==PenKeys ? -76 : -20));
-        drawPic(p, pic, r);
+        if (!r.isEmpty()) {
+            // The entire frame remains intact for normalized control positions.
+            const auto frame=QRectF(rect()).adjusted(0,0,0,map || a.task==PenKeys ? -68 : 0);
+            penlab_art::backdrop(p,pic,frame,14);
+            drawPic(p,pic,r);
+        }
         auto pulse = [&](QPointF pt, bool on, bool done, S key, double turn, bool dial) {
             // 0x14003aa40. Pressing the wheel and rotating it can share a center.
             // The ring must be hollow so it never obscures its push switch.
@@ -401,22 +367,66 @@ class Pattern : public QWidget {
 class Tile : public QStyledItemDelegate {
   public:
     using QStyledItemDelegate::QStyledItemDelegate;
-    QSize sizeHint(const QStyleOptionViewItem &, const QModelIndex &) const override { return {211, 169}; }
+    QSize sizeHint(const QStyleOptionViewItem &, const QModelIndex &) const override { return {225, 175}; }
+    static QPixmap thumbnail(const S &file,QSize target) {
+        return artwork(file,qMax(380,2*target.width()),false,target);
+    }
     void paint(QPainter *p, const QStyleOptionViewItem &o, const QModelIndex &i) const override {
         p->save();
         p->setRenderHints(QPainter::SmoothPixmapTransform | QPainter::Antialiasing);
-        p->setClipRect(o.rect);
-        auto r = o.rect.adjusted(4, 4, -5, -5);
-        bool active = o.state & QStyle::State_Selected;
-        p->setPen(QPen(QColor(active ? teal() : edge()), active ? 2 : 1));
+        p->setClipRect(o.rect,Qt::IntersectClip);
+        const auto r=o.rect.adjusted(2,2,-2,-2);
+        const bool active=o.state & QStyle::State_Selected;
+        const bool hover=o.state & (QStyle::State_MouseOver|QStyle::State_HasFocus);
+        p->setPen(QPen(QColor(active || hover ? teal() : edge()),active ? 2 : 1));
         p->setBrush(QColor(active ? wash() : card()));
-        p->drawRoundedRect(r, 12, 12);
-        auto pic = artwork(i.data(Qt::UserRole + 1).toString(), 380);
-        auto rect = r.adjusted(12, 8, -12, -62);
-        drawPic(*p, pic, fit(pic.size(), rect));
-        textAt(*p, QRectF(r.x() + 4, r.bottom() - 62, r.width() - 8, 41), i.data().toString(), ink(), 12,
-               Qt::AlignCenter | Qt::TextWordWrap);
-        textAt(*p, QRectF(r.x(), r.bottom() - 21, r.width(), 16), i.data(Qt::UserRole + 2).toString(), teal(), 11);
+        p->drawRoundedRect(r,14,14);
+
+        const auto box=r.adjusted(7,7,-7,-59);
+        p->setPen(Qt::NoPen);
+        const auto area=box.adjusted(7,6,-7,-6);
+        const auto target=area.size()*p->device()->devicePixelRatioF();
+        const auto pic=thumbnail(i.data(Qt::UserRole+1).toString(),target);
+        penlab_art::backdrop(*p,pic,box,9);
+        if (!pic.isNull()) drawPic(*p,pic,fit(pic.size(),area));
+        else textAt(*p,area,L("Photo unavailable","الصورة غير متاحة"),muted(),12);
+        if (active) {
+            QPointF at(o.direction==Qt::RightToLeft?box.right()-13:box.left()+13,box.top()+13);
+            p->setPen(Qt::NoPen);
+            p->setBrush(QColor(teal()));
+            p->drawEllipse(at,9,9);
+            p->setPen(QPen(QColor(card()),1.8,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
+            p->drawPolyline(QPolygonF{QVector<QPointF>{at+QPointF(-4,0),at+QPointF(-1,3),at+QPointF(4,-3)}});
+        }
+
+        QFont f=p->font();
+        f.setPixelSize(12);
+        f.setWeight(QFont::DemiBold);
+        p->setFont(f);
+        p->setPen(QColor(ink()));
+        const auto label=QRect(r.x()+9,r.bottom()-55,r.width()-18,34);
+        const S code=i.data(Qt::UserRole+2).toString().simplified();
+        S name=i.data().toString().simplified();
+        if (!code.isEmpty() && name.endsWith(" - "+code,Qt::CaseInsensitive)) name.chop(code.size()+3);
+        QFontMetrics fm(f,p->device());
+        if (fm.horizontalAdvance(name)<=label.width()) p->drawText(label.translated(0,3),Qt::AlignCenter,name);
+        else {
+            int split=name.lastIndexOf(' ');
+            while(split>0 && fm.horizontalAdvance(name.left(split))>label.width())
+                split=name.lastIndexOf(' ',split-1);
+            if (split<=0) p->drawText(label,Qt::AlignCenter,fm.elidedText(name,Qt::ElideRight,label.width()));
+            else {
+                p->drawText(label.adjusted(0,0,0,-17),Qt::AlignCenter,name.left(split));
+                p->drawText(label.adjusted(0,17,0,0),Qt::AlignCenter,
+                            fm.elidedText(name.mid(split+1),Qt::ElideRight,label.width()));
+            }
+        }
+        f.setPixelSize(11);
+        f.setWeight(QFont::Medium);
+        p->setFont(f);
+        p->setPen(QColor(active ? teal() : muted()));
+        p->drawText(QRect(label.x(),r.bottom()-21,label.width(),16),Qt::AlignCenter,
+                    QFontMetrics(f,p->device()).elidedText(code,Qt::ElideRight,label.width()));
         p->restore();
     }
 };

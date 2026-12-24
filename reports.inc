@@ -532,6 +532,7 @@ void styleReportView(QTextBrowser *view) {
     view->document()->setDocumentMargin(7);
 }
 void history() {
+    ensurePage(3);
     if(openingReview)return;
     reviewStack->setCurrentIndex(0);
     reviewSnapshot={};

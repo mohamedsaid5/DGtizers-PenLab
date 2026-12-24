@@ -7,6 +7,12 @@
 #include <vector>
 
 namespace sensor {
+// Counts apply to filtered input endpoints, not the number of physical tablets.
+// Excluded interfaces are never returned as Device objects.
+struct Diagnostics {
+    int unbound = 0, offline = 0, software = 0;
+};
+
 // The private key groups physical collections. Serial is always unverified.
 struct Device {
     std::wstring key, name, vidpid, serial, driver;
@@ -49,7 +55,7 @@ class Engine {
     Engine();
     ~Engine();
     void attach(void *hwnd);
-    std::vector<Device> scan();
+    std::vector<Device> scan(Diagnostics *stats = nullptr);
     void select(const std::wstring &key, bool direct = false);
     std::vector<Event> events(void *nativeMsg);
 };

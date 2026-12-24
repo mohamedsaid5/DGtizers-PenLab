@@ -18,10 +18,10 @@ CRCCheck force
 Name "${PRODUCT}"
 BrandingText "PenLab   /   1 Beta"
 OutFile "${OUTPUT}"
-VIProductVersion "1.0.0.4"
+VIProductVersion "1.0.0.5"
 VIAddVersionKey /LANG=1033 "ProductName" "${PRODUCT}"
 VIAddVersionKey /LANG=1033 "ProductVersion" "1 Beta"
-VIAddVersionKey /LANG=1033 "FileVersion" "1.0.0.4"
+VIAddVersionKey /LANG=1033 "FileVersion" "1.0.0.5"
 VIAddVersionKey /LANG=1033 "LegalCopyright" "PenLab contributors"
 !ifdef PORTABLE
     VIAddVersionKey /LANG=1033 "FileDescription" "PenLab portable launcher"
@@ -169,7 +169,7 @@ Section
     CreateShortcut "$SMPROGRAMS\PenLab 1 Beta.lnk" "$INSTDIR\PenLab.exe"
     CreateShortcut "$DESKTOP\PenLab 1 Beta.lnk" "$INSTDIR\PenLab.exe"
     WriteRegStr HKCU "${UNKEY}" "DisplayName" "${PRODUCT}"
-    WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "1.0.0.4"
+    WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "1.0.0.5"
     WriteRegStr HKCU "${UNKEY}" "DisplayIcon" "$INSTDIR\PenLab.exe"
     WriteRegStr HKCU "${UNKEY}" "InstallLocation" "$INSTDIR"
     WriteRegStr HKCU "${UNKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'

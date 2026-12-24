@@ -1,0 +1,11 @@
+PenLab 1 Beta for Windows x64
+
+This installation is for the current Windows account. PenLab does not install drivers automatically or add or remove background services.
+
+If you received a security alert for an earlier version, ask your IT team to review it before using that workstation. Keep quarantined items in quarantine.
+
+To look for a driver, connect the tablet with a USB data cable and select it in Test. End any running test. Open Device status and choose Windows Update. A matching update requires separate approval. When two devices share a USB ID, leave only the intended device connected during a driver update.
+
+If no matching update is available, check the manufacturer's support page for the exact model and revision. Windows Update may not supply vendor controls or all pen features.
+
+Follow the installation prompts, refresh the device list, and start a new test. Try Automatic first. For other input options, open Metrics before starting a test. Direct HID requires compatible data reports. WinTab requires a compatible driver and a single pen device. Confirm the serial number on the device label before saving a report.

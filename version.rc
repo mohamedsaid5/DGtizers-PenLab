@@ -1,7 +1,7 @@
 101 ICON "penlab.ico"
 1 VERSIONINFO
-FILEVERSION 1,0,0,4
-PRODUCTVERSION 1,0,0,4
+FILEVERSION 1,0,0,5
+PRODUCTVERSION 1,0,0,5
 FILEFLAGS 2
 FILEOS 0x40004
 FILETYPE 1
@@ -12,7 +12,7 @@ BEGIN
  BEGIN
  VALUE "ProductName","PenLab 1 Beta"
  VALUE "FileDescription","PenLab tablet diagnostics"
- VALUE "FileVersion","1.0.0.4"
+ VALUE "FileVersion","1.0.0.5"
  VALUE "ProductVersion","1 Beta"
  END
  END

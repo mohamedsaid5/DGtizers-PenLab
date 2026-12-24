@@ -19,13 +19,14 @@ wait_for_group() {
     for job in "${jobslist[@]}";do wait "$job";done
     jobslist=()
 }
-for test in sensor wintab; do
+for test in sensor wintab presence; do
   g++ -std=c++17 -Wall -Wextra -O2 sensor.cpp "tests/$test.cpp" -o "$dir/$test" &
   jobslist+=($!)
 done
 wait_for_group
 "$dir/sensor"
 "$dir/wintab"
+"$dir/presence"
 objs=()
 for f in sensor driver qt-original/v18_visuals qt-original/v18_test_page; do
   obj="$dir/$(basename "$f").o"
@@ -34,12 +35,12 @@ for f in sensor driver qt-original/v18_visuals qt-original/v18_test_page; do
   objs+=("$obj")
 done
 wait_for_group
-for test in physical canvas steps; do
+for test in physical canvas steps photos; do
   qtlinux tests/$test.cpp -o "$dir/$test" &
   jobslist+=($!)
 done
 wait_for_group
-for test in physical canvas steps;do timeout 90 "$dir/$test";done
+for test in physical canvas steps photos;do timeout 90 "$dir/$test";done
 QT_SCALE_FACTOR=1.5 timeout 90 "$dir/canvas"
 qtlinux qt-original/test_visuals.cpp "$dir/v18_visuals.o" -o "$dir/visuals" &
 jobslist+=($!)
@@ -49,11 +50,11 @@ wait_for_group
 timeout 90 "$dir/visuals"
 timeout 90 "$dir/page"
 # These executables exercise the real Qt controls with synthetic sensors in an isolated data directory.
-for test in workflow tests_reports interaction; do
+for test in workflow tests_reports interaction performance; do
   qtlinux -DDRIVER_CHECK "tests/$test.cpp" "${objs[@]}" -o "$dir/$test" &
   jobslist+=($!)
 done
 qtlinux -DTEST_LAB -DDRIVER_CHECK main.cpp "${objs[@]}" -o "$dir/uitest" &
 jobslist+=($!)
 wait_for_group
-for test in workflow tests_reports interaction uitest; do timeout 90 "$dir/$test";done
+for test in workflow tests_reports interaction performance uitest; do timeout 90 "$dir/$test";done

@@ -43,8 +43,8 @@ def packaged(archive,dest):
 if __name__=="__main__":
     folder=Path(sys.argv[1]) if len(sys.argv)>1 else Path("dist")
     with TemporaryDirectory() as temp:
-        first=packaged(folder/'PenLab-1-Beta-Interactive.exe',Path(temp)/'portable')
-        second=packaged(folder/'PenLab-Setup-1-Beta-Interactive.exe',Path(temp)/'installer')
+        first=packaged(folder/'PenLab-1-Beta-5.exe',Path(temp)/'portable')
+        second=packaged(folder/'PenLab-Setup-1-Beta-5.exe',Path(temp)/'installer')
         assert first==second,(first.keys()^second.keys())
         if len(sys.argv)>2:
             assert first["PenLab.exe"]==sha256(Path(sys.argv[2]).read_bytes()).hexdigest()

@@ -139,39 +139,7 @@ static QHBoxLayout *row(QBoxLayout *v) {
     v->addLayout(r);
     return r;
 }
-class Picker : public QComboBox {
-    void paintEvent(QPaintEvent *e) override {
-        Q_UNUSED(e);
-        QStylePainter p(this);
-        QStyleOptionComboBox option;
-        initStyleOption(&option);
-        p.drawComplexControl(QStyle::CC_ComboBox,option);
-        p.setRenderHint(QPainter::Antialiasing);
-        const bool rtl=layoutDirection()==Qt::RightToLeft;
-        int x=rtl?15:width()-16,y=height()/2;
-        QRect text=rect().adjusted(rtl?32:12,2,rtl?-12:-32,-2);
-        if(!option.currentIcon.isNull()){
-            QRect sign(rtl?text.right()-22:text.left(),y-10,22,20);
-            option.currentIcon.paint(&p,sign);
-            text.adjust(rtl?0:30,0,rtl?-30:0,0);
-        }
-        p.setPen(QColor(isEnabled()?ink():muted()));
-        p.drawText(text, Qt::AlignAbsolute | (rtl?Qt::AlignRight:Qt::AlignLeft) | Qt::AlignVCenter | Qt::TextSingleLine,
-                   fontMetrics().elidedText(currentText(),Qt::ElideRight,text.width()));
-        p.setPen(QPen(QColor(muted()), 1.8, Qt::SolidLine, Qt::RoundCap));
-        p.drawLine(x - 4, y - 2, x, y + 2);
-        p.drawLine(x, y + 2, x + 4, y - 2);
-    }
-};
-static QComboBox *combo() {
-    auto c = new Picker;
-    c->setView(new QListView);
-    c->setMinimumHeight(37);
-    c->setMinimumContentsLength(6);
-    c->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-    c->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    return c;
-}
+#include "widgets.h"
 static void fix(QLabel *l) {
     l->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     l->setMinimumWidth(1);
@@ -186,7 +154,7 @@ static S theme() {
     return penlab18::visuals::applicationQss({!ar,dark})+
         S("QScrollArea{border:none;background:transparent} QScrollArea>QWidget>QWidget{background:transparent}"
           "QComboBox QAbstractItemView{outline:0;selection-background-color:#08796f;selection-color:white}"
-          "QComboBox QAbstractItemView::item{min-height:28px;padding:4px} QLineEdit{min-height:32px}"
+          "QLineEdit{min-height:32px;selection-background-color:#08796f;selection-color:white;}"
           "QToolTip{padding:5px} QHeaderView::section{background:%1;color:%2;padding:7px;border:none}"
           "QTableView{gridline-color:%3;selection-background-color:%4;selection-color:%2}"
           "QPushButton#scope{padding:0px 3px;font-size:12px;font-weight:600;border:0;border-radius:7px;background:transparent;color:%5}"
@@ -194,17 +162,32 @@ static S theme() {
           "QPushButton#dispute:checked{border-color:%7;color:%7}QPushButton#dispute,QPushButton#accept{font-size:12px;padding:0 4px;}"
           "QPushButton:focus,QComboBox:focus{border-color:%6}QPushButton:pressed{background:%4;color:%2}"
           "QPushButton#nav,QPushButton#chosen{min-height:38px;border-radius:9px;}"
-          "QComboBox::drop-down{border:none;width:1px}QComboBox::down-arrow{image:none;width:0;height:0;}"
-          "QComboBox QAbstractItemView{border:1px solid %3;border-radius:8px;padding:4px;}"
+          "QComboBox{combobox-popup:0;}QComboBox::drop-down{border:none;width:1px}QComboBox::down-arrow{image:none;width:0;height:0;}"
+          "QComboBox QAbstractItemView{border:1px solid %3;border-radius:10px;padding:5px; background:%8;}"
+          "QFrame#pickerPopup{border:0;background:transparent;}"
+          "QPushButton#chosen{background:#14574f;color:white;font-weight:600;}"
+          "QPushButton#nav:hover{background:#23414b;color:white;}"
+          "QScrollBar:vertical{width:11px;margin:3px 2px;} QScrollBar::handle:vertical{background:%9;border-radius:3px;min-height:36px;}"
+          "QScrollBar::handle:vertical:hover{background:%6;}QTextBrowser{border:1px solid %3;border-radius:10px;background:%8;}"
+          "QMenu{background:%8;color:%2;border-radius:9px;padding:5px;border:1px solid %3;}"
+          "QMenu::item{padding:8px 14px;border-radius:6px;}QMenu::item:selected{background:%4;color:%6;}"
           "QFrame#card{border-radius:14px}QToolTip{border:1px solid %3;border-radius:4px;background:%1;color:%2}")
-             .arg(bg(),ink(),edge(),wash(),muted(),teal(),alert());
+             .arg(bg(),ink(),edge(),wash(),muted(),teal(),alert(),card(),dark?"#476271":"#aec1c8");
 }
 static bool ask(QWidget *w, S s) {
-    return QMessageBox::question(w, "PenLab", s, QMessageBox::Yes | QMessageBox::No, QMessageBox::No) ==
-           QMessageBox::Yes;
+    QMessageBox box(QMessageBox::Question,"PenLab",s,QMessageBox::Yes|QMessageBox::No,w);
+    box.setStyleSheet(theme());box.setTextFormat(Qt::PlainText);
+    box.setLayoutDirection(ar?Qt::RightToLeft:Qt::LeftToRight);
+    box.button(QMessageBox::Yes)->setText(L("Yes","نعم"));box.button(QMessageBox::No)->setText(L("No","لا"));
+    box.setDefaultButton(QMessageBox::No);
+    return box.exec()==QMessageBox::Yes;
 }
 static void info(QWidget *w, S s) {
-    QMessageBox::information(w, "PenLab", s);
+    QMessageBox box(QMessageBox::Information,"PenLab",s,QMessageBox::Ok,w);
+    box.setStyleSheet(theme());box.setTextFormat(Qt::PlainText);
+    box.setLayoutDirection(ar?Qt::RightToLeft:Qt::LeftToRight);
+    box.button(QMessageBox::Ok)->setText(L("OK","موافق"));
+    box.exec();
 }
 struct Lab : QWidget, QAbstractNativeEventFilter {
     sensor::Engine engine;
@@ -310,7 +293,49 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         pref.sync();
         e->accept();
     }
+    int tabletCount=0;
+    sensor::Diagnostics diagnostics;
+    QPushButton *foldButton=nullptr;
+    QLabel *brand=nullptr,*foot=nullptr;
+    QCheckBox *settingsFold=nullptr;
+    bool loaded[6]={};
+    // Keep the live canvas, packet stream, all child pages and their focus intact.
+    void foldSidebar(bool value) {
+        fold=value;
+        pref.setValue("fold",fold);
+        side->setFixedWidth(fold?62:172);
+        brand->setVisible(!fold);foot->setVisible(!fold);
+        foldButton->setText(fold?S():L("  Collapse","  طي القائمة"));
+        const S caption=fold?L("Expand sidebar","فتح القائمة"):L("Collapse sidebar","طي القائمة");
+        foldButton->setToolTip(caption);foldButton->setAccessibleName(caption);
+        foldButton->setIcon(ui::icon(fold?ui::Next:ui::Previous,"#bdd0d8"));
+        for(auto *b:nav)b->setText(fold?S():"  "+b->accessibleName());
+        if(settingsFold)settingsFold->setChecked(fold);
+        fitPanels();
+    }
+    // Only instantiate a page on first use. Keep stable indexes for navigation and shortcuts.
+    void ensurePage(int i) {
+        if(loaded[i])return;
+        loaded[i]=true;
+        QWidget *slot=stack->widget(i);
+        switch(i) {
+        case 1:displayPage();break;
+        case 2:catalogPage();break;
+        case 3:historyPage();break;
+        case 4:statePage();break;
+        case 5:optionsPage();break;
+        default:return;
+        }
+        auto *w=stack->widget(stack->count()-1);
+        stack->removeWidget(w);
+        stack->removeWidget(slot);
+        delete slot;
+        stack->insertWidget(i,w);
+    }
     void rebuild() {
+        const bool replacing=normal!=nullptr;
+        if(focusMode)full(false);
+        setUpdatesEnabled(false);
         prepared = false;
         ar = pref.value("ar", false).toBool();
         dark = pref.value("dark", false).toBool();
@@ -322,16 +347,18 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             normal->deleteLater();
         }
         nav.clear();
-        settingsAll=nullptr;
+        settingsAll=settingsFold=nullptr;
         allTestsAction=nullptr;
-        setLayoutDirection(ar ? Qt::RightToLeft : Qt::LeftToRight);
-        qApp->setLayoutDirection(ar?Qt::RightToLeft:Qt::LeftToRight);
-        qApp->setStyleSheet(theme());
-        penlab18::visuals::styleDesk(*this,dark);
-        normal = new QWidget;
+        showOther=pref.value("showOther",false).toBool();
+        std::fill(std::begin(loaded),std::end(loaded),false);
+        // Style just the new tree. Global stylesheet changes re-polish the retiring window,
+        // hidden pages, popup lists and all previously created controls.
+        setLayoutDirection(ar?Qt::RightToLeft:Qt::LeftToRight);
+        normal=new QWidget;
+        normal->setLayoutDirection(ar ? Qt::RightToLeft : Qt::LeftToRight);
         normal->setObjectName("workArea");
         normal->setAttribute(Qt::WA_StyledBackground);
-        normal->setStyleSheet("QWidget#workArea{background-color:"+bg()+";}");
+        normal->setStyleSheet(theme()+"QWidget#workArea{background-color:"+bg()+";}");
         layout()->addWidget(normal);
         auto shell = new QHBoxLayout(normal);
         shell->setContentsMargins(0, 0, 0, 0);
@@ -348,20 +375,13 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         logo->setAlignment(Qt::AlignCenter);
         panelCol->addSpacing(6);
         panelCol->addWidget(logo);
-        if(!fold){
-            auto brand=label("PenLab",22,"white",700);
-            brand->setAlignment(Qt::AlignCenter);
-            panelCol->addWidget(brand);
-        }
-        panelCol->addSpacing(12);
-        auto toggle=btn(fold?"":L("  Collapse","  طي القائمة"),[this]{
-            pref.setValue("fold",!fold);
-            rebuild();
-        },"nav");
-        toggle->setIcon(symbol(0,"#dceff4"));
-        toggle->setIconSize({21,21});
-        toggle->setToolTip(fold?L("Expand","فتح القائمة"):L("Collapse","طي القائمة"));
-        panelCol->addWidget(toggle);
+        brand=label("PenLab",21,"white",700);
+        brand->setAlignment(Qt::AlignCenter);
+        panelCol->addWidget(brand);
+        panelCol->addSpacing(10);
+        foldButton=btn("",[this]{foldSidebar(!fold);},"nav");
+        foldButton->setIconSize({20,20});
+        panelCol->addWidget(foldButton);
         S names[]={L("Test","الفحص"),L("Display test","اختبار الشاشة"),L("Catalog","الكتالوج"),
                    L("History","السجل"),L("Device status","حالة الأجهزة"),L("Settings","الإعدادات")};
         for(int i=0;i<6;++i){
@@ -373,11 +393,10 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         }
         for(int i:{0,1,4,2,3,5})panelCol->addWidget(nav[i]);
         panelCol->addStretch();
-        if(!fold){
-            auto foot=label("DGtizers    /    1 Beta",12,"#a2b4c3");
-            foot->setAlignment(Qt::AlignCenter);
-            panelCol->addWidget(foot);
-        }
+        foot=label("DGtizers    /    1 Beta",12,"#a2b4c3");
+        foot->setAlignment(Qt::AlignCenter);
+        panelCol->addWidget(foot);
+        foldSidebar(fold);
         stage = new QWidget;
         shell->addWidget(stage, 1);
         mainCol = col(stage, 0);
@@ -395,27 +414,28 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         stack = new QStackedWidget;
         mainCol->addWidget(stack, 1);
         testsPage();
-        displayPage();
-        catalogPage();
-        historyPage();
-        statePage();
-        optionsPage();
-        prepared = true;
+        loaded[0]=true;
+        for(int i=1;i<6;++i)stack->addWidget(new QWidget);
+        prepared=true;
         fitPanels();
-        populate();
+        populate(replacing);
         go(page);
+        setUpdatesEnabled(true);
     }
     void go(int i) {
         if(focusMode && i!=0)full(false);
         if (page != i)
             now().endStroke();
+        ensurePage(i);
         page = i;
         otherHead->setVisible(i!=0);
         mainCol->setContentsMargins(i?12:0,0,i?12:0,i?12:0);
         stack->setCurrentIndex(i);
         for (int j = 0; j < nav.size(); j++) {
             auto b = nav[j];
-            b->setObjectName(i == j ? "chosen" : "nav");
+            const S style=i==j?"chosen":"nav";
+            if(b->objectName()==style)continue;
+            b->setObjectName(style);
             b->style()->unpolish(b);
             b->style()->polish(b);
         }
@@ -438,7 +458,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             now().running = false;
             now().endStroke();
         }
-        auto all = engine.scan();
+        auto all = engine.scan(&diagnostics);
         devices.clear();
         for (auto &d : all)
             if (!d.key.empty())
@@ -449,10 +469,11 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         if (page == 1)
             displayInfo();
     }
-    void populate() {
+    void populate(bool restyle=false) {
         QSignalBlocker b(deviceList);
         deviceList->clear();
-        int count = 0;
+        QMap<S,QVector<int>> matchingRows;
+        tabletCount=0;
         for (auto it = devices.cbegin(); it != devices.cend(); ++it) {
             const Device &d = it.value();
             bool amb = false;
@@ -475,18 +496,23 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
                 s.ambig = amb;
             }
             S title = s.model < 0 ? str(d.name) : cat.get(s.model).name;
-            ++count;
-            auto sn=str(d.serial);
-            if(!sn.isEmpty())sn=QString("    ·    …%1 ?").arg(sn.right(5));
-            const auto candidate=title+(s.ambig?"   ?":"");
-            auto text=candidate;
-            for(int j=0;j<deviceList->count();++j)
-                if(deviceList->itemText(j)==candidate) {
-                    text+=sn.isEmpty()?QString("   •   #%1").arg(count):sn+QString("   #%1").arg(count);
-                    break;
-                }
-            deviceList->addItem(symbol(2,teal()),text,it.key());
-            deviceList->setItemData(deviceList->count()-1,str(d.name)+"    "+str(d.vidpid),Qt::ToolTipRole);
+            const bool drawing=d.candidate || i>=0 || (s.manual && s.model>=0);
+            if(drawing)++tabletCount;
+            else title=L("Other USB  ·  ","USB آخر  ·  ")+title;
+            const auto name=title+(s.ambig?"   ?":"");
+            const int row=deviceList->count();
+            matchingRows[name].append(row);
+            deviceList->addItem(symbol(2,drawing?teal():muted()),name,it.key());
+            auto tip=str(d.name)+"    "+str(d.vidpid);
+            if(!d.serial.empty())tip+=L("    ·    Unverified serial  ","    ·    سيريال غير مؤكد  ")+str(d.serial);
+            deviceList->setItemData(row,tip,Qt::ToolTipRole);
+        }
+        // Number all matching units, including the first. Never key a session by the serial.
+        for(auto it=matchingRows.cbegin();it!=matchingRows.cend();++it){
+            const auto &rows=it.value();
+            if(rows.size()>1)
+                for(int j=0;j<rows.size();++j)
+                    deviceList->setItemText(rows[j],it.key()+L("    ·    Unit ","    ·    جهاز ")+n(j+1));
         }
         for (auto it = sessions.begin(); it != sessions.end(); ++it)
             if (!devices.contains(it.key()) && !it.key().isEmpty() && it.key() != active && it->dirty) {
@@ -500,14 +526,24 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             now().endStroke();
         }
         int i = deviceList->findData(active);
-        if (i < 0)
-            i = 0;
+        if (i < 0){
+            i=0;
+            for(int j=0;j<deviceList->count();++j){
+                S key=deviceList->itemData(j).toString();
+                if(devices.contains(key) && (devices[key].candidate || sessions[key].model>=0)){i=j;break;}
+            }
+        }
         if (!deviceList->count())
             deviceList->addItem(L("Waiting for a tablet", "في انتظار توصيل جهاز"), "");
         deviceList->setCurrentIndex(i);
-        status->setText(n(count) + "  " + L("connected", "متصل"));
+        status->setText(n(tabletCount)+"  "+L("connected","متصل"));
         connection->setText(status->text());
-        selectDevice(deviceList->currentData().toString());
+        const S selected=deviceList->currentData().toString();
+        if(restyle && selected==active){
+            QSignalBlocker block(route);
+            route->setCurrentIndex(wt ? 2 : now().direct ? 1 : 0);
+            serial->setText(now().serial);
+        }else selectDevice(selected);
     }
     void selectDevice(S key) {
         if(focusMode && (!devices.contains(key)||key!=active)) full(false);
@@ -560,6 +596,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             canvas->setFocus();
             auto exit = btn(L("Exit   Esc", "رجوع   Esc"), [this] { full(false); });
             exit->setParent(canvas);
+            exit->setStyleSheet(theme());
             focusBar = exit;
             exit->resize(102, 35);
             exit->move(12, 10);
@@ -618,7 +655,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             return;
         auto m = model();
         if (route->currentIndex() == 2) {
-            if (deviceList->count() != 1 || m.remote() || !wintab.open((void *)winId())) {
+            if (tabletCount != 1 || !devices.value(active).candidate || m.remote() || !wintab.open((void *)winId())) {
                 route->setCurrentIndex(0);
                 info(this,
                      L("WinTab needs a single connected pen tablet and a compatible driver. Auto is selected.",

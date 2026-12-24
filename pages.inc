@@ -37,6 +37,7 @@ void displayPage() {
                          "Checkerboard"});
     speed->addItems(ar ? QStringList{"بالنقر","كل ثانيتين","كل ٥ ثوانٍ","كل ١٠ ثوانٍ"}
                        : QStringList{"Manual click","Every 2 seconds","Every 5 seconds","Every 10 seconds"});
+    pattern->setMaxVisibleItems(pattern->count());
     const int prevPattern=pref.contains("pattern")?pref.value("pattern").toInt()+1:0;
     pattern->setCurrentIndex(qBound(0, pref.value("pattern17",prevPattern).toInt(), 9));
     speed->setCurrentIndex(qBound(0, pref.value("speed17", pref.value("speed",0)).toInt(), 3));
@@ -141,7 +142,7 @@ void displayInfo() {
 void displayDetails() {
     auto it = gallery->currentItem();
     if (!it) {
-        details->clear();
+        details->setPlainText(L("No matching models. Try another name or USB ID.","مفيش موديل مطابق. جرّب اسم أو معرّف USB تاني."));
         return;
     }
     auto m = cat.get(it->data(Qt::UserRole).toInt());
@@ -153,7 +154,7 @@ void displayDetails() {
              L("Specification source", "مصدر المواصفات") + "</a>";
     if (!m.spec["note"].toString().isEmpty())
         s += "<br>" + escape(m.spec["note"].toString());
-    details->setHtml(s);
+    details->setHtml("<div dir='"+S(ar?"rtl":"ltr")+"'>"+s+"</div>");
 }
 void catalogPage() {
     auto w = new QWidget;
@@ -164,7 +165,7 @@ void catalogPage() {
     search->setPlaceholderText(L("Search by name, model or USB ID", "بحث بالاسم أو الموديل أو معرّف USB"));
     search->setClearButtonEnabled(true);
     r->addWidget(search, 1);
-    removed = new QCheckBox(L("Deleted models", "الموديلات المحذوفة"));
+    removed = new Toggle(L("Deleted models", "الموديلات المحذوفة"));
     r->addWidget(removed);
     r->addWidget(btn(L("Back to test", "رجوع للفحص"), [this] { go(0); }));
     gallery = new QListWidget;
@@ -179,6 +180,7 @@ void catalogPage() {
     v->addWidget(gallery, 1);
     details = new QTextBrowser;
     details->setFixedHeight(82);
+    details->document()->setDocumentMargin(9);
     details->setOpenLinks(false);
     connect(details, &QTextBrowser::anchorClicked, this, [](QUrl url) {
         if (url.scheme() == "https")
@@ -334,11 +336,14 @@ bool commitModel(int i, Obj o) {
 }
 void editModel(int i) {
     Model m = cat.get(i);
-    QDialog dlg(this);
+    QDialog dlg(normal);
+    dlg.setLayoutDirection(normal->layoutDirection());
     dlg.setWindowTitle(i < 0 ? L("Add model", "إضافة موديل") : L("Edit model", "تعديل الموديل"));
-    dlg.setMinimumWidth(450);
+    dlg.setMinimumWidth(500);
     auto v = col(&dlg, 18);
     auto f = new QFormLayout;
+    v->addWidget(label(dlg.windowTitle(),20,ink(),700));
+    f->setVerticalSpacing(11);
     v->addLayout(f);
     QLineEdit name(m.name), code(m.code), usb(m.usb);
     name.setMaxLength(120);
@@ -348,7 +353,7 @@ void editModel(int i) {
     f->addRow(L("Brand and name", "الشركة والاسم"), &name);
     f->addRow(L("Model code", "رمز الموديل"), &code);
     f->addRow("USB ID", &usb);
-    QSpinBox levels;
+    Stepper levels;
     levels.setRange(0, 65536);
     levels.setValue(m.rated);
     levels.setReadOnly(i >= 0 && i < 238);
@@ -415,7 +420,13 @@ void editModel(int i) {
     dlg.exec();
 }
 void deviceInfo() {
-    S html = "<h3>" + L("Connected hardware", "الأجهزة المتصلة") + "</h3>";
+    S html="<h3>"+L("Drawing devices","أجهزة الرسم")+"   ·   "+n(tabletCount)+"</h3>";
+    const auto fixed=[](const S &value){return ar?S(QChar(0x202A))+value+QChar(0x202C)+QChar(0x200F):value;};
+    const auto field=[&](const S &name,const S &value){
+        return "<span style='color:"+muted()+"'>"+name+"</span>&nbsp; <b>"+fixed(escape(value))+"</b>";
+    };
+    const S gap=" &nbsp; · &nbsp; ";
+    QStringList other;
     int listed=0;
     for (auto it = devices.begin(); it != devices.end(); ++it) {
         auto d = it.value();
@@ -427,46 +438,64 @@ void deviceInfo() {
             amb = false;
         }
         S label = m.id >= 0 ? m.name + (amb ? " ?" : "") : str(d.name);
+        if(!d.candidate && m.id<0) {
+            other.append(escape(label)+" &nbsp; "+escape(str(d.vidpid)));
+            continue;
+        }
         ++listed;
-        html += "<p style='color:" + teal() + "'><b>" + (active == key ? "●  " : "") + escape(label) + "</b>    " +
-                escape(str(d.vidpid)) + "</p>";
-        html += escape(str(d.name)) + "   ·   " + (d.ink ? "Windows Ink    " : "") +
-                (d.direct ? "Direct HID    " : "") + (d.usb ? "USB    " : "") + (d.touch ? "Touch    " : "") +
-                (d.controls ? "Controls    " : "");
-        html += "<br>" + L("Serial (unverified)   ", "سيريال غير مؤكد   ") +
-                escape(d.serial.empty() ? na() : str(d.serial)) + "    ·    " + L("Driver   ", "تعريف   ") +
-                escape(str(d.driver)) + "   " + escape(str(d.firmware));
+        int row=deviceList->findData(key);
+        if(row>=0)label=deviceList->itemText(row);
+        html+="<p style='margin-bottom:5px;margin-top:10px;font-size:15px;color:"+teal()+"'><b>"+
+              (active==key?"●  ":"")+fixed(escape(label))+"</b>"+gap+fixed(escape(str(d.vidpid)))+"</p>";
+        QStringList channels;
+        if(d.ink)channels<<"Windows Ink";
+        if(d.direct)channels<<"Direct HID";
+        if(d.usb)channels<<"USB";
+        if(d.touch)channels<<"Touch";
+        if(d.controls)channels<<"Controls";
+        html+=fixed(escape(str(d.name)))+gap+fixed(channels.join("  /  "))+"<br>";
+        html+=field(L("Serial (unverified)","سيريال غير مؤكد"),d.serial.empty()?na():str(d.serial))+gap+
+              field(L("Driver","التعريف"),d.driver.empty()?na():str(d.driver));
+        if(!d.firmware.empty())html+=gap+field(L("Firmware","البرنامج الثابت"),str(d.firmware));
         if(!d.usbSerial.empty() && !d.hidSerial.empty() && d.hidSerial!=d.usbSerial)
             html+="<br><b style='color:"+alert()+"'>"+
                   L("Different serials. Check the printed label.","الأرقام مختلفة. راجع ملصق الجهاز.")+
-                  "</b>   USB "+escape(str(d.usbSerial))+"    HID "+escape(str(d.hidSerial));
-        if (sessions.contains(key) && sessions[key].battery >= 0)
-            html += "<br>" + L("Battery  ", "البطارية  ") + n(sessions[key].battery) + "%";
-        html += "<br>" + L("Model levels  ", "مستويات الموديل  ") + m.levels() + "    ·    " +
-                L("HID maximum   ", "حد HID   ") + (d.pressureMax > 0 ? n(d.pressureMax) : na());
+                  "</b>   "+field("USB",str(d.usbSerial))+gap+field("HID",str(d.hidSerial));
+        if(sessions.contains(key) && sessions[key].battery>=0)
+            html+=gap+field(L("Battery","البطارية"),n(sessions[key].battery)+"%");
+        html+="<br>"+field(L("Model levels","مستويات الموديل"),m.levels())+gap+
+              field(L("HID maximum","حد HID"),d.pressureMax>0?n(d.pressureMax):na());
         if(d.pointerPressureMax>0)
-            html+="    ·    "+L("Windows pointer maximum   ","حد مؤشر ويندوز   ")+n(d.pointerPressureMax);
+            html+=gap+field(L("Windows pointer maximum","حد مؤشر ويندوز"),n(d.pointerPressureMax));
         if(d.profilePressureMax>0)
-            html+="<br>"+L("Report profile maximum   ","الحد الأقصى حسب صيغة التقرير   ")+n(d.profilePressureMax);
+            html+="<br>"+field(L("Report profile maximum","حد صيغة التقرير"),n(d.profilePressureMax));
         if(m.id>=0 && (m.keys || m.dials)){
-            html+="<br>"+L("Map   ","الخريطة   ")+escape(m.map["code"].toString(na()))+"    ·    "+
-                   n(m.keys)+L(" keys"," أزرار")+"   ·   "+n(m.dials)+L(" dials"," بكرات");
-            if(!m.position())html+="   ·   "+L("Unconfirmed key order. Signal numbers only.",
-                                                "ترتيب الأزرار غير مؤكّد. أرقام الإشارات فقط.");
+            html+="<br>"+field(L("Keys","الأزرار"),n(m.keys))+gap+field(L("Dials","البكرات"),n(m.dials))+
+                  gap+field(L("Map","الخريطة"),m.map["code"].toString(na()));
+            if(!m.position())html+=gap+L("Unconfirmed key order. Signal numbers only.",
+                                         "ترتيب الأزرار غير مؤكّد. أرقام الإشارات فقط.");
         }
         if (d.candidate && !d.pen && !d.ink && !d.direct && !m.remote())
             html += "<br>" + L("No pen signal confirmed. Check the data cable and driver.",
                                "لم تتأكد إشارة القلم. راجع كابل البيانات والتعريف.");
-        html += "<hr>";
+        html += "<br><br>";
     }
     if (!listed)
         html += L("No drawing tablet detected. Check the USB data cable.",
                   "لم يظهر تابلت رسم. راجع كابل USB للبيانات.");
     html += "<h3>" + L("Displays", "الشاشات") + "</h3>";
     for (auto sc : qApp->screens())
-        html += escape(sc->name()) + "   " + n(sc->size().width()) + " × " + n(sc->size().height()) + "    " +
-                num(sc->refreshRate(), 1) + " Hz<br>";
-    inventory->setHtml(html);
+        html+=fixed(escape(sc->name())+"   "+n(sc->size().width())+" × "+n(sc->size().height())+
+                    "    "+num(sc->refreshRate(),1)+" Hz")+"<br>";
+    if(!other.isEmpty())html+="<h3>"+L("Other USB hardware","أجهزة USB أخرى")+
+        "  ·  "+n(other.size())+"</h3>"+other.join("<br>");
+    const int ignored=diagnostics.software+diagnostics.offline+diagnostics.unbound;
+    if(ignored)html+="<p style='color:"+muted()+"'>"+
+        L("Excluded input endpoints","مداخل الإدخال المستبعدة")+"  ·  "+
+        L("Virtual ","افتراضية ")+n(diagnostics.software)+" &nbsp; "+
+        L("Offline ","غير متصلة ")+n(diagnostics.offline)+" &nbsp; "+
+        L("Unverified ","غير مؤكدة ")+n(diagnostics.unbound)+"</p>";
+    inventory->setHtml("<html><body dir='"+S(ar?"rtl":"ltr")+"' style='line-height:145%;color:"+ink()+"'>"+html+"</body></html>");
 }
 void statePage() {
     auto w = frame();
@@ -476,16 +505,21 @@ void statePage() {
     line->addWidget(btn(L("Refresh", "تحديث"), [this] { scan(); }));
     line->addWidget(btn(L("Copy", "نسخ"), [this] { qApp->clipboard()->setText(inventory->toPlainText()); }));
     line->addWidget(btn(L("IT guide", "دليل مسؤول النظام"), [this] {
-        auto d = new QDialog(this);
+        auto d = new QDialog(normal);
         d->setWindowTitle("PenLab  •  IT");
+        d->setLayoutDirection(normal->layoutDirection());
         d->setAttribute(Qt::WA_DeleteOnClose);
         d->resize(740, 500);
         auto b = new QTextBrowser;
-        col(d)->addWidget(b);
-        b->setPlainText(readText(QFileInfo(assets).absolutePath() + "/IT/Drivers-AR.txt"));
+        auto v=col(d,18);
+        v->addWidget(label(L("Driver guide","دليل التعريفات"),20,ink(),700));
+        styleReportView(b);
+        v->addWidget(b);
+        v->addWidget(btn(L("Close","إغلاق"),[d]{d->close();}),0,Qt::AlignTrailing);
+        b->setPlainText(readText(QFileInfo(assets).absolutePath() + L("/IT/Drivers-EN.txt","/IT/Drivers-AR.txt")));
         d->show();
     }));
-    auto extraUSB = new QCheckBox(L("Show other USB in list", "عرض باقي أجهزة USB في القائمة"));
+    auto extraUSB = new Toggle(L("Show other USB in list", "عرض باقي أجهزة USB في القائمة"));
     showOther=pref.value("showOther",showOther).toBool();
     extraUSB->setChecked(showOther);
     connect(extraUSB, &QCheckBox::toggled, this, [=](bool checked) {
@@ -504,7 +538,7 @@ void statePage() {
                          "أنهِ الفحص واختار تابلت USB معروف أولًا"));
             return;
         }
-        driver::check(this, str(devices.value(active).vidpid));
+        driver::check(normal, str(devices.value(active).vidpid));
 #else
    QDesktopServices::openUrl(QUrl("ms-settings:windowsupdate"));
 #endif
@@ -516,40 +550,59 @@ void statePage() {
     note->setWordWrap(true);
     v->addWidget(note);
     inventory = new QTextBrowser;
+    styleReportView(inventory);
     v->addWidget(inventory, 1);
 }
 void optionsPage() {
-    auto w = frame();
+    auto w=new QWidget;
     stack->addWidget(w);
-    auto v = col(w, 22);
-    auto f = new QGridLayout;
-    f->setVerticalSpacing(15);
-    v->addLayout(f);
+    auto v=col(w,0);
+    v->setSpacing(14);
+    auto top=row(v);
+    top->setSpacing(14);
+    auto group=[&](int mark,S title){
+        auto box=frame();
+        top->addWidget(box,1);
+        auto content=col(box,18);
+        content->setSpacing(12);
+        auto head=row(content);
+        auto icon=new QLabel;
+        icon->setPixmap(ui::icon(mark,teal()).pixmap(23,23));
+        head->addWidget(icon);head->addWidget(label(title,17,ink(),700));head->addStretch();
+        content->addSpacing(5);
+        return content;
+    };
+    auto appearance=group(dark?ui::Moon:ui::Sun,L("Appearance","المظهر"));
+    auto drawing=group(Draw,L("Drawing & tests","الرسم والفحص"));
     auto lang = combo();
     lang->addItems({"English", "العربية"});
     lang->setAccessibleName(L("Language", "اللغة"));
-    f->addWidget(lang,0,1);
+    appearance->addWidget(label(L("Language","اللغة"),13,muted()));
+    appearance->addWidget(lang);
     QList<QCheckBox *> checks;
     QStringList keys = {"dark", "fold", "dots", "wide", "showAll"};
     for (S text :
          {L("Dark mode", "الوضع الداكن"), L("Collapse sidebar", "طيّ القائمة"),
           L("Drawing grid dots", "نقط خلفية الرسم"), L("Full screen when starting a test", "ملء الشاشة عند بدء الفحص"),
           L("Show all tests", "عرض كل الاختبارات")}) {
-        auto b = new QCheckBox(text);
+        auto b = new Toggle(text);
         checks << b;
     }
     settingsAll=checks[4];
-    f->addWidget(checks[0],0,0);
-    f->addWidget(checks[1],1,0);
-    f->addWidget(checks[2],1,1);
-    f->addWidget(checks[3],2,0,1,2);
-    f->addWidget(checks[4],4,0,1,2);
-    auto size = new QSpinBox;
-    size->setRange(1, 36);
-    size->setMinimumHeight(34);
+    settingsFold=checks[1];
+    appearance->addWidget(checks[0]);
+    appearance->addWidget(checks[1]);
+    appearance->addStretch();
+    auto size=new Stepper;
+    size->setRange(1,36);
     size->setSuffix(" px");
-    f->addWidget(label(L("Maximum brush width", "أقصى سُمك للخط")),3,0);
-    f->addWidget(size,3,1);
+    size->setAccessibleName(L("Maximum brush width","أقصى سُمك للخط"));
+    drawing->addWidget(label(L("Maximum brush width","أقصى سُمك للخط"),13,muted()));
+    drawing->addWidget(size);
+    drawing->addWidget(checks[2]);
+    drawing->addWidget(checks[3]);
+    drawing->addWidget(checks[4]);
+    drawing->addStretch();
     auto apply = [=](Obj obj) {
         lang->setCurrentIndex(!obj["english"].toBool(true));
         size->setValue(obj["brush"].toInt(6));
@@ -566,14 +619,18 @@ void optionsPage() {
     for (auto key : keys)
         source[key] = pref.value(key, key == "dots" || key == "showAll").toBool();
     apply(source);
-    v->addStretch();
+    auto backup=frame();v->addWidget(backup);
+    auto backupCol=col(backup,18);
+    backupCol->addWidget(label(L("Settings backup","نسخة الإعدادات"),16,ink(),700));
     auto note =
         label(L("Window position and size are saved on exit. Settings backups exclude catalog and reports.",
                 "موضع النافذة وحجمها بيتحفظوا عند الخروج. نسخة الإعدادات لا تشمل الكتالوج والتقارير."),
               13, muted());
     note->setWordWrap(true);
-    v->addWidget(note);
-    auto r = row(v);
+    backupCol->addWidget(note);
+    auto backups=row(backupCol);
+    v->addStretch();
+    auto r=row(v);
     r->addWidget(btn(
         L("Apply", "تطبيق"),
         [=] {
@@ -589,7 +646,7 @@ void optionsPage() {
         "primary"));
     r->addWidget(btn(L("Defaults", "الافتراضي"), [=] { apply({}); }));
     r->addStretch();
-    r->addWidget(btn(L("Import", "استيراد"), [=] {
+    backups->addWidget(btn(L("Import", "استيراد"), [=] {
         auto name = QFileDialog::getOpenFileName(this, "", {}, "JSON (*.json)");
         if (name.isEmpty())
             return;
@@ -601,11 +658,12 @@ void optionsPage() {
         else
             info(this, L("Invalid settings file", "ملف الإعدادات غير صالح"));
     }));
-    r->addWidget(btn(L("Export", "تصدير"), [=] {
+    backups->addWidget(btn(L("Export", "تصدير"), [=] {
         auto name = QFileDialog::getSaveFileName(this, "", "PenLab-settings.json", "JSON (*.json)");
         if (name.isEmpty())return;
         if (!put(name, fields()))
             info(this, L("Export failed", "تعذّر التصدير"));
         else note->setText(L("Settings exported","تم تصدير الإعدادات"));
     }));
+    backups->addStretch();
 }

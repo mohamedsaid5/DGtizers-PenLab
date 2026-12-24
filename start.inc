@@ -9,7 +9,7 @@ int main(int argc, char **argv) {
 #endif
     QApplication app(argc, argv);
     app.setApplicationName("PenLab Beta");
-    app.setApplicationVersion("1.0.0-beta.4");
+    app.setApplicationVersion("1.0.0-beta.5");
     app.setOrganizationName("DGtizers");
     app.setStyle(QStyleFactory::create("Fusion"));
     QPixmapCache::setCacheLimit(62000);

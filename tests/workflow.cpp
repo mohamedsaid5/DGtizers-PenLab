@@ -47,6 +47,15 @@ int main(int argc,char**argv) {
     if(l.active!="usb-a")assert(l.now().peak==-1);
     else assert(l.now().peak==16101);
  }
+ assert(l.tabletCount==4);
+ QSet<QString> names;for(int i=0;i<4;++i)names.insert(l.deviceList->itemText(i));
+ assert(names.size()==4);
+ l.go(0);l.devices.clear();l.populate();assert(l.tabletCount==0 && !l.start->isEnabled());
+ Device extra;extra.key=L"stick";extra.usb=true;extra.name=L"Storage";extra.vidpid=L"9944:0101";
+ l.devices["stick"]=extra;l.showOther=true;l.populate();assert(l.tabletCount==0);
+ l.diagnostics.software=2;l.diagnostics.unbound=1;l.go(4);
+ assert(l.inventory->toPlainText().contains("Excluded input endpoints"));
+ assert(l.inventory->toPlainText().contains("No drawing tablet detected"));
  qDebug()<<"PASS independent selection of four devices with the same model and USB IDs";
  qDebug()<<"PASS classic manual selection, display warning, ink preview, grid, history updates, legacy fields, inventory and showAll";return 0;
 }
