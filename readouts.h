@@ -4,7 +4,13 @@ class LiveReadout final : public QWidget {
 public:
     QStringList captions,values;
     QVector<double> trend;
+    int indexes[4]={0,1,2,3};
+    bool hold=false,big=false,mini=true,expand=true;
+    void release(){hold=false;big=false;setFixedHeight(54);update();}
+    void mousePressEvent(QMouseEvent*) override{hold=!hold;update();}
+    void mouseDoubleClickEvent(QMouseEvent*)override{if(expand){big=!big;hold=false;setFixedHeight(big?120:54);update();}}
     void setSession(const Session &s){
+        if(hold&&!values.isEmpty())return;
         captions=QStringList{L("Peak","أعلى ضغط"),L("Rate","المعدل"),L("Samples","العينات"),L("Gaps","الفجوات")};
         values=QStringList{s.peak<0?na():n(s.peak),s.rate()>0?n(s.rate())+" Hz":na(),n(s.samples),n(s.gaps)};
         trend=s.task==Curve?s.curveTrace:s.curve;
@@ -14,26 +20,32 @@ public:
         }else if(s.task==Tilt){
             captions[0]=L("Tilt","الميل");values[0]=s.tilt<0?na():n(s.tilt)+"°";
         }
+        captions<<L("Minimum","الأدنى")<<L("Mean","المتوسط")<<L("Current","الحالي")<<L("Delta","التغيّر");
+        const auto &m=s.probe.nib;
+        values<<(m.count?n(m.lo):na())<<(m.count?n(m.avg()):na())<<(s.current<0?na():n(s.current))<<(s.hasChange?S::number(s.change):na());
+        auto c=captions,v=values;captions.clear();values.clear();
+        for(int k:indexes)if(k<8){captions<<c[k];values<<v[k];}
         setAccessibleName(captions.join(" / ")+"  "+values.join(" / "));
         update();
     }
     void paintEvent(QPaintEvent*)override{
-        if(values.size()!=4)return;
+        if(values.empty()&&!mini)return;
         QPainter p(this);p.setRenderHint(QPainter::Antialiasing);
         p.setPen(QColor(edge()));p.setBrush(QColor(bg()));
         p.drawRoundedRect(rect().adjusted(0,0,-1,-1),8,8);
-        int plot=width()>480?width()/4:0,cell=(width()-plot)/4;
-        for(int i=0;i<4;++i){
+        if(hold){p.setPen(QColor(alert()));p.drawRoundedRect(rect().adjusted(1,1,-2,-2),8,8);p.drawText(6,17,"Ⅱ");}
+        int plot=big||values.isEmpty()?width():width()>480&&mini?width()/4:0,cell=(width()-plot)/qMax(1,values.size());
+        for(int i=0;!big&&i<values.size();++i){
             int x=ar?width()-(i+1)*cell:i*cell;
             if(i){p.setPen(QColor(edge()));p.drawLine(ar?x+cell:x,12,ar?x+cell:x,height()-12);}
             QFont f=font();f.setPixelSize(12);p.setFont(f);p.setPen(QColor(muted()));
             p.drawText(QRect(x,3,cell,23),Qt::AlignCenter,captions[i]);
             f.setPixelSize(cell<86?14:16);f.setWeight(QFont::DemiBold);p.setFont(f);
-            p.setPen(QColor(i==3&&values[i]!="0"?alert():i?ink():teal()));
+            p.setPen(QColor(captions[i]==L("Gaps","الفجوات")&&values[i]!="0"?alert():i?ink():teal()));
             p.drawText(QRect(x,24,cell,25),Qt::AlignCenter,values[i]);
         }
         if(!plot||trend.size()<2)return;
-        QRectF box(ar?13:4*cell+13,10,plot-26,height()-20);
+        QRectF box(ar?13:width()-plot+13,10,plot-26,height()-20);
         QPainterPath line;
         for(int j=0;j<trend.size();++j){
             QPointF point(box.left()+box.width()*j/(trend.size()-1),box.bottom()-box.height()*qBound(0.,trend[j],1.));
@@ -125,5 +137,21 @@ public:
             p.drawRoundedRect(QRectF(side+5+i*pitch,4+j*pitch,pitch-1,pitch-1),1.2,1.2);
         }
         p.setPen(QColor(muted()));p.drawText(QRect(side,116,square,25),Qt::AlignCenter,n(8*factor)+" × "+n(6*factor));
+    }
+};
+
+class PanelGrip final:public QWidget {
+    int start=0;
+public:
+    std::function<void(int)> adjust;
+    PanelGrip(){setFixedWidth(7);setCursor(Qt::SplitHCursor);}
+    void mousePressEvent(QMouseEvent *e)override{start=e->globalX();}
+    void mouseMoveEvent(QMouseEvent *e)override{
+        if(!(e->buttons()&Qt::LeftButton))return;
+        int change=e->globalX()-start;start=e->globalX();if(adjust)adjust(ar?change:-change);
+    }
+    void paintEvent(QPaintEvent*)override{
+        QPainter p(this);p.setPen(Qt::NoPen);p.setBrush(QColor(underMouse()?teal():edge()));
+        p.drawRoundedRect(1,height()/2-23,4,46,2,2);
     }
 };

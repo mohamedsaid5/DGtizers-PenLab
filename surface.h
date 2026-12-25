@@ -81,7 +81,9 @@ class Surface : public QWidget {
             nib.lift();
             from = 0;
         }
-        const QColor lightInk("#182831");
+        auto darkInk=s->task==Draw?paperTone().lightness()<128:dark;
+        QColor lightInk(darkInk?"#e8f7ff":"#182831");
+        if(s->task==Draw&&penColor)lightInk=QColor(penColor==1?(darkInk?"#b9bfff":"#464fc4"):penColor==2?(darkInk?"#6fdac4":"#077968"):(darkInk?"#ff8f87":"#c64245"));
         auto pixel = [this](const Point &point) {
             return QPointF(point.x * (width() - 1), point.y * (height() - 1));
         };
@@ -94,12 +96,12 @@ class Surface : public QWidget {
                 QPainter eraser(&layer);
                 eraser.setRenderHint(QPainter::Antialiasing);
                 eraser.setCompositionMode(QPainter::CompositionMode_Clear);
-                eraser.setPen(QPen(Qt::black, 30, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                eraser.setPen(QPen(Qt::black, s->task==Draw?eraserSize:30, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
                 if (!from || sample.start) eraser.drawPoint(pos);
                 else eraser.drawLine(pixel(v[from - 1]), pos);
             } else {
                 // Fallback strength affects width only; never fabricate a sensor reading.
-                nib.deposit(layer, pos, sample.p < 0 ? .5 : sample.p, brush, dark, lightInk);
+                nib.deposit(layer, pos, sample.p < 0 ? .5 : sample.p, brush, false, lightInk);
             }
         }
         p.drawImage(QRectF(QPointF(0, 0), QSizeF(size())), layer, layer.rect());
@@ -263,6 +265,20 @@ class Surface : public QWidget {
     Session *s = nullptr;
     Model model;
     bool dots = true, full = false, waitingForSelection = false;
+    int paper=0,penColor=0,eraserSize=30;
+    bool pointerRing=true;
+    double zoom=1.;
+    QColor paperTone()const{
+        if(s&&s->task==Draw&&paper)return paper==1?QColor("#ffffff"):QColor("#131418");
+        return QColor(dark?"#131418":"#fafafd");
+    }
+    QImage drawingImage(){
+        if(!s||s->task!=Draw||s->strokes.isEmpty())return {};
+        grab();
+        if(layer.isNull())return {};
+        QImage image(layer.size(),QImage::Format_RGB32);image.fill(paperTone());
+        QPainter painter(&image);painter.drawImage(image.rect(),layer,layer.rect());painter.end();return image;
+    }
     int brush = 10;
     // Show one tip over the canvas only. The shell, other widgets and
     // unrelated pointing devices retain their standard cursors.
@@ -305,7 +321,7 @@ class Surface : public QWidget {
         p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
         p.fillRect(rect(), QColor(card()));
         p.setPen(Qt::NoPen);
-        p.setBrush(QColor(dark ? "#131418" : "#fafafd"));
+        p.setBrush(paperTone());
         p.drawRoundedRect(QRectF(rect()), 14, 14);
         if (!s || (!s->running && model.id < 0 && model.photo.isEmpty())) {
             const bool connected = s && !s->identity.key.empty();
@@ -321,7 +337,7 @@ class Surface : public QWidget {
         }
         if(t==Dropouts){drawContinuity(p,a,w,h,full,tipVisible());return;}
         if (dots && t != Coverage && t != Curve) {
-            p.setPen(QPen(QColor(dark ? "#30313a" : "#dfe0e9"), 1.4, Qt::SolidLine, Qt::RoundCap));
+            p.setPen(QPen(QColor(paperTone().lightness()<128 ? "#30313a" : "#dfe0e9"), 1.4, Qt::SolidLine, Qt::RoundCap));
             if(dotSize!=size()){
                 dotSize=size();
                 dotPoints.clear();
@@ -334,14 +350,17 @@ class Surface : public QWidget {
         }
         SurfaceGuides guides{p,a,model,double(w),double(h),full};
         guides.draw();
+        if(t==Draw&&zoom!=1.){
+            p.translate((w-1)/2.,(h-1)/2.);p.scale(zoom,zoom);p.translate(-(w-1)/2.,-(h-1)/2.);
+        }
         if (!a.strokes.isEmpty() && t!=Coverage)
             strokes(p);
-        if (tipVisible() && t != Curve && t != Touch) {
+        if (pointerRing&&tipVisible() && t != Curve && t != Touch) {
             QPointF pos(a.x*(w-1), a.y*(h-1));
             const bool outside = (t == Horizontal || t == Diagonal) &&
                 std::abs(a.y - (t==Horizontal ? .5 : a.x)) > Session::lineTolerance;
             auto c=QColor(outside || a.rub ? alert() : teal());
-            const double radius = a.rub ? 15. : (a.pressure>0 && a.contact ? 6. + a.pressure*9 : 6.);
+            const double radius = a.rub ? (t==Draw?eraserSize/2.:15.) : (a.pressure>0 && a.contact ? 6. + a.pressure*9 : 6.);
             if(a.contact)guides.dot(pos,radius+3,guides.tint(c,32));
             guides.pen(c,1.6);p.drawEllipse(pos,radius,radius);
         }

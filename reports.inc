@@ -182,7 +182,7 @@ Obj snapshotFor(const S &key) {
                    (i==Palm && a.palmReviewed && a.palmStray) ||
                    (i==Coverage && completed && !a.physicalCoverage()) ||
                    (i==Pressure && completed && (!a.rawPressure || (m.rated>0 && a.max-a.low+1!=m.rated)));
-        steps.append(Obj{{"task",i},{"applicable",a.applicable(i,m)},{"shown",extra || basicTask(i)},
+        steps.append(Obj{{"task",i},{"applicable",a.applicable(i,m)},{"shown",profileTask(a,m,i,pref.value("showAll",true).toBool())},
                          {"progress",qBound(0,a.progress(i,m),100)},{"complete",completed},{"review",check}});
     }
     if(usb.belongsTo(key) && usb.revision>a.usbRevisionAtReset){
@@ -190,6 +190,11 @@ Obj snapshotFor(const S &key) {
         o["usbReview"]=needsUsbReview(a,key);
     }
     if(a.continuity.hasData())o["continuity"]=a.continuity.report();
+    o["evidence"]=a.probe.json();
+    o["service"]=a.service;o["profile"]=a.profile;
+    Arr reasons;
+    for(auto &finding:inspection::analyze(a,m,needsUsbReview(a,key)))reasons<<finding.json();
+    o["findings"]=reasons;
     o["steps"]=steps;
     o["activeStep"]=a.task;
     o["palmReviewed"]=a.palmReviewed;
@@ -288,7 +293,8 @@ S formatReport(Obj o,bool print=false,bool includeSteps=true) {
         stat(L("Samples","العينات"),"samples");stat(L("Gaps","الفجوات"),"gaps");
         b+="</tr></table>";
     }
-    if(print)b="<h3>PenLab &nbsp; "+L("Inspection report","تقرير الفحص")+"</h3>"+b;
+    if(print)b=serviceHeader(o,false)+b;
+    b+=serviceBody(o,false,print);
     if(o.value("interrupted").toBool())
         b+="<p><b>"+L("Device disconnected","الجهاز اتفصل")+"</b> &nbsp; "+
            L("Measurements taken before disconnection. Start a fresh test after reconnecting.",
@@ -426,7 +432,7 @@ S formatReport(Obj o,bool print=false,bool includeSteps=true) {
           "Missing input is not proof of a defect.",
           "النجاح يخص فحوص القلم والرسم والتغطية والأزرار الأساسية، أو الريموت وحده. غياب الإشارة لا يثبت العطل.") +
         "</p>";
-    return b+reportPictures(o)+"</div>";
+    return b+(pref.value("reportCharts",true).toBool()?reportPictures(o):S())+"</div>";
 }
 bool save() {
     if (now().id.isEmpty())
@@ -446,10 +452,12 @@ bool appendReport(const Obj &obj,bool automatic) {
         if(!automatic)info(this, L("Could not save report", "تعذر حفظ التقرير"));
         return false;
     }
+    protectReport(obj);
     return true;
 }
 bool saveReportObject(const Obj &obj) {
     if(now().id.isEmpty() || obj.value("id").toString()!=now().id || !appendReport(obj,false))return false;
+    logActivity(L("Report saved   #","تم حفظ التقرير   #")+now().id);
     now().dirty = false;
     savedClock.start();state->show();
     state->setText(L("Saved to history  #", "تم الحفظ في السجل  #") + now().id);
@@ -659,6 +667,7 @@ void history() {
         obj["pendingWrite"]=true;
         records<<obj;
     }
+    appendDrafts(ids);
     QStringList files = {path("tests.jsonl"), legacy() + "/tests.jsonl",
                          QDir::homePath() + "/AppData/Local/DGtizers/PenLab12/tests.jsonl"};
     files << pref.value("legacyFile").toString();
@@ -709,7 +718,7 @@ void filterHistory() {
         }
         S line = a["model"].toString()+"\n"+a["date"].toString()+"   ·   "+reportState(a["result"].toString())+"\n"+
                  a["serial"].toString() + "   #" + a["id"].toVariant().toString();
-        if (!(line+" "+a["result"].toString()+" "+a["usb"].toString()).contains(historySearch->text().trimmed(), Qt::CaseInsensitive))
+        if (!(line+" "+a["service"].toObject()["case"].toString()+" "+a["service"].toObject()["labelSerial"].toString()+" "+a["result"].toString()+" "+a["usb"].toString()).contains(historySearch->text().trimmed(), Qt::CaseInsensitive))
             continue;
         auto code=a["result"].toString();
         ++counts[0];
@@ -743,6 +752,21 @@ void compare() {
     if (a.isEmpty())
         return;
     S sn = a["serial"].toString();
+    auto service=a["service"].toObject();
+    S previous=service["previousId"].toString(),sticker=service["labelSerial"].toString();
+    if(!previous.isEmpty()||!sticker.isEmpty()){
+        for(const auto &older:records){
+            auto data=older.value("service").toObject();
+            if(older.value("model")!=a["model"]||older.value("date").toString()>=a["date"].toString())continue;
+            if(!previous.isEmpty()?older.value("id").toString()!=previous:data["labelSerial"].toString()!=sticker)continue;
+            S table="<h3>"+L("Before and after service","قبل وبعد الصيانة")+"</h3><table width='96%' cellpadding='6'>";
+            for(S key:QStringList{"date","result","source","maximum","peak","rate","gaps","unplaced"}){
+                if(key=="peak"&&(older.value("source")!=a["source"]||older.value("maximum")!=a["maximum"]||older.value("minimum")!=a["minimum"]))continue;
+                table+="<tr><td>"+key+"</td><td>"+escape(older.value(key).toVariant().toString())+"</td><td>"+escape(a.value(key).toVariant().toString())+"</td></tr>";
+            }
+            reportView->setHtml(table+"</table>"+formatReport(a));return;
+        }
+    }
     if (sn.isEmpty()) {
         reportView->setHtml("<p><b>"+L("A serial is required for comparison.","المقارنة محتاجة سيريال.")+"</b></p>"+formatReport(a));
         return;
@@ -769,29 +793,10 @@ void compare() {
         }
     reportView->setHtml("<p><b>"+L("No older report for this model and serial.","مفيش تقرير أقدم لنفس الموديل والسيريال.")+"</b></p>"+formatReport(a));
 }
-void pdf() {
-    auto o = selectedReport();
-    if (o.isEmpty())
-        return;
-    S name = QFileDialog::getSaveFileName(this, "", "PenLab-report.pdf", "PDF (*.pdf)");
-    if (name.isEmpty())
-        return;
-    QSaveFile f(name);
-    if (!f.open(QFile::WriteOnly)) {
-        info(this, L("Cannot open file", "تعذر فتح الملف"));
-        return;
-    }
-    {
-        QPdfWriter pdf(&f);
-        pdf.setResolution(144);
-        pdf.setPageSize(QPageSize(QPageSize::A4));
-        QTextDocument doc;
-        doc.setDefaultFont(QFont(ar ? "Arial" : "Segoe UI", 10));
-        doc.setHtml(formatReport(o,true));
-        doc.print(&pdf);
-    }
-    if (!f.commit())
-        info(this, L("Export failed", "تعذّر التصدير"));
+void pdf(bool customer=false) {
+    auto o=selectedReport();if(o.isEmpty())return;
+    auto file=QFileDialog::getSaveFileName(this,"",customer?"PenLab-customer.pdf":"PenLab-technical.pdf","PDF (*.pdf)");
+    if(!file.isEmpty()&&!writeServicePdf(file,o,customer))info(this,L("Export failed","تعذّر التصدير"));
 }
 void printLabel() {
     auto o = selectedReport();
@@ -903,6 +908,7 @@ void historyPage() {
         auto *p=qobject_cast<QPushButton*>(b->itemAt(i)->widget());
         if(p)reportActions<<p;
     }
+    historyTools(b);
     b->addStretch();
     b->addWidget(btn(L("New test", "فحص جديد"), [this] {
         if (resetSession())

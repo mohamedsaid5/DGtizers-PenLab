@@ -1,5 +1,6 @@
 #pragma once
 #include "usb_monitor.h"
+#include <QToolTip>
 #include <atomic>
 #include <functional>
 #include <memory>
@@ -10,6 +11,7 @@ namespace longwatch {
 struct Screens {
     bool valid=false;
     QMap<S,S> names;
+    QMap<S,QSize> resolution;
 };
 inline Screens activeScreens() {
 #ifdef Q_OS_WIN
@@ -49,7 +51,13 @@ inline Screens activeScreens() {
                 if(!name.isEmpty())caption=name+(caption.isEmpty()?S():"  ·  "+caption);
             }
             if(caption.isEmpty())caption="Display "+n(int(i+1));
-            out.names.insert(S::fromWCharArray(dest.monitorDevicePath).toUpper(),caption);
+            S path=S::fromWCharArray(dest.monitorDevicePath).toUpper();
+            out.names.insert(path,caption);
+            const UINT mi=p.sourceInfo.modeInfoIdx;
+            if(mi<modes && info[mi].infoType==DISPLAYCONFIG_MODE_INFO_TYPE_SOURCE){
+                auto &s=info[mi].sourceMode;
+                if(s.width&&s.height)out.resolution.insert(path,QSize(int(s.width),int(s.height)));
+            }
         }
         return out;
     }
@@ -57,12 +65,13 @@ inline Screens activeScreens() {
     return {};
 }
 inline S stamp(int ms){
-    return S("%1:%2").arg(ms/60000,2,10,QChar('0')).arg(ms/1000%60,2,10,QChar('0'));
+    S mmss=S("%1:%2").arg(ms/60000%60,2,10,QChar('0')).arg(ms/1000%60,2,10,QChar('0'));
+    return ms>=3600000?n(ms/3600000)+":"+mmss:mmss;
 }
-enum class Event {Start, UsbOff, UsbOn, VideoOff, VideoOn, Failed, Gap, Blank, Frozen, Pen, Replug, Back, Stopped, Done};
+enum class Event {Start, UsbOff, UsbOn, VideoOff, VideoOn, Failed, Gap, Blank, Frozen, Pen, Replug, Back, Stopped, Done, Resolution};
 inline const char *code(Event e) {
     static const char *const names[]={"start","usb_lost","usb_returned","display_lost","display_returned",
-        "read_error","poll_gap","blank_screen","frozen_image","pen_stalled","manual_replug","recovered","stopped","end"};
+        "read_error","poll_gap","blank_screen","frozen_image","pen_stalled","manual_replug","recovered","stopped","end","resolution_changed"};
     return names[int(e)];
 }
 inline bool observed(Event e){return e>=Event::Blank && e<=Event::Back;}
@@ -80,6 +89,7 @@ inline S describe(Event e) {
     case Event::Pen:return L("Pen stopped responding","القلم وقف");
     case Event::Replug:return L("I reconnected USB","فصلت USB ووصلته");
     case Event::Back:return L("Response restored","الاستجابة رجعت");
+    case Event::Resolution:return L("Display resolution changed","دقة الشاشة اتغيّرت");
     case Event::Stopped:return L("Stopped early","المتابعة اتوقفت بدري");
     default:return L("Time elapsed","انتهت المدة");
     }
@@ -101,6 +111,8 @@ struct State {
     bool open=false, running=false, stopped=false, picked=false;
     S usbKey,screenKey,vidPid,usbCaption,screenCaption;
     S startDate,journal;
+    QSize lastSize;
+    Arr sizeChanges;
     int minutes=15,elapsed=0,widestGap=0,reads=0,flags=0;
     QVector<Entry> events;
     Channel data,video;
@@ -127,7 +139,7 @@ struct State {
         if(running)return;
         pending.reset();
         elapsed=widestGap=reads=flags=lastSave=due=0;
-        writeFailed=stopped=picked=false;
+        sizeChanges={};lastSize={};writeFailed=stopped=picked=false;
         data=Channel{};video=Channel{};
         journal.clear();events.clear();
         usbKey.clear();screenKey.clear();
@@ -136,12 +148,17 @@ struct State {
     }
     bool start(const S &vid, const S &tablet, const S &display) {
         if(started() || (usbKey.isEmpty() && screenKey.isEmpty()) ||
-           !(minutes==5 || minutes==15 || minutes==30 || minutes==60))return false;
+           !(minutes==5 || minutes==15 || minutes==30 || minutes==60 || minutes==120 || minutes==240 || minutes==480))return false;
         if(!usbKey.isEmpty()){
             auto u=readUsb();
             if(!u.valid || !u.present.count(usbKey.toStdWString()))return false;
         }
-        if(!screenKey.isEmpty() && !readScreens().names.contains(screenKey))return false;
+        sizeChanges={};lastSize={};
+        if(!screenKey.isEmpty()){
+            auto view=readScreens();
+            if(!view.names.contains(screenKey))return false;
+            lastSize=view.resolution.value(screenKey);
+        }
         usbCaption=tablet;screenCaption=display;vidPid=vid;
         running=true;reads=1;due=interval;
         events.push_back({0,Event::Start});
@@ -188,6 +205,15 @@ struct State {
             record(data,u.valid,u.present.count(usbKey.toStdWString()),Event::UsbOn,Event::UsbOff);
         if(!screenKey.isEmpty()){
             const bool found=v.names.contains(screenKey);
+            if(found&&v.resolution.contains(screenKey)){
+                QSize next=v.resolution.value(screenKey);
+                if(lastSize.isValid()&&lastSize!=next){
+                    ++flags;events.push_back({ms,Event::Resolution});
+                    sizeChanges.append(Obj{{"ms",ms},{"oldWidth",lastSize.width()},{"oldHeight",lastSize.height()},
+                                           {"width",next.width()},{"height",next.height()}});
+                }
+                lastSize=next;
+            }
             record(video,v.valid||found,found,Event::VideoOn,Event::VideoOff);
         }
         if(error)events.push_back({ms,Event::Failed});
@@ -247,6 +273,7 @@ struct State {
                                "جهاز USB اختفى. جرّب كابل بيانات ومنفذ وكمبيوتر تاني من الفحص السريع.");
         if(video.drops)return L("The display left the active list. Check video cable, power and Windows display settings.",
                                 "الشاشة خرجت من القائمة النشطة. راجع كابل الصورة والطاقة وإعدادات العرض في ويندوز.");
+        if(!sizeChanges.isEmpty())return L("Resolution changed. Review the time and check Windows display mapping.","الدقة اتغيّرت. راجع التوقيت وتعيين الشاشة في ويندوز.");
         if(flags)return L("Symptoms were noted while detection stayed unchanged. Check the image, pen and drivers separately.",
                           "اتسجّلت ملاحظات من غير تغيّر في الرصد. راجع الصورة والقلم والتعريفات كل واحد لوحده.");
         return L("No change detected in this period. A frozen picture or pen can still occur.",
@@ -262,7 +289,7 @@ struct State {
         };
         Obj out{{"type","PenLab connection watch"},{"start",startDate},{"status",status()},
             {"durationMs",duration()},{"observedMs",qMax(elapsed,events.isEmpty()?0:events.last().ms)},{"intervalMs",interval},
-            {"samples",reads},{"maxPollGapMs",widestGap},{"events",timeline},
+            {"resolutionChanges",sizeChanges},{"samples",reads},{"maxPollGapMs",widestGap},{"events",timeline},
             {"limits","Presence of the selected USB instance and/or active display path. Brief changes may be missed. Visual and pen symptoms are marked manually."}};
         if(!usbKey.isEmpty()){out["usb"]=metrics(data);out["vidPid"]=vidPid;}
         if(!screenKey.isEmpty()){out["display"]=metrics(video);out["displayName"]=screenCaption;}
@@ -275,7 +302,58 @@ struct State {
     }
 };
 
+// Show only observed events. The track between samples does not certify uptime.
+class ObservationStrip final:public QWidget {
+    const State &state;
+    int channel(Event e)const{
+        return e==Event::UsbOn||e==Event::UsbOff?0:
+            e==Event::VideoOn||e==Event::VideoOff||e==Event::Resolution?1:observed(e)?2:-1;
+    }
+    int pos(int ms)const{
+        double t=qBound(0.,double(ms)/qMax(1,state.timeNow()),1.);
+        return ar?width()-118-qRound((width()-143)*t):118+qRound((width()-143)*t);
+    }
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);p.setRenderHint(QPainter::Antialiasing);QFont f=font();f.setPixelSize(12);p.setFont(f);
+        p.setPen(Qt::NoPen);p.setBrush(QColor(bg()));p.drawRoundedRect(rect(),9,9);
+        QStringList labels{"USB",L("Display","الشاشة"),L("Operator","الموظف")};
+        for(int i=0;i<3;++i){
+            int y=18+25*i;
+            p.setPen(QColor(muted()));p.drawText(QRect(ar?width()-103:10,y-10,94,20),Qt::AlignVCenter|Qt::AlignLeading,labels[i]);
+            p.setPen(QPen(QColor(edge()),2));p.drawLine(pos(0),y,pos(state.timeNow()),y);
+        }
+        for(auto &e:state.events){
+            const int row=channel(e.event),x=pos(e.ms);
+            if(row<0){
+                if(e.event==Event::Gap||e.event==Event::Failed){p.setPen(QPen(QColor(alert()),1,Qt::DashLine));p.drawLine(x,9,x,76);}
+                continue;
+            }
+            const bool returned=e.event==Event::UsbOn||e.event==Event::VideoOn||e.event==Event::Back;
+            p.setPen(Qt::NoPen);p.setBrush(QColor(returned?successInk():row==2?teal():alert()));
+            const int y=18+25*row;
+            if(returned)p.drawEllipse(QPointF(x,y),4.5,4.5);else p.drawRoundedRect(QRectF(x-4,y-5,8,10),2,2);
+        }
+        p.setPen(QColor(muted()));
+        for(int i=0;i<=4;++i){
+            auto ms=state.timeNow()*i/4;
+            p.drawText(QRect(pos(ms)-28,78,56,20),Qt::AlignCenter,stamp(ms));
+        }
+    }
+    void mouseMoveEvent(QMouseEvent *e)override{
+        int best=12;const Entry *nearestEvent=nullptr;
+        for(const auto &item:state.events){
+            int y=channel(item.event);if(y<0)continue;
+            int delta=qAbs(e->x()-pos(item.ms))+qAbs(e->y()-18-25*y);
+            if(delta<best){best=delta;nearestEvent=&item;}
+        }
+        if(nearestEvent)QToolTip::showText(e->globalPos(),stamp(nearestEvent->ms)+"  "+describe(nearestEvent->event),this);
+        else QToolTip::hideText();
+    }
+public:
+    explicit ObservationStrip(const State &s):state(s){setFixedHeight(104);setMouseTracking(true);}
+};
 class WatchPage final:public QScrollArea {
+    ObservationStrip *timeline=nullptr;
     State &s;
     std::function<QMap<S,Device>()> inventory;
     std::function<S()> current;
@@ -367,6 +445,7 @@ class WatchPage final:public QScrollArea {
         if(!setup&&!s.screenKey.isEmpty())add(L("Display","الشاشة"),s.video);
         readout->setText(lines.join("          "));readout->setVisible(!setup);
         entries->setVisible(!setup);
+        timeline->setVisible(!setup);if(!setup)timeline->update();
         instructions->setVisible(setup);
         while(shown<s.events.size()){
             auto e=s.events[shown++];
@@ -401,7 +480,7 @@ public:
         usb->setObjectName("watchUsb");screen->setObjectName("watchScreen");duration->setObjectName("watchMinutes");
         usb->setAccessibleName(L("USB device","جهاز USB"));screen->setAccessibleName(L("Display","الشاشة"));
         duration->setAccessibleName(L("Duration","المدة"));
-        for(int m:{5,15,30,60})duration->addItem(n(m)+L(" min"," دقيقة"),m);
+        for(int m:{5,15,30,60,120,240,480})duration->addItem(n(m)+L(" min"," دقيقة"),m);
         duration->setCurrentIndex(duration->findData(s.minutes));duration->setMinimumWidth(102);
         pick->addWidget(usb,4);pick->addWidget(screen,4);pick->addWidget(duration,2);
         refresh=iconBtn(8,L("Refresh devices and displays","تحديث الأجهزة والشاشات"),[this,rescan]{
@@ -411,6 +490,7 @@ public:
         bar->setStyleSheet("QProgressBar{border:0;border-radius:3px;background:"+edge()+
                            ";}QProgressBar::chunk{background:"+teal()+";border-radius:3px;}");
         readout=paragraph("");v->addWidget(readout);
+        timeline=new ObservationStrip(s);timeline->setAccessibleName(L("Event times","توقيتات الأحداث"));v->addWidget(timeline);
         auto report=row(v);
         symptom=combo();symptom->setObjectName("watchSymptom");symptom->setAccessibleName(L("Symptom","العَرَض"));
         for(auto e:{Event::Blank,Event::Frozen,Event::Pen,Event::Replug,Event::Back})
@@ -470,6 +550,7 @@ public:
         connect(qApp,&QGuiApplication::screenRemoved,this,[this]{if(isVisible()&&!s.started())sync();});
     }
     void sync(){
+        QSignalBlocker durationLock(duration);duration->setCurrentIndex(duration->findData(s.minutes));
         QSignalBlocker a(usb),b(screen);
         usb->clear();screen->clear();
         auto noUsb=L("No USB tracking","بدون متابعة USB");

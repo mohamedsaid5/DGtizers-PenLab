@@ -1,16 +1,24 @@
 # DGtizers PenLab
 
-Windows x64 workstation app for testing graphics tablets, pen displays and remotes. PenLab 1.1.0 Beta uses C++17 and Qt 5. It continues the reconstruction of the v18 interface, based on the verified build 4 source archive. The original v18 C++ project was unavailable.
+Windows x64 workstation app for testing graphics tablets, pen displays and remotes. PenLab 1.2.0 Beta uses C++17 and Qt 5. It continues the reconstruction of the v18 interface, based on the verified build 4 source archive. The original v18 C++ project was unavailable.
 
 [دليل الاستخدام بالعربي](README-AR.md) · [Windows build](packaging/BUILD.md) · [Device discovery](SENSOR.md) · [Resource provenance](tools/RECOVERY.md)
 
-## PenLab 1.1.0 Beta (1.1.0.0)
+## Diagnostics
 
-Use one of the two Windows 10 or 11 x64 downloads. For a regular workstation, close PenLab and run **PenLab-Setup-1.1.0-Beta.exe** under the same Windows account. It updates the previous Beta installation in place and preserves settings and reports. **PenLab-1.1.0-Beta.exe** is the portable alternative. Both include Qt and the catalog. The source ZIP is for developers.
+This release adds the diagnostics workspace to the 1.1.0 Beta interface. Both editions use the same local history and preferences. Close the first edition before launching the other one. Setup updates the installed edition in place.
+
+Select one connected device and start testing. Diagnostics groups conditional findings, independent surface and window maps, pen comparison, advanced exercises, compatibility, service notes and events. The eight presets include three shortcuts to dedicated screen, USB and long-watch workflows. New technical reports retain the observations and the input scale. Customer reports omit internal notes and photos. A QR carries a numeric local record identifier. A follow-up preserves the original record and starts fresh measurements.
+
+Read the [preview test notes](DESIGN.md) before validating a workstation. A model profile or simulated packet test cannot verify a connected tablet's physical key order. A normalized pressure range cannot prove the pen's advertised sensitivity.
+
+## PenLab 1.2.0 Beta (1.2.0.0)
+
+Use one of the two Windows 10 or 11 x64 downloads. For a regular workstation, close PenLab and run **PenLab-Setup-1.2.0-Beta.exe** under the same Windows account. It updates the previous Beta installation in place and preserves settings and reports. **PenLab-1.2.0-Beta.exe** is the portable alternative. Both include Qt and the catalog. The source ZIP is for developers.
 
 Keep Windows protection enabled. These builds are unsigned. If Defender has flagged an earlier update, leave the item quarantined or removed and review it with IT before using the station. See [the driver guide](IT/Drivers-EN.txt).
 
-## Design in 1.1.0 Beta
+## Design in 1.2.0 Beta
 
 The [PenLab desktop design](DESIGN.md) introduces new typography, foreground and background colors, sidebar organization, button states, product compositing and live-test hierarchy. The app ships its fonts and works offline.
 
@@ -18,7 +26,7 @@ The [PenLab desktop design](DESIGN.md) introduces new typography, foreground and
 
 [Official XPPen controls integration](SDK.md) now supplements HID in Automatic mode for a single eligible device. A driver shortcut alone never assigns an on-screen position. The new [Huion and GAOMON](HUION_EXTRA.md), [Wacom](WACOM_PANEL.md) and [UGEE and VEIKK](MV_PANEL.md) routes take 9 of the previous 17 unexercised layouts to full simulated coverage and 5 to partial. Three still lack individual switch evidence. This is a simulation result. For Windows packaging, set PENLAB_XPPEN_DLL per [the build guide](packaging/BUILD.md).
 
-## Using 1.1.0 Beta
+## Using 1.2.0 Beta
 
 See [device evidence and acceptance tests](OEM.md) for the new Wacom, XP-Pen, Huion, UGEE, VEIKK and DigiDraw changes. On Turing Smart S/M, tap each marked spot in the top strip and lift. The count measures locations only. Check shortcut execution separately.
 
@@ -44,7 +52,7 @@ Keep PenLab in the foreground. Select the connected unit and start **Keys & dial
 - Coverage tracks real hits in all three grids. Use F11, select 1, 2 or 3 for 48, 192 or 768 cells, trace every row and all four edges, then press Esc. Press N for another pass. Check the reported coordinate source before drawing conclusions about the physical surface.
 - **USB check** observes device presence every 250 ms for 30 seconds. A missing tablet can be checked without selecting a detected unit. Compare with a known data cable, another port, then another computer. Change only one variable between trials. Save the observations separately, especially if device identity is uncertain. Short interruptions can be missed. Confirm any socket or circuit fault with a technician.
 
-- **USB check → Long watch** monitors the selected USB instance and/or Windows display path once per second for 5, 15, 30 or 60 minutes. Mark a visual freeze, black screen, stalled pen, an intentional reconnection or restored response at the time it occurs. The timeline is saved separately under Connection-checks in the app's data folder. A display can remain active in Windows while the actual picture freezes.
+- **USB check → Long watch** monitors the selected USB instance and/or Windows display path once per second for 5, 15 or 30 minutes, or 1, 2, 4 or 8 hours. Mark a visual freeze, black screen, stalled pen, an intentional reconnection or restored response at the time it occurs. The timeline is saved separately under Connection-checks in the app's data folder. A display can remain active in Windows while the actual picture freezes.
 - **All → Pen dropouts** follows six rows of twelve cells in each direction, first with pen A, then optionally with a known-good compatible pen B. Lift between rows. Missed cells, interruptions in contact and intervals above 120 ms within a stroke are observations for review. A normal lift within a row or a pause can also trigger a flag. A manual early row end keeps the far edge marked. Screen coordinates depend on driver mapping. Repeat the full area Coverage exercise for regions between the lines.
 - Disconnected units leave the picker. Unsaved sessions are saved as interrupted reports. A pending write stays in memory for retry. Reconnecting starts a fresh session. If other units remain when the active one disappears, explicitly select one.
 - Device status distinguishes a Windows setup problem from a lack of samples. The BOSTO and Wacom buttons open official support sites. Confirm the label and OS before installing. Windows Update still needs operator approval. The app does not run PowerShell or remove earlier versions' services.
@@ -81,7 +89,7 @@ To reproduce the review album, set PHOTO_SHOTS to a separate directory when runn
 
 ```bash
 PHOTO_SHOTS=/tmp/penlab-photos bash test.sh
-python3 tools/review.py /tmp/penlab-ui /tmp/penlab-photos dist/PenLab-1.1.0-Beta-UI.zip
+python3 tools/review.py /tmp/penlab-ui /tmp/penlab-photos dist/PenLab-1.2.0-Beta-UI.zip
 ```
 
 The tests run native Qt widgets with synthetic USB identities, pen input and saved reports in isolated test directories. They cover four language/theme combinations, all test modes and open selectors. The optional byte comparison with the old executable needs an original binary. No original executable, private reports, workstation preferences or demo input is shipped in the Windows application.

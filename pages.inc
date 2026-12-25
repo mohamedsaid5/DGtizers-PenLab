@@ -216,6 +216,10 @@ void catalogPage() {
     r->addWidget(search, 1);
     removed = new Toggle(L("Deleted models", "الموديلات المحذوفة"));
     r->addWidget(removed);
+    r->addWidget(btn(L("Compatibility","دعم الموديل"),[this]{
+        catalogSupport=gallery->currentItem()?gallery->currentItem()->data(Qt::UserRole).toInt():-1;
+        openDiagnostics(4);
+    }));
     r->addWidget(btn(L("Back to test", "رجوع للفحص"), [this] { go(0); }));
     gallery = new QListWidget;
     gallery->setViewMode(QListView::IconMode);
@@ -320,7 +324,9 @@ bool resetSession() {
         wt = false;
     }
     auto &a = now();
+    dropDraft(a.id);
     Session clean;
+    configure(clean);
     clean.identity = a.identity;
     clean.gridMode=qBound(0,pref.value("gridStart",0).toInt(),2);
     clean.usbRevisionAtReset=usb.revision;

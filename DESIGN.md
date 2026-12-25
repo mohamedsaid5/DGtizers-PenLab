@@ -1,4 +1,4 @@
-# PenLab for Windows · 1.1.0 Beta
+# PenLab for Windows · 1.2.0 Beta
 
 This is the desktop implementation guide for PenLab, a Qt 5 tablet diagnostic tool.
 
@@ -33,5 +33,16 @@ Run `UI_SHOTS=/tmp/penlab-preview bash tests/studio_preview.sh` with the Linux Q
 - Device status separates listed drawing devices, sessions with pen samples, devices needing review and system screens. A pen endpoint alone cannot establish a successful pen test. Only show actual model art, with a generic USB indicator when unavailable.
 - Measurement refresh changes the UI timer only. The live strip reserves 54 px in larger windows. Full screen keeps the original canvas geometry. The side readout remains available on compact windows.
 - History totals reflect the period and search before the result filter. The count next to the filters indicates visible reports versus all records. Hiding serials in the list leaves original reports unchanged.
-- Settings contain 30 controls in six groups. Reset and import stage edits until Apply. JSON files keep the PenLabSettings1 format and the English flag for compatibility. Machine-specific window coordinates, display identity, per-device bindings, reports and catalog content stay local.
+- Settings contain 62 controls in eleven groups. Reset and import stage edits until Apply. JSON files keep the PenLabSettings1 format and the English flag for compatibility. Machine-specific window coordinates, display identity, per-device bindings, reports and catalog content stay local.
 - Test with physical tablets and Windows display scaling before a release. Preview tests do not run an installer or update drivers.
+
+## Interactive diagnostics preview
+
+Run `UI_SHOTS=/tmp/penlab-diagnostics bash tests/inspection_preview.sh` on Linux in the Qt environment. It captures 27 views for each language and theme, exercises the live controllers and writes temporary customer and technician PDFs. No physical input, client history or Windows driver is used. The preview deliberately includes missing cells, repeated pauses and an unverified sample identifier. Do not interpret its sample faults as a finding against any product.
+
+- Start the focused replay with `bash test.sh`. The evidence test exercises activation, lift, spikes, ramps, hover, accidental contact, edges, slow and fast strokes, repeat presses, pauses and rear eraser pressure. The long watch test advances a simulated clock with 28,801 readings and one resolution change.
+- On a control report, check the selected device, endpoint, known panel and signal index before assigning a hotspot. A separate shortcut without a matching report is ambiguous. The optional signal buffer is excluded from routine reports.
+- The 16 by 12 grid records occupancy only at sampled points. A gap belongs to the first point received after a delay. A second incident must occur on another stroke to change its classification. The physical grid remains separate from window coordinates and from the two 12 by 6 pass comparisons.
+- Validate per-device pressure floors and ceilings on Windows with the appropriate driver. Capture zero, first touch, a rising ramp and lift with Windows Ink, HID and WinTab when supported. Reject mismatched ranges and test multiple connected tablets with identical models. Test that all four G960S Plus buttons release correctly even when pressed out of order.
+- Check USB, video, deliberate pauses and reconnects with a known cable and the same port before replacing parts. A sampled presence timeline cannot detect every brief drop or see the physical image. Recheck any suspected issue on a reference station.
+- PowerShell updates remain paused. This change adds no login, dashboard, network upload or Zoho integration.

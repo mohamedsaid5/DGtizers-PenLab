@@ -17,6 +17,7 @@ int visibleIndex(int first,int direction) {
 }
 void advanceStep(int direction=1) {
     if(page || !now().running)return;
+    if(now().probe.trial.id>=0){now().probe.finish();openDiagnostics(3);return;}
     const int dest=visibleIndex(now().task+direction,direction);
     if(dest<0){
         if(direction==1){
@@ -31,7 +32,9 @@ void advanceStep(int direction=1) {
 void redoStep(){
     if(page || !now().running || !Session::applicable(now().task,model()))return;
     previewIndex=-1;
-    now().restartTask();
+    if(now().probe.trial.id>=0){
+        auto &a=now();auto &t=a.probe.trial;t.begin(t.id);a.endStroke();a.strokes.clear();++a.strokeRevision;a.dirty=true;
+    }else now().restartTask();
     canvas->invalidate();
     refreshMetrics();
 }
@@ -50,6 +53,7 @@ void validateObservation(bool ok) {
     refreshMetrics();
 }
 void switchSet(bool all) {
+    now().profile=0;
     pref.setValue("showAll",all);
     if(settingsAll){QSignalBlocker b(settingsAll);settingsAll->setChecked(all);}
     fillTasks();
@@ -208,11 +212,12 @@ void updateGuide(const Model&m, S tip) {
             L("Skip leaves a step open. You can return to it in Results.","التخطّي بيسيب الخطوة مفتوحة. ارجع لها من النتيجة."));
     }
     counter->setText(!a.id.isEmpty()?fraction(recorded,total)+"  "+L("recorded","تم تسجيلها"):"");
-    bar->setValue(pct);
+    const bool extended=working&&a.probe.trial.id>=0;
+    bar->setValue(extended?a.probe.trial.pct():pct);
     bar->setVisible(working&&relevant);bar->setAccessibleName(taskName(a.task));
     guidance.tryAgain->setVisible(working && relevant);
     next->setVisible(working);
-    const bool last=dest<0, advance=complete||last;
+    const bool last=extended||dest<0, advance=extended?a.probe.trial.complete():complete||last;
     if(!relevant&&working&&(a.task!=Controls||!m.map.contains("companion")))tip=L("Not applicable to this model. Choose another step.","الاختبار ده مش مناسب للموديل. اختار خطوة تانية.");
     if(!relevant&&!working)tip=L("This step doesn't apply to the selected model.","الاختبار ده مش مناسب للموديل المختار.");
     if(!relevant&&a.task==Controls)tip=m.map.contains("companion")?
@@ -222,6 +227,7 @@ void updateGuide(const Model&m, S tip) {
     if(!live && !a.id.isEmpty())tip=L("Disconnected. You can still save this test.","الجهاز اتفصل. تقدر تحفظ نتائج الفحص.");
     if(working && observed && focusMode)tip=L("Press Esc to review this step.","اضغط Esc لمراجعة الخطوة.");
     if(working && issue && a.task==Palm)tip=L("Stray marks reported. Review this result.","اتسجلت علامات زائدة. راجع النتيجة.");
+    if(extended)tip=a.probe.trial.feedback();
     tips->setText(tip);tips->setToolTip(tip);
     S status=complete?L("Recorded","تم الرصد"):a.running?L("In progress","جاري الفحص"):L("Not tested","لم يُفحص");
     if(!working&&!a.id.isEmpty()){
@@ -247,8 +253,10 @@ void updateGuide(const Model&m, S tip) {
     else if(working && !relevant)status=(L("Not applicable","غير منطبق"));
     else if(working&&issue)status=(L("Needs review","تحتاج مراجعة"));
     else if(working&&!complete)status=(pct?n(pct)+L("% of step","٪ من الخطوة"):L("Ready for input","في انتظار الإشارة"));
+    const auto &trial=a.probe.trial;
+    if(extended)status=trial.alerts?L("Review observations","راجع الملاحظات"):trial.complete()?L("Recorded","تم الرصد"):L("Exercise in progress","التجربة شغّالة");
     verdict->setText(status);
-    auto verdictTone=issue?alert():complete?successInk():muted();
+    auto verdictTone=extended?(trial.alerts?alert():trial.complete()?successInk():muted()):issue?alert():complete?successInk():muted();
     if(verdict->property("tone").toString()!=verdictTone){
         verdict->setProperty("tone",verdictTone);
         verdict->setStyleSheet("font-size:12px;font-weight:600;color:"+verdictTone);
@@ -297,7 +305,26 @@ void stepReadout(const Session &a,const Model &m,bool activeStep) {
     auto info=[&](const S &title,const S &value,const S &detail,const S &summaryText,const S &note){
         caption=title;reading=value;secondary=detail;line1=summaryText;notes=note;
     };
-    if(activeStep&&!detailsOpen)switch(a.task) {
+    const auto &trial=a.probe.trial;
+    if(activeStep&&!detailsOpen&&trial.id>=0){
+        if(trial.id==inspection::Freeze||trial.id==inspection::Fast||trial.id==inspection::Ghost)
+            notes=L("Gap threshold   ","حد الفجوة   ")+n(a.probe.gap)+" ms";
+        if(trial.id==inspection::Hover)
+            notes=L("Largest drift   ","أكبر حركة   ")+num(trial.highest/100.,2)+"%";
+        if(trial.id==inspection::Bounce){
+            caption=L("Target key","الزر المطلوب");
+            reading=trial.key?"K"+n(trial.key):na();
+            secondary=L("Rapid repeats   ","تكرار سريع   ")+n(trial.alerts);
+            line1=L("Threshold   ","حد التكرار   ")+n(a.probe.bounce)+" ms";
+            if(a.unplaced&&!a.lastSignalMapped)notes=L("A shortcut cannot identify this switch.","إشارة الاختصار لوحدها ما تحددش الزر.");
+        }
+        if(trial.id==inspection::Rubber){
+            caption=L("Rear eraser","الاستيكة الخلفية");
+            reading=a.rub&&a.current>=0&&!trial.modeOnly?n(a.current):na();
+            secondary=L("Eraser peak   ","أعلى ضغط للاستيكة   ")+(trial.value?n(trial.highest):na());
+            if(trial.modeOnly)notes=L("Erase mode alone cannot identify the rear tip.","وضع المسح لوحده ما يثبتش وجود استيكة خلفية.");
+        }
+    }else if(activeStep&&!detailsOpen)switch(a.task) {
     case Dropouts: {
         auto &d=a.continuity;
         auto &p=d.pass[d.index()];
@@ -439,7 +466,7 @@ void syncGuard(const Session &a,const Model &m){
         return;
     }
     if(guardTask!=a.task || guardDevice!=active){
-        guardDevice=active;guardTask=a.task;guardOff=false;
+        guardDevice=active;guardTask=a.task;guardOff=!pref.value("protectKeys",true).toBool();
     }
     if(guardButton->isHidden() || guardButton->property("mark").toInt()!=(guardOff?ui::Unlock:ui::Lock)){
         guardButton->setChecked(!guardOff);
@@ -604,6 +631,18 @@ void updateCoach(const Session &a,const Model &m){
     if(!show&&relevant&&a.task==PenKeys)instruction->setText(m.thirdSwitch()?
         L("Tap the nib, then try each of the three switches.","المس بالسن وجرّب الأزرار الثلاثة."):
         L("Tap the nib, then test the available switches.","المس بالسن وجرّب الأزرار الموجودة."));
+    if(a.probe.trial.id>=0&&illustrated){
+        const auto &trial=a.probe.trial;
+        previewTools->hide();coachVisual->show();coachVisual->setCurrentWidget(example);
+        example->setProperty("tail",m.hasTail());example->setProperty("buttons",qMax(0,m.penSides()));
+        example->follow(a.task,trial.id==inspection::Rubber?4:0);
+        S progress=trial.goal==5000?QChar(0x2066)+num(trial.value/1000.,1)+" / 5 s"+QChar(0x2069):fraction(qMin(trial.value,trial.goal),trial.goal);
+        auto html="<b>"+L("Progress   ","التقدم   ")+progress+"</b><br>"+L("Flags   ","ملاحظات   ")+n(trial.alerts);
+        if(trial.lowest!=INT_MAX)html+="<br>"+L("Minimum   ","أقل ضغط   ")+n(trial.lowest)+"<br>"+L("Peak   ","أعلى ضغط   ")+n(trial.highest);
+        if(trial.id==inspection::Freeze)html+="<br>"+L("Longest gap   ","أطول فجوة   ")+QChar(0x2066)+n(trial.highest)+" ms"+QChar(0x2069);
+        if(directions->text()!=html)directions->setText(html);
+        return;
+    }
     if(!directions->isHidden()){
         auto lesson=instructionsFor(a,m);
         QStringList rows;

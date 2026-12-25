@@ -10,7 +10,12 @@ void optionsPage(){
     auto layout=col(w,0);
     auto bodyLine=row(layout);layout->setStretch(0,1);bodyLine->setSpacing(13);
     auto menu=frame();menu->setFixedWidth(198);bodyLine->addWidget(menu);
-    auto links=col(menu,10);links->setSpacing(5);
+    auto outer=col(menu,9);outer->setSpacing(7);
+    auto query=new QLineEdit;query->setClearButtonEnabled(true);
+    query->setPlaceholderText(L("Search settings","بحث في الإعدادات"));outer->addWidget(query);
+    auto slider=new QScrollArea;slider->setWidgetResizable(true);slider->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    auto categories=new QWidget;slider->setWidget(categories);outer->addWidget(slider,1);
+    auto links=col(categories,0);links->setSpacing(3);
     auto book=preferencesBook=new QStackedWidget;bodyLine->addWidget(book,1);
     auto group=new QButtonGroup(menu);
     QVBoxLayout *section=nullptr;
@@ -23,7 +28,7 @@ void optionsPage(){
         link->setIcon(symbol(mark,teal()));link->setIconSize({19,19});
         link->setStyleSheet("QPushButton{text-align:"+S(ar?"right":"left")+";border:0;padding:0 10px;background:transparent}"
           "QPushButton:checked{background:"+wash()+";color:"+teal()+";font-weight:600}QPushButton:hover{background:"+wash()+"}");
-        link->setMinimumHeight(43);link->setCheckable(true);
+        link->setMinimumHeight(38);link->setCheckable(true);
         group->addButton(link,index);links->addWidget(link);
         auto scroll=new QScrollArea;scroll->setWidgetResizable(true);
         scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -101,7 +106,7 @@ void optionsPage(){
     toggle("technical",L("Technical details","البيانات الفنية"),L("Show firmware, input ranges and mapping IDs in device status.","أظهر إصدار الجهاز ومدى الإشارة ورمز خريطة الأزرار."));
     toggle("extraHardware",L("USB inventory","قائمة ملحقات USB"),L("List other USB peripherals in device status.","اعرض باقي ملحقات USB في صفحة حالة الأجهزة."));
     pick("usbMode",L("USB check mode","طريقة فحص USB"),L("Choose which view opens first. Monitoring starts manually.","اختار صفحة البداية. المتابعة بتبدأ لما تضغط تشغيل."),{L("Quick check","فحص سريع"),L("Long watch","متابعة طويلة")});
-    pick("watchDuration",L("Monitoring time","مدة المتابعة"),L("Use this duration for new monitoring sessions.","المدة الافتراضية لمتابعة جديدة من غير تغيير مؤقت شغّال."),{L("5 min","٥ دقائق"),L("15 min","١٥ دقيقة"),L("30 min","٣٠ دقيقة"),L("60 min","٦٠ دقيقة")},1);
+    pick("watchDuration",L("Monitoring time","مدة المتابعة"),L("Use this duration for new monitoring sessions.","المدة الافتراضية لمتابعة جديدة من غير تغيير مؤقت شغّال."),{L("5 min","٥ دقائق"),L("15 min","١٥ دقيقة"),L("30 min","٣٠ دقيقة"),L("60 min","٦٠ دقيقة"),L("2 hours","ساعتين"),L("4 hours","٤ ساعات"),L("8 hours","٨ ساعات")},1);
     add(2,L("Display test","اختبار الشاشة"),L("These defaults do not start a test automatically.","الإعدادات دي بتجهّز الاختبار، وتشغيله بإيدك."));
     pick("pattern17",L("First pattern","أول نمط"),L("Choose the starting color or grid.","اختار لون أو شبكة البداية."),ar?QStringList{"كل الألوان","أبيض","أسود","أحمر","أخضر","أزرق","رمادي","تدرّج رمادي","شبكة هندسية","مربعات"}:QStringList{"All colors","White","Black","Red","Green","Blue","Gray","Grayscale ramp","Geometry grid","Checkerboard"});
     pick("speed17",L("Advance","تغيير النمط"),L("Switch by click or on a timer.","غيّر بالنقر أو بعد مدة محددة."),{L("Manual click","بالنقر"),L("Every 2 seconds","كل ثانيتين"),L("Every 5 seconds","كل ٥ ثوانٍ"),L("Every 10 seconds","كل ١٠ ثوانٍ")});
@@ -125,6 +130,45 @@ void optionsPage(){
     pick("tileSize",L("Catalog images","صور الكتالوج"),L("Choose how much space each model takes.","اختار حجم عرض كل موديل في الكتالوج."),{L("Standard","عادي"),L("Large","كبير"),L("Extra large","كبير جدًا")});
     toggle("historySummary",L("Report highlights","ملخص القياسات"),L("Show peak, rate, samples and gaps above the report.","اعرض ملخص الضغط والمعدل والعينات والفجوات فوق التقرير."),true);
     toggle("historyTotals",L("Result totals","إجمالي النتائج"),L("Count reports by outcome for the search and period.","اعرض عدد التقارير لكل نتيجة حسب البحث والفترة."),true);
+    auto step=[&](S key,S title,S hint,int lo,int hi,int base,S unit){
+        auto f=new Stepper;f->setRange(lo,hi);f->setSuffix(unit);f->setFixedWidth(154);edit(key,title,hint,f,base);
+    };
+    add(5,L("Diagnostics","التشخيص"),L("Defaults for new sessions. Thresholds flag observations for review.","قيم للجلسات الجديدة. تخطّي الحد بيسجّل ملاحظة للمراجعة."));
+    pick("defaultProfile",L("Test profile","نظام الفحص"),L("Used when All tests is enabled.","بيُستخدم لما تكون كل الاختبارات متاحة."),profileNames().mid(0,6));
+    pick("preferredPen",L("Input preference","مصدر القلم"),L("Direct HID falls back to automatic when unavailable. WinTab remains manual.","لو القراءة المباشرة مش متاحة هنستخدم التلقائي. WinTab متاح يدويًا."),{L("Automatic","تلقائي"),L("Direct HID","HID مباشر")});
+    step("gapMs",L("Heatmap gap","فجوة الخريطة"),L("Delay within a continuous stroke before flagging a cell.","مدة توقف العينات خلال خط متصل قبل تسجيل ملاحظة."),25,1000,65," ms");
+    step("spikePct",L("Sudden change","قفزة الضغط"),L("Minimum jump for the spike exercise, as a share of the source range.","أقل تغيّر مفاجئ في اختبار القفزات كنسبة من مدى القراءة."),10,95,35," %");
+    step("bounceMs",L("Repeat interval","زمن تكرار الضغطة"),L("Check a second press shortly after release of the same physical key.","رصد ضغطة تانية بعد تحرير نفس الزر الموثوق."),5,100,30," ms");
+    toggle("protectKeys",L("Pause app shortcuts","تعليق اختصارات البرنامج"),L("During button checks only. Windows shortcuts may still work.","أثناء فحص الأزرار بس. اختصارات ويندوز ممكن تفضل شغالة."),true);
+    add(1,L("Drawing tools","أدوات الرسم"),L("Customize free drawing without changing recorded pressure.","خصّص الرسم الحر من غير تغيير بيانات الضغط."));
+    pick("penColor",L("Stroke color","لون الخط"),L("Applies only to free drawing.","للرسم الحر فقط."),{L("Automatic","تلقائي"),L("Indigo","نيلي"),L("Teal","فيروزي"),L("Coral","مرجاني")});
+    pick("paper",L("Canvas","الخلفية"),L("Choose the drawing surface independently of the app theme.","اختار خلفية الرسم بشكل مستقل عن الثيم."),{L("Match theme","نفس الثيم"),L("White","أبيض"),L("Graphite","رمادي داكن")});
+    step("eraserSize",L("Eraser diameter","قطر الاستيكة"),L("Width used when the eraser is active.","مساحة المسح باستخدام الاستيكة."),4,96,30," px");
+    toggle("pointerRing",L("Tip indicator","مؤشر السن"),L("Show the application ring on the canvas.","عرض دايرة السن أثناء الرسم."),true);
+    toggle("drawToolbar",L("Extra tools","شريط الأدوات"),L("Undo, redo, zoom and save PNG in free drawing.","تراجع وإعادة وتكبير وحفظ PNG في الرسم الحر."),true);
+    toggle("autoExpand",L("Extra drawing room","توسيع مساحة الرسم"),L("Hide the test list while drawing. Restore it with the list button.","إخفاء قائمة الفحوص في الرسم الحر وإرجاعها بزر القائمة."));
+    add(3,L("Live strip","شريط القراءات"),L("Arrange the four live indicators. Click the bar to freeze its display.","رتّب القراءات الأربعة. اضغط على الشريط لتثبيت الأرقام مؤقتًا."));
+    QStringList readings={L("Peak","القمة"),L("Rate","المعدل"),L("Samples","العينات"),L("Gaps","الفجوات"),L("Minimum","الأدنى"),L("Mean","المتوسط"),L("Current","الحالي"),L("Delta","التغيّر"),L("Hidden","مخفي")};
+    for(int j=0;j<4;++j)pick("indicator"+n(j),L("Indicator ","المؤشر ")+n(j+1),L("Select a measurement or hide this slot.","اختار قراءة أو اخفي المؤشر."),readings,j);
+    toggle("miniTrace",L("Mini graph","رسم مصغّر"),L("Keep the trace beside the four readings.","عرض المنحنى بجانب الأرقام."),true);
+    toggle("expandTrace",L("Large graph","رسم بياني أكبر"),L("Double click the strip to enlarge the trace.","اضغط مرتين على الشريط لتكبير المنحنى."),true);
+    add(4,L("Service reports","تقارير الصيانة"),L("Choose what to save and what to include in technical reports.","اختار البيانات المطلوبة في النسخة الفنية وحدد إعدادات الحفظ."));
+    auto org=new QLineEdit;org->setFixedWidth(186);org->setMaxLength(64);
+    edit("serviceBrand",L("Company","اسم الشركة"),L("Header on customer and technical PDFs.","عنوان التقارير المخصصة للعميل والفني."),org,"DGtizers");
+    toggle("qr",L("QR code","رمز QR"),L("Encode numeric report IDs only.","الرمز بيحتوي على رقم الفحص بس."),true);
+    toggle("includeFindings",L("Findings","التشخيص"),L("Include evidence and recommended checks.","اعرض أسباب الاشتباه والفحص المقترح."),true);
+    toggle("reportHeat",L("Heatmap","الخريطة الحرارية"),L("Show observed surface and window maps separately.","عرض بيانات السطح والنافذة بشكل منفصل."),true);
+    toggle("reportPhotos",L("Service photos","صور الصيانة"),L("Show photos before and after service.","عرض صور قبل وبعد الصيانة."),true);
+    toggle("reportCharts",L("Charts and drawings","الرسومات والمنحنيات"),L("Show saved drawing and pressure plots.","إظهار الرسمة ومنحنى الضغط."),true);
+    add(6,L("Workspace","مساحة العمل"),L("Personalize controls, notifications and local recovery.","تخصيص العرض والتنبيهات واستعادة الفحص محليًا."));
+    pick("densityUI",L("Control size","حجم عناصر التحكم"),L("Compact, standard or larger controls for touch.","واجهات مدمجة أو عادية أو أكبر لسهولة اللمس."),{L("Standard","عادي"),L("Compact","مدمج"),L("Touch","لمس")});
+    step("fontPx",L("Control text","خط عناصر التحكم"),L("Base text size for controls and menus.","حجم النص الأساسي للقوائم وعناصر التحكم."),12,16,13," px");
+    step("panelWidth",L("Readings panel","عرض لوحة القياسات"),L("Used on large screens. Drag the panel edge to resize.","للشاشات الكبيرة. اسحب طرف اللوحة لتغيير العرض."),215,360,265," px");
+    toggle("followOS",L("Use system colors","اتّباع ألوان النظام"),L("Choose the theme from the system palette at launch.","اختيار الثيم من ألوان النظام عند التشغيل."));
+    toggle("soundEvents",L("Connection sound","صوت الاتصال"),L("Play a system sound on plug and unplug.","صوت النظام عند التوصيل والفصل."));
+    toggle("autoRecovery",L("Recovery drafts","مسودات الاسترجاع"),L("Keep a local checkpoint for unsaved sessions.","حفظ مسودة محلية للفحص غير المحفوظ."),true);
+    step("recoverySeconds",L("Autosave interval","تكرار الحفظ"),L("Time between recovery checkpoints.","الوقت بين مسودات الاسترجاع."),15,600,60," s");
+    toggle("backupReports",L("Report backups","نسخ احتياطي للتقارير"),L("Save an additional local copy for each numeric report ID.","حفظ نسخة محلية إضافية لكل تقرير برقم فحص."),true);
     links->addStretch();
     auto note=label(L("Changes take effect after Apply.","اضغط تطبيق لتفعيل التعديلات."),12,muted());fix(note);note->setWordWrap(true);
     auto fields=[=]{
@@ -133,6 +177,7 @@ void optionsPage(){
             auto f=editors[k];
             if(auto c=qobject_cast<QComboBox*>(f))o[k]=c->currentIndex();
             else if(auto b=qobject_cast<QCheckBox*>(f))o[k]=b->isChecked();
+            else if(auto line=qobject_cast<QLineEdit*>(f))o[k]=line->text().trimmed();
             else o[k]=qobject_cast<QSpinBox*>(f)->value();
         }
         return o;
@@ -143,9 +188,33 @@ void optionsPage(){
             auto f=editors[k];auto value=o.value(k);
             if(auto c=qobject_cast<QComboBox*>(f))c->setCurrentIndex(qBound(0,value.toInt(defaults[k].toInt()),c->count()-1));
             else if(auto b=qobject_cast<QCheckBox*>(f))b->setChecked(value.toBool(defaults[k].toBool()));
-            else qobject_cast<QSpinBox*>(f)->setValue(value.toInt(6));
+            else if(auto line=qobject_cast<QLineEdit*>(f))line->setText(value.toString(defaults[k].toString()));
+            else qobject_cast<QSpinBox*>(f)->setValue(value.toInt(defaults[k].toInt()));
         }
     };
+    auto matches=label("",12,muted());matches->hide();outer->insertWidget(1,matches);
+    connect(query,&QLineEdit::textChanged,w,[=](S text){
+        text=text.trimmed();int count=0,first=-1;
+        for(int i=0;i<book->count();++i){
+            auto button=group->button(i);
+            bool hit=button->text().contains(text,Qt::CaseInsensitive);
+            for(auto k:editors.keys())if(sections[k]==i){
+                QWidget *editor=editors[k];
+                bool match=!text.isEmpty()&&(editor->accessibleName()+" "+editor->toolTip()+" "+k).contains(text,Qt::CaseInsensitive);
+                hit|=match;
+                editor->setStyleSheet(match?"border:2px solid "+teal()+";border-radius:6px;":"");
+            }
+            button->setVisible(hit);if(hit){++count;if(first<0)first=i;}
+        }
+        matches->setVisible(!text.isEmpty());
+        matches->setText(count?n(count)+L(" sections"," أقسام"):L("No match","مفيش نتائج"));
+        if(!text.isEmpty()&&first>=0)book->setCurrentIndex(first);
+    });
+    for(auto k:editors.keys()){
+        auto widget=editors[k];widget->setContextMenuPolicy(Qt::ActionsContextMenu);
+        auto reset=new QAction(L("Restore default","استعادة القيمة الأصلية"),widget);
+        widget->addAction(reset);connect(reset,&QAction::triggered,widget,[=]{load(Obj{{k,defaults.value(k)}});});
+    }
     auto baseline=std::make_shared<Obj>();
     syncPreferences=[=]{
         Obj changes,existing=fields();
@@ -153,7 +222,7 @@ void optionsPage(){
             auto value=pref.value(k,defaults[k].toVariant());
             if(k=="fold")value=fold;
             if(k=="ar")value=int(ar);
-            QJsonValue current=defaults[k].isBool()?QJsonValue(value.toBool()):QJsonValue(value.toInt());
+            QJsonValue current=defaults[k].isString()?QJsonValue(value.toString()):defaults[k].isBool()?QJsonValue(value.toBool()):QJsonValue(value.toInt());
             if(!baseline->contains(k)||existing[k]==baseline->value(k))changes[k]=current;
             (*baseline)[k]=current;
         }
@@ -165,16 +234,17 @@ void optionsPage(){
         if(auto box=qobject_cast<QComboBox*>(field))connect(box,QOverload<int>::of(&QComboBox::activated),w,dirty);
         if(auto number=qobject_cast<QSpinBox*>(field))connect(number,QOverload<int>::of(&QSpinBox::valueChanged),w,dirty);
         if(auto button=qobject_cast<QCheckBox*>(field))connect(button,&QCheckBox::clicked,w,dirty);
+        if(auto text=qobject_cast<QLineEdit*>(field))connect(text,&QLineEdit::textEdited,w,dirty);
     }
     for(auto b:themes->buttons())connect(b,&QAbstractButton::clicked,w,[=]{note->setText(L("Select Apply to save the theme.","اضغط تطبيق لحفظ المظهر."));});
-    links->addWidget(btn(L("Import settings","استيراد الإعدادات"),[=]{
+    outer->addWidget(btn(L("Import settings","استيراد الإعدادات"),[=]{
         auto file=QFileDialog::getOpenFileName(this,"",{},"JSON (*.json)");if(file.isEmpty())return;
         auto o=json(file).object();
         if(o["format"]!="PenLabSettings1"){info(this,L("Invalid settings file","ملف الإعدادات غير صالح"));return;}
         if(o["english"].isBool())o["ar"]=int(!o["english"].toBool());
         load(o);note->setText(L("Review imported settings before applying.","راجع الإعدادات المستوردة قبل التطبيق."));
     }));
-    links->addWidget(btn(L("Export settings","تصدير الإعدادات"),[=]{
+    outer->addWidget(btn(L("Export settings","تصدير الإعدادات"),[=]{
         auto file=QFileDialog::getSaveFileName(this,"","PenLab-settings.json","JSON (*.json)");if(file.isEmpty())return;
         auto o=fields();o["english"]=!o.take("ar").toInt();o["format"]="PenLabSettings1";
         if(put(file,o))note->setText(L("Settings exported","تم تصدير الإعدادات"));
@@ -189,15 +259,17 @@ void optionsPage(){
         for(auto k:editors.keys()){
             auto value=obj.value(k);
             if(k=="ar")pref.setValue(k,value.toInt()==1);
+            else if(value.isString())pref.setValue(k,value.toString());
             else if(value.isBool())pref.setValue(k,value.toBool());
             else pref.setValue(k,value.toInt());
         }
         pref.sync();
         if(pref.status()!=QSettings::NoError){info(this,L("Save failed","تعذر الحفظ"));return;}
         if(!usb.watch.started()&&!usb.watch.running){
-            usb.watch.minutes=QVector<int>{5,15,30,60}.value(obj["watchDuration"].toInt(),15);
+            usb.watch.minutes=QVector<int>{5,15,30,60,120,240,480}.value(obj["watchDuration"].toInt(),15);
             if(usb.runs.empty())usb.watch.open=obj["usbMode"].toInt()==1;
         }
+        safetySave.setInterval(qBound(15,pref.value("recoverySeconds",60).toInt(),600)*1000);
         updateUi.setInterval(readoutPeriod());rebuild();
     },"primary"));
     connect(book,&QStackedWidget::currentChanged,w,[=](int i){settingsSection=i;group->button(i)->setChecked(true);});

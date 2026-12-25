@@ -441,7 +441,15 @@ struct Point {
     double x, y, p;
     bool start, erase;
 };
+#include "evidence.h"
 struct Session {
+    inspection::Evidence probe;
+    Obj service;
+    int profile=0;
+    QVector<Point> undone;
+    QStringList notices;
+    void notify(S msg){if(notices.size()>=50)notices.removeFirst();notices.prepend(QTime::currentTime().toString("HH:mm:ss")+"   "+msg);}
+
     Device identity;
     int model = -1, task = Pressure;
     int penOverride=penlayout::unknown;
@@ -650,6 +658,7 @@ struct Session {
     int stepRate() const { return rateElapsed ? int(qint64(rateIntervals) * 1000 / rateElapsed) : 0; }
     qint64 lastFlash = 0;
     void endPenStroke() {
+        probe.stop();
         activePointer=0;
         if(task==Dropouts)continuity.interrupt();
         if (!zero) {
@@ -670,6 +679,8 @@ struct Session {
         touchPoints.clear();
     }
     void changeTask(int i) {
+        if(i!=task)probe.finish();
+        if(task==Draw)undone.clear();
         if (task == Controls && i != Controls) {
             // A release on a different screen cannot finish a pending switch check.
             cancelTap();
@@ -714,6 +725,7 @@ struct Session {
         light = rose = lifted = zero = false;
     }
     void restartTask() {
+        if(probe.trial.id>=0)probe.trial.begin(probe.trial.id);
         dirty = true;
         if (task == Coverage) {
             retry();
@@ -721,7 +733,7 @@ struct Session {
         }
         changeTask(task);
         switch (task) {
-        case Pressure: clearPressure(); break;
+        case Pressure: clearPressure(); probe.nib={}; break;
         case Tilt:
             tiltLeft = tiltRight = hover = false;
             tilt = -1;
@@ -729,7 +741,7 @@ struct Session {
             break;
         case PenKeys: side = side2 = side3 = eraser = tipSeen = eraseModeSeen = false; break;
         case Jitter: clearJitter(); break;
-        case Dropouts: continuity=Continuity{}; break;
+        case Dropouts: probe.ab[0]={};probe.ab[1]={};continuity=Continuity{}; break;
         case Draw: drawComplete=false; travel=strokeTravel=longestStroke=0.; drawSamples=strokeSamples=longestSamples=strokesStarted=0; break;
         case Horizontal: case Diagonal: clearLine(task == Diagonal); break;
         case Rate:
@@ -738,7 +750,7 @@ struct Session {
             break;
         case Photo: photoReviewed = false; break;
         case Controls:
-            sdkDecoder={};sdkOwn=hidOwn=false;sdkTransitions=0;
+            probe.clearButtons();sdkDecoder={};sdkOwn=hidOwn=false;sdkTransitions=0;
             verifiedLayout = -1;
             cancelTap();tapped.clear();tapAt=0;tapRecent=0;
             lastKey = lastDial = unplaced = signalDelta = pulses = 0;
@@ -814,6 +826,7 @@ struct Session {
             verifiedLayout = actual;
         }
         lastSignalMapped = allow && hasReport;
+        probe.signal(e,lastSignalMapped,down.contains(e.key),sdk);
         if (!lastSignalMapped){
             ++unplaced;
             if(shortcutOnly())++shortcutTransitions;
@@ -886,6 +899,8 @@ struct Session {
         }
         dirty = true;
         activePointer=e.pointerId;
+        if(task==Draw&&e.contact&&!undone.empty())undone.clear();
+        probe.input(e,u,v,raw,task,continuity);
         if(task==Dropouts)continuity.feed(e,u,v,raw);
         if (task == Coverage && e.contact && validPoint) {
             if(coverageSource<0 && priorSource>=0 && priorSource!=int(raw)){
@@ -933,13 +948,13 @@ struct Session {
             change = hasChange ? qint64(e.value) - current : 0;
             current = e.value;
             pressure = sensor::packet::ratio(current, low, max);
-            peak = qMax(peak, current);
-            if (e.contact) {
+            if(e.contact&&!e.eraser)peak = qMax(peak, current);
+            if (e.contact&&!e.eraser) {
                 values.insert(current);
                 if (first < 0 && current > low)
                     first = current;
             }
-            if (task == Pressure && !zero) {
+            if (task == Pressure && !zero&&!e.eraser) {
                 if (e.contact) {
                     if (!contact || !validPoint) {
                         light = rose = lifted = false;
@@ -961,7 +976,7 @@ struct Session {
                     }
                 }
             }
-            if (task == Curve && validPoint && (e.contact || contact)) {
+            if (task == Curve && !e.eraser && validPoint && (e.contact || contact)) {
                 if (e.contact && current > low) {
                     if (curveValues.size() < 10) curveValues.insert(current);
                     curveLow = qMin(curveLow, pressure);
@@ -970,7 +985,7 @@ struct Session {
                 curveTrace << pressure;
                 if (curveTrace.size() > 900) curveTrace.remove(0, 200);
             }
-            if (e.contact || contact) {
+            if (!e.eraser && (e.contact || contact)) {
                 curve << pressure;
                 if (curve.size() > 900)
                     curve.remove(0, 200);
@@ -1215,6 +1230,8 @@ struct Session {
         if (!note.isEmpty())
             return "FAIL";
         if (palmReviewed && palmStray) return "REVIEW";
+        if(probe.surface.repeated||probe.window.repeated||probe.changes||probe.repeatedKeys||probe.invalid||probe.trial.alerts||penMismatch(m))return "REVIEW";
+        for(const auto &t:probe.runs)if(t["alerts"].toInt())return "REVIEW";
         if(continuity.hasData()&&(!continuity.done()||continuity.flagged()))return "REVIEW";
         if (!samples && !side3 && !eraseModeSeen && seen.isEmpty() && dir.isEmpty() && lastSignal.isEmpty() &&
             !maxTouches && !photoReviewed && !hover && !side && !side2 && !eraser)

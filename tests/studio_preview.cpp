@@ -37,10 +37,10 @@ void preview(QString root,bool rtl,bool night) {
     for(auto k:QStringList{"appearance","pen","readings","usb","display","archive"}){
         l.preferencesBook->setCurrentIndex(i++);snap(k);
     }
-    assert(l.preferencesBook->count()==6);
+    assert(l.preferencesBook->count()==11);
     auto editorCount=0;
     for(auto field:l.stack->currentWidget()->findChildren<QWidget*>())if(field->objectName().startsWith("pref_"))++editorCount;
-    assert(editorCount==30);
+    assert(editorCount==62);
     l.resize(940,600);l.preferencesBook->setCurrentIndex(0);snap("compact");
     l.go(4);snap("compact-devices");l.go(3);snap("compact-history");
     l.go(5);auto b=l.preferencesBook;

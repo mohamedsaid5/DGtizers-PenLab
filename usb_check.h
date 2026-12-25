@@ -415,6 +415,7 @@ class UsbCheckPage final : public QWidget {
         save->setVisible(!running && !s.runs.empty());
     }
 public:
+    void pickMode(bool longer){showMode(longer);}
     UsbCheckPage(UsbCheckState &state,std::function<QMap<S,Device>()> list,
                  std::function<S()> current,std::function<void()> rescan)
         :s(state),inventory(std::move(list)),active(std::move(current)) {

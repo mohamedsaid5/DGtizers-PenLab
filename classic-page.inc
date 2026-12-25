@@ -1,15 +1,16 @@
 // Reassembled v18 Qt test layout. The implementation in qt-original retains the original dimensions.
 void fillTasks() {
-    extra=pref.value("showAll",true).toBool();
+    extra=now().profile||pref.value("showAll",true).toBool();
     if(basicSwitch){basicSwitch->setChecked(!extra);allSwitch->setChecked(extra);}
     if(allTestsAction){QSignalBlocker b(allTestsAction);allTestsAction->setChecked(extra);}
-    if(settingsAll){QSignalBlocker b(settingsAll);settingsAll->setChecked(extra);}
+    if(settingsAll&&!now().profile){QSignalBlocker b(settingsAll);settingsAll->setChecked(extra);}
     QSignalBlocker block(tasks);
     for (int i=0;i<Count;++i) {
-        tasks->item(i)->setHidden(!extra && !basicTask(i));
+        tasks->item(i)->setHidden(!showTask(i));
         tasks->item(i)->setToolTip(taskName(i)+"   •   "+taskHint(i));
     }
     if(!extra && !basicTask(now().task)) now().changeTask(Pressure);
+    if(now().profile&&!showTask(now().task)){int first=visibleIndex(0,1);if(first>=0)now().changeTask(first);}
     tasks->setCurrentRow(now().task);
 }
 void testsPage() {
@@ -87,7 +88,7 @@ void testsPage() {
     serial->setLayoutDirection(Qt::LeftToRight);
     start=btn("",[this]{beginEnd();},"primary");
     saveBtn=btn("",[this]{save();});
-    auto themeButton=btn("",[this]{pref.setValue("dark",!dark); rebuild();});
+    auto themeButton=btn("",[this]{pref.setValue("followOS",false);pref.setValue("dark",!dark); rebuild();});
     auto langButton=btn("",[this]{pref.setValue("ar",!ar); rebuild();});
     const auto screen=windowHandle()?windowHandle()->screen():QGuiApplication::primaryScreen();
     const auto available=screen?screen->availableGeometry():QRect(0,0,1280,720);
@@ -168,8 +169,19 @@ void testsPage() {
     });
     initGuide(clear,result,fullButton);
     initCoach(sideCol);
+    initSketch();
+    trialTools();
+    profilePicker=combo();profilePicker->addItems(profileNames());profilePicker->setAccessibleName(L("Test profiles","أنظمة الفحص"));
+    profilePicker->setMinimumWidth(1);profilePicker->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
+    static_cast<QVBoxLayout*>(rail->layout())->insertWidget(0,profilePicker);
+    connect(profilePicker,QOverload<int>::of(&QComboBox::activated),profilePicker,[this](int index){chooseProfile(index);});
     meter=new LiveReadout;meter->setFixedHeight(54);meter->hide();
-    drawingCol->insertWidget(2,meter);
+    meter->mini=pref.value("miniTrace",true).toBool();
+    meter->expand=pref.value("expandTrace",true).toBool();
+    for(int i=0;i<4;i++)meter->indexes[i]=qBound(0,pref.value("indicator"+n(i),i).toInt(),8);
+    meter->setCursor(Qt::PointingHandCursor);
+    meter->setToolTip(L("Click to hold the readings. Double click to expand the trace.","اضغط لتثبيت القراءات أو مرتين لتكبير المنحنى."));
+    drawingCol->insertWidget(drawingCol->indexOf(canvas)+1,meter);
     ui::adorn(themeButton,dark?ui::Sun:ui::Moon);
     ui::adorn(infoButton,ui::Info);
     ui::adorn(choose,ui::Select);
@@ -215,7 +227,9 @@ void fitPanels() {
     const int pad=width()<1110?10:15;
     body->setContentsMargins(pad,14,pad,12);
     body->setSpacing(height()<680?7:12);
-    panelScroll->setFixedWidth(usable>=940?265:usable>=800?226:198);
+    if(grip)grip->setVisible(usable>=980);
+    panelScroll->setFixedWidth(usable>=980?qBound(215,pref.value("panelWidth",265).toInt(),360):usable>=940?265:usable>=800?226:198);
+    redrawTools();
     fitReadout(now().task);
 }
 void resizeEvent(QResizeEvent *e) override {

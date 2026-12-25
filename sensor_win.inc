@@ -283,7 +283,7 @@ struct Endpoint {
     HANDLE handle = nullptr;
     USHORT page = 0, usage = 0;
     bool digitizer = false, touch = false;
-    set<int> barrelFixReports;
+    set<int> barrelFixReports, tipReports;
     int length = 0, pressureMax = -1;
     vector<BYTE> mem;
     const Profile *profile = nullptr;
@@ -342,7 +342,7 @@ struct Endpoint {
         }
         // Some tablets share USB/Bluetooth IDs with accessories. The ID
         // alone is insufficient evidence to reinterpret Secondary Tip.
-        if (digitizer && usage == 2 && (id == L"256C:2012" || id == L"256C:8251" || packet::pw600l(id, tag)) &&
+        if (digitizer && usage == 2 &&
             c.NumberInputButtonCaps && c.NumberInputButtonCaps <= 512) {
             USHORT count = c.NumberInputButtonCaps;
             vector<HIDP_BUTTON_CAPS> buttons(count);
@@ -362,9 +362,11 @@ struct Endpoint {
                             group.include(u);
                     }
                 }
-                for (const auto &item : groups)
+                for (const auto &item : groups){
+                    if(item.second.tip)tipReports.insert(item.first.first);
                     if (item.second.mislabelledBarrel(id, tag))
                         barrelFixReports.insert(item.first.first);
+                }
             }
         }
         HIDP_VALUE_CAPS v{};
@@ -696,7 +698,7 @@ struct Report {
         pressed.apply(e, fixSecondaryTip);
         return true;
     }
-    bool direct(Event &e, bool fixSecondaryTip) {
+    bool direct(Event &e, bool fixSecondaryTip, bool tipUsage) {
         auto x = field(1, 48), y = field(1, 49);
         if (!x.present || !x.absolute || !y.present || !y.absolute)
             return false;
@@ -709,9 +711,11 @@ struct Report {
         auto p = field(13, 48);
         if (p.present && p.lo >= 0)
             pressure(e, p.v, p.lo, p.hi, true);
-        if (!switches(e, fixSecondaryTip) && e.pressure < 0)
-            return false;
-        e.contact |= e.pressure > 0;
+        const bool switchesValid=switches(e, fixSecondaryTip);
+        if(!switchesValid && e.pressure<0)return false;
+        // Preserve a reported lift even when a residual pressure value
+        // follows. Infer contact only if no contact switch was readable.
+        if(!tipUsage||!switchesValid)e.contact|=e.pressure>0;
         auto tilt = [this](USHORT u) {
             LONG deg = 0;
             if (HidP_GetScaledUsageValue(HidP_Input, 13, 0, u, &deg, pp, data, length) == HIDP_STATUS_SUCCESS &&
@@ -991,7 +995,10 @@ struct Engine::Impl {
                         auto prior=decode(history[i],haveRaw?&values[i*axes]:nullptr,false);
                         // Only the latest sample carries verified switch properties.
                         prior.side=prior.side2=prior.side3=false;
-                        batch.push_back(prior);
+                        // Never splice a normalized fallback into a native batch.
+                        valid=prior.raw==currentSample.raw && prior.maximum==currentSample.maximum &&
+                              prior.minimum==currentSample.minimum;
+                        if(valid)batch.push_back(prior);
                     }
                 }
                 if(valid && replayHistory(out,batch))return;
@@ -1072,7 +1079,7 @@ struct Engine::Impl {
             if (ep.digitizer) {
                 const bool fixSecondaryTip = ep.barrelFixReports.count(b[0]) != 0;
                 Event e;
-                if (direct && r.direct(e, fixSecondaryTip)) {
+                if (direct && r.direct(e, fixSecondaryTip, ep.tipReports.count(b[0])!=0)) {
                     s.pen(out, e);
                     continue;
                 }

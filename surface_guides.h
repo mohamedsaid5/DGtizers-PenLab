@@ -391,8 +391,78 @@ struct SurfaceGuides {
             words({c.x()-cell*.5,h-36,cell,23},label,(done||live)?color:QColor(muted()),cell<80?11:12);
         }
     }
+    bool exercise(){
+        const auto &trial=a.probe.trial;
+        const double sm=qMin(w,h);
+        const double r=qMin(30.,sm*.12);
+        const double y=h*.49;
+        auto lineColor=tint(accent,145);
+        if(trial.id==inspection::Activation || trial.id==inspection::Release){
+            for(int i=0;i<3;++i){
+                const double x=w*(ar?.77-i*.27:.23+i*.27);
+                const QPointF center{x,y};
+                const bool done=i<trial.value, active=i==trial.value;
+                const QColor color=done?QColor(successInk()):active?accent:quiet;
+                if(i<2){
+                    const int sign=ar?-1:1;pen(tint(quiet,138),1.5,Qt::DashLine);
+                    p.drawLine(center+QPointF((r+10)*sign,0),center+QPointF((w*.27-r-10)*sign,0));
+                }
+                if(active)dot(center,r*1.45,tint(accent,23));
+                pen(color,active?2:1.2);p.setBrush(tint(color,done?37:15));p.drawEllipse(center,r,r);
+                if(done)mark(center,r,color);
+                else words(QRectF(x-r,y-r,r*2,r*2),n(i+1),color,qMax(10,int(r*.67)));
+                if(h>120){
+                    S label=done?L("Recorded","اتسجّلت"):active?(trial.hasOrigin?L("Lift","ارفع السن"):L("Touch","المس برفق")):L("Next","بعدها");
+                    words({x-w*.13,y+1.56*r,w*.26,24},label,color,w<350?10:13,active);
+                }
+            }
+            return true;
+        }
+        if(trial.id==inspection::Spike){
+            const double dx=w*.8/100;
+            for(int i=0;i<100;++i){
+                pen(i<trial.value?accent:quiet,qMax(1.,dx*.46));
+                double half=i%10==0?h*.10:h*.045;
+                p.drawLine(QPointF(w*.10+i*dx,y-half),QPointF(w*.10+i*dx,y+half));
+            }
+            words({0.,h*.13,w,h*.19},n(trial.value)+" / 100",accent,16);return true;
+        }
+        if(trial.id==inspection::Fast){
+            for(int i=0;i<3;++i){
+                double v=h*(.24+i*.26),start=w*.19,end=w*.81;
+                const auto color=i<trial.value?QColor(successInk()):i==trial.value?accent:quiet;
+                pen(tint(color,145),1.9,Qt::DashLine);
+                p.drawLine(QPointF(start,v),QPointF(end,v));pen(color,1.8);
+                p.drawLine(QPointF(end-9,v-7),QPointF(end,v));p.drawLine(QPointF(end-9,v+7),QPointF(end,v));
+                if(i<trial.value)mark({start-14,v},10,color);
+                else if(i==trial.value)beacon({start,v},qMin(8.,r*.48),accent);
+            }
+            return true;
+        }
+        if(trial.id==inspection::Hover || trial.id==inspection::Ghost){
+            const double r=qMin(80.,sm*.24);QPointF center(w*.5,h*.5);
+            pen(tint(quiet,108),1.3,Qt::DashLine);p.drawEllipse(center,r*1.24,r*1.24);
+            auto color=trial.alerts?QColor(alert()):accent;
+            pen(quiet,2);p.drawEllipse(center,r,r);
+            pen(color,4);p.drawArc(QRectF(center-QPointF(r,r),QSizeF(r*2,r*2)),90*16,-qRound(57.6*trial.pct()));
+            if(trial.id==inspection::Ghost)words({w*.5-r,h*.5-r,r*2,r*2},num(trial.value/1000.,1)+" s",color,qMax(12,int(r*.36)));
+            else beacon(center,qMin(8.,r*.28),color);
+            return true;
+        }
+        if(trial.id==inspection::Freeze){
+            QPainterPath loop;loop.moveTo(w*.5,y);
+            loop.cubicTo(w*.08,h*.05,w*.08,h*.94,w*.5,y);
+            loop.cubicTo(w*.92,h*.05,w*.92,h*.94,w*.5,y);
+            pen(lineColor,2.,Qt::DashLine);p.drawPath(loop);
+            if(!trial.value&&!trial.down)beacon(loop.pointAtPercent(0.),qMin(8.,r*.45),accent);
+            words({0.,h*.08,w,h*.18},num(trial.value/1000.,1)+" / 5 s",accent,14);
+            return true;
+        }
+        return false;
+    }
     void draw() {
         p.save();
+        if(a.probe.trial.id>=0&&exercise()){p.restore();return;}
         switch(a.task) {
             case Pressure: pressure();break;
             case Tilt: case Jitter: case Parallax: aim();break;

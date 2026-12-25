@@ -39,12 +39,12 @@ for f in sensor driver qt-original/v18_visuals qt-original/v18_test_page; do
   objs+=("$obj")
 done
 wait_for_group
-for test in physical canvas steps photos canvas_input auto_keys catalog_matrix oem sdk_keys; do
+for test in physical canvas steps photos canvas_input auto_keys catalog_matrix oem sdk_keys evidence export; do
   qtlinux tests/$test.cpp -o "$dir/$test" &
   jobslist+=($!)
 done
 wait_for_group
-for test in physical canvas steps photos canvas_input auto_keys catalog_matrix oem sdk_keys;do timeout 90 "$dir/$test";done
+for test in physical canvas steps photos canvas_input auto_keys catalog_matrix oem sdk_keys evidence export;do timeout 90 "$dir/$test";done
 QT_SCALE_FACTOR=1.5 timeout 90 "$dir/canvas"
 QT_SCALE_FACTOR=1.5 timeout 90 "$dir/canvas_input"
 qtlinux qt-original/test_visuals.cpp "$dir/v18_visuals.o" -o "$dir/visuals" &

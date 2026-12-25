@@ -41,7 +41,7 @@ int main(int argc,char **argv){
     assert(!s.open && !s.running);
     for(auto b:p->findChildren<QPushButton*>("scope"))if(b->accessibleName()=="Long watch")b->click();
     assert(s.open && s.usbKey==str(a) && s.screenKey.isEmpty());
-    assert(picker("watchMinutes")->count()==4 && picker("watchMinutes")->currentData().toInt()==15);
+    assert(picker("watchMinutes")->count()==7 && picker("watchMinutes")->itemData(6).toInt()==480 && picker("watchMinutes")->currentData().toInt()==15);
     picker("watchMinutes")->setCurrentIndex(0);
     picker("watchScreen")->setCurrentIndex(picker("watchScreen")->findData(x));
     assert(s.screenKey==x && s.minutes==5);
@@ -103,5 +103,18 @@ int main(int argc,char **argv){
     }
     assert(s.reads>=2);
     s.stop();assert(s.status()=="incomplete"&&!s.timer.isActive());
+    State duration;duration.minutes=480;duration.screenKey=x;
+    auto monitors=two;monitors.resolution[x]=QSize(1920,1080);
+    duration.readScreens=[&]{return monitors;};
+    assert(duration.start("","","screen"));duration.timer.stop();duration.journal.clear();
+    assert(duration.duration()==28800000);
+    for(int t=1000;t<=duration.duration();t+=1000){
+        if(t==2000)monitors.resolution[x]=QSize(1280,720);
+        duration.sample(t,{},monitors);
+    }
+    assert(!duration.running&&duration.status()=="review"&&duration.reads==28801);
+    auto sizes=duration.report()["resolutionChanges"].toArray();assert(sizes.size()==1);
+    assert(sizes[0].toObject()["oldWidth"]==1920&&sizes[0].toObject()["height"]==720);
+    qInfo()<<"PASS 8-hour simulated display watch and resolution change";
     qInfo()<<"PASS long USB/display observation, explicit selection, manual symptoms, missing data, spooled logs and bilingual page";
 }
