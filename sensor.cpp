@@ -14,6 +14,8 @@ std::vector<Device> Engine::scan(Diagnostics *stats) {
 }
 void Engine::select(const std::wstring &, bool) {
 }
+void Engine::monitorPad(bool) {
+}
 std::vector<Event> Engine::events(void *) {
     return {};
 }

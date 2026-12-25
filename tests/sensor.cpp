@@ -1,5 +1,6 @@
 // g++ -std=c++17 -O2 -Wall -Wextra sensor.cpp tests/sensor.cpp -o /tmp/testSensor && /tmp/testSensor
 #include "../sensor_packets.h"
+#include "../pen_history.h"
 #include <cassert>
 #include <iostream>
 #include <random>
@@ -9,15 +10,117 @@ int main() {
     sensor::Engine empty;
     empty.attach(nullptr);
     empty.select(L"unknown", true);
+    empty.monitorPad(true);
+    empty.monitorPad(false);
     assert(empty.scan().empty() && empty.events(nullptr).empty());
 #endif
     State s;
     List out;
+    {
+        List samples(3);
+        unsigned stamp=1;
+        for(auto &e:samples){e.pen=e.raw=e.contact=true;e.pointerId=2;e.time=stamp--;e.maximum=8191;}
+        assert(sensor::replayHistory(out,samples) && out.size()==3);
+        assert(out.front().time==UINT_MAX && out.back().time==1);
+        out.clear();
+        samples[1].pointerId=3;assert(!sensor::replayHistory(out,samples));
+        samples[1].pointerId=2;samples.back().cancelled=true;
+        assert(!sensor::replayHistory(out,samples));
+        samples.back().cancelled=false;samples[1].maximum=1024;
+        assert(!sensor::replayHistory(out,samples) && out.empty());
+    }
     assert(ratio(0, 0, 8191) == 0 && ratio(8191, 0, 8191) == 1 && ratio(8192, 0, 8191) < 0);
     assert(ratio(10, 10, 10) < 0 && ratio(-1, 0, 1024) < 0);
     sensor::Event fallback;
     pressure(fallback, 512, 0, 1024, false);
     assert(!fallback.raw && fallback.value == 512 && fallback.maximum == 1024 && fallback.pressure == 0.5);
+    // Secondary Tip is distinct from Secondary Barrel except on matching
+    // Huion pen descriptors whose switch usage is known to be mislabeled.
+    PenSwitches shape;
+    for (unsigned u : {0x42, 0x44, 0x43, 0x3c})
+        shape.include(u);
+    assert(!shape.mislabelledBarrel(L"256C:2012", L""));
+    shape.include(0x45);
+    assert(shape.mislabelledBarrel(L"256C:2012", L""));
+    assert(shape.mislabelledBarrel(L"256C:8251", L""));
+    assert(shape.mislabelledBarrel(L"256C:2008", L"M22C"));
+    assert(shape.mislabelledBarrel(L"256C:2009", L"M22D"));
+    assert(!shape.mislabelledBarrel(L"256C:2008", L""));
+    assert(!shape.mislabelledBarrel(L"28BD:0918", L""));
+    shape.include(0x5a);
+    assert(!shape.mislabelledBarrel(L"256C:2012", L""));
+    auto hidSwitch = [](std::initializer_list<unsigned> active, bool fix = false) {
+        PenSwitches keys;
+        for (unsigned code : active)
+            keys.include(code);
+        sensor::Event e;
+        keys.apply(e, fix);
+        return e;
+    };
+    auto barrel = hidSwitch({0x44});
+    assert(barrel.side && !barrel.contact && !barrel.side2 && !barrel.eraser);
+    auto second = hidSwitch({0x5a});
+    assert(!second.side && !second.contact && second.side2 && !second.eraser);
+    auto frego = hidSwitch({0x43}, true);
+    assert(!frego.side && !frego.contact && frego.side2 && !frego.eraser);
+    assert(!hidSwitch({0x43}).side2);
+    auto eraseMode = hidSwitch({0x3c});
+    assert(!eraseMode.contact && !eraseMode.side && !eraseMode.side2 && eraseMode.eraser && eraseMode.eraseModeOnly);
+    auto erasing = hidSwitch({0x45, 0x3c});
+    assert(erasing.eraser && erasing.contact && erasing.eraseModeOnly && !erasing.side2);
+    State switches, other;
+    switches.pen(out, hidSwitch({0x42}), true);
+    assert(out.empty());
+    switches.pen(out, frego, true);
+    switches.pen(out, frego, true);
+    other.pen(out, hidSwitch({}), true);
+    assert(out.size() == 1 && out.front().penButtonsOnly && out.front().side2);
+    switches.pen(out, hidSwitch({}), true);
+    switches.leave(out);
+    assert(out.size() == 2 && !out.back().side2 && out.back().penButtonsOnly);
+    out.clear();
+    {
+        sensor::Device b;
+        b.vidpid = L"0ED1:7821";
+        b.hardware = b.name = L"T0640 V14 00 1225";
+        assert(bostoCode(b) == L"T640");
+        noteBosto(b);
+        noteBosto(b);
+        assert(b.name == L"BOSTO T640" && b.hardware == L"T0640 V14 00 1225");
+        assert(b.profileName.empty() && b.pressureMax == -1 && !b.pen && !b.controls);
+        b.name = L"BOSTO 16HD ? · T0640 V14 00 1225 ?";
+        noteBosto(b);
+        assert(b.name == L"BOSTO T640" && bostoCode(b) == L"T640");
+        b.hardware = L"T0640 V14 00 1225";
+        b.name = L"BYX · t640kd";
+        assert(bostoCode(b) == L"T640KD");
+        b.hardware = L"T0640K";
+        assert(bostoCode(b) == L"?");
+        b.name = L"T1060K";
+        assert(bostoCode(b) == L"?");
+        b.hardware.clear();
+        for (auto code : {L"T640K",L"T640KD",L"T430",L"T430K",L"T430KD",L"T1060",L"T1060K",L"T1060KD"}) {
+            b.name=code;
+            assert(bostoCode(b)==code);
+        }
+        b.name=L"T0430K V2";
+        assert(bostoCode(b)==L"T430K");
+        b.name=L"T0640KX";
+        assert(bostoCode(b)==L"?");
+        b.name=L"T-0640KD";
+        assert(bostoCode(b)==L"T640KD");
+        b.name=L"T640K-D";
+        assert(bostoCode(b)==L"?");
+        b.name=L"BYX Tablet Device";
+        b.serial=L"T0640K";
+        noteBosto(b);
+        assert(bostoCode(b).empty() && b.name==L"BYX Tablet Device");
+        b.name=L"T0640 V14 00 1225";
+        b.vidpid=L"1234:5678";
+        assert(bostoCode(b).empty());
+        b.name=L"BOSTO T640K Graphics Tablet";
+        assert(bostoCode(b)==L"T640K");
+    }
     sensor::Device d;
     d.name = L"USB";
     d.pressureMax = 8191;
@@ -52,6 +155,28 @@ int main() {
     assert(!out.front().raw && out.front().value == -1 && out.front().maximum == -1 && out.front().pressure < 0);
     auto hu = pen(L"256C:2008", L"M22C", {8, 0x81, 0, 0, 0, 0, 255, 63, 0, 0, 0xff, 1, 0, 0});
     assert(hu.value == 16383 && hu.pressure == 1 && hu.tiltX == -1 && hu.tiltY == 1);
+    auto third = pen(L"256C:2008", L"M22C", {8, 0x88, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0});
+    assert(third.side3 && !third.eraser && !third.side2 && !third.side && !third.contact);
+    auto hu16 = pen(L"256C:2009", L"M22D", {8, 0x89, 0x20, 0x11, 0xac, 0x99, 255, 63, 1, 0, 0, 1, 0, 0});
+    assert(hu16.side3 && hu16.contact && hu16.x == 1 && hu16.y == 1 && hu16.pressure == 1 && !hu16.eraser);
+    assert(!identify(L"256C:2009", 14, L"M22C") && !identify(L"256C:2009", 14, L""));
+    // In Auto, vendor switches supplement Ink without duplicating samples.
+    out.clear();
+    Byte huSwitch[14] = {8, 0x85, 42, 1, 25, 0, 40, 0, 0, 0, 12, 3, 0, 0};
+    State autoHu;
+    assert(vendor(autoHu, out, *kamvas, huSwitch, 14, true, true));
+    assert(vendor(autoHu, out, *kamvas, huSwitch, 14, true, true));
+    assert(out.size() == 1 && out[0].pen && out[0].penButtonsOnly && out[0].side2 && !out[0].eraser);
+    assert(!out[0].contact && out[0].x == -1 && out[0].y == -1 && out[0].value == -1 && out[0].pressure == -1);
+    huSwitch[1] = 0x89;
+    assert(vendor(autoHu, out, *kamvas, huSwitch, 14, true, true));
+    assert(out.size() == 2 && out[1].side3 && !out[1].side2 && out[1].penButtonsOnly);
+    huSwitch[1] = 0;
+    assert(vendor(autoHu, out, *kamvas, huSwitch, 14, true, true));
+    assert(out.size() == 3 && out[2].penButtonsOnly && !out[2].side3);
+    huSwitch[0] = 7;
+    huSwitch[1] = 0x88;
+    assert(!vendor(autoHu, out, *kamvas, huSwitch, 14, true, true) && out.size() == 3);
     auto v = pen(L"2FEB:0008", L"", {2, 0x41, 0xa5, 0x70, 0xc6, 0, 0x06, 0x7c, 0, 0xff, 0x1f, 20, 15});
     assert(v.value == 8191 && v.x == 1 && v.y == 1 && v.side2);
     std::vector<Byte> wacom(192);
@@ -81,7 +206,9 @@ int main() {
         count++;
     }
     for (auto &c : controls) {
-        assert(controlLayout(c.id, c.size, c.firmware) == &c);
+        auto *active=controlLayout(c.id,c.size,c.firmware);
+        assert(active && active->keys==c.keys && active->index==c.index &&
+               (active==&c || (active->dials>0 && !c.dials)));
         bool huion = View(c.id).substr(0, 4) == L"256C";
         std::vector<Byte> pkt(c.size, 0);
         pkt[0] = huion ? 8 : 2;
@@ -117,7 +244,7 @@ int main() {
         }
         layouts++;
     }
-    assert(layouts == 56 && count == 217 && buttons == 461);
+    assert(layouts == 56 && count == 218 && buttons == 461);
     out.clear();
     s = {};
     Byte remoteData[16] = {17, 0, 0, 77, 2, 0, 0, 0, 0, 1, 0, 0, 200};

@@ -28,6 +28,10 @@ static void testPaper() {
 
 int main(int argc,char **argv) {
     testPaper();
+    const QImage tight("assets/map65.jpg");
+    const auto cut=penlab_art::prepare(tight,false);
+    assert(!cut.isNull() && cut.size()==tight.size() && !qAlpha(cut.pixel(0,0)));
+    assert(cut.pixel(tight.width()/2,tight.height()/2)==tight.pixel(tight.width()/2,tight.height()/2));
     QApplication app(argc,argv);
     QApplication::setStyle("Fusion");
     QPixmapCache::setCacheLimit(62000);

@@ -190,7 +190,7 @@ void run(QString root,bool rtl,bool night) {
     l.start->click();
     assert(l.now().running);
     const char *names[]={"pressure","tilt","pen-keys","jitter","draw","coverage","horizontal","diagonal",
-                         "rate","photo","controls","parallax","touch","palm","stress","curve"};
+                         "rate","photo","controls","parallax","touch","palm","stress","curve","dropouts"};
     static_assert(std::size(names)==Count);
     for(int task=0;task<Count;++task){
         l.selectTask(task);
@@ -264,6 +264,7 @@ void run(QString root,bool rtl,bool night) {
         }
     }
     assert(shots.names.contains("it-guide"));
+    l.go(6);snap("usb");
     l.go(5);snap("settings");
     for(auto box:l.stack->currentWidget()->findChildren<QComboBox*>())
         if(box->isVisible() && box->findText("English")>=0) shots.comboBox("language",l,box);
@@ -308,6 +309,7 @@ void run(QString root,bool rtl,bool night) {
 }
 }
 
+#ifndef PENLAB_PREVIEW_FIXTURES
 int main(int argc,char **argv) {
     QApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
     QApplication::setAttribute(Qt::AA_UseHighDpiPixmaps);
@@ -320,3 +322,4 @@ int main(int argc,char **argv) {
     if(root.isEmpty())qFatal("Set UI_SHOTS to an output directory.");
     for(bool rtl:{false,true}) for(bool night:{true,false}) run(root,rtl,night);
 }
+#endif

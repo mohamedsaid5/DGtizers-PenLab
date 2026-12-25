@@ -21,6 +21,9 @@ CMAPI CONFIGRET WINAPI CM_Get_Device_Interface_PropertyW(PCWSTR, const DEVPROPKE
 #endif
 }
 #include "sensor_packets.h"
+#include "huion_extra.h"
+#include "pen_history.h"
+#include "pad_packets.h"
 #include "presence.h"
 #include <cwctype>
 #include <map>
@@ -96,8 +99,6 @@ bool tablet(View id, View name) {
     return false;
 }
 Text label(View id) {
-    if (id == L"0ED1:7821")
-        return L"BOSTO 16HD ?";
     if (id == L"28BD:0918")
         return L"XPPen Star G960S Plus";
     if (id == L"28BD:0202")
@@ -261,6 +262,7 @@ void usbInventory(Devices &items, Snapshot &scan) {
         auto &d = items[inst];
         d.key = inst;
         d.usb = true;
+        d.driverProblem = route.state == presence::State::driverless;
         d.vidpid = id;
         d.name = attribute(info.DevInst, DEVPKEY_Device_BusReportedDeviceDesc);
         if (d.name.empty())
@@ -277,19 +279,33 @@ void usbInventory(Devices &items, Snapshot &scan) {
     SetupDiDestroyDeviceInfoList(set);
 }
 struct Endpoint {
-    Text key;
+    Text key, id;
     HANDLE handle = nullptr;
     USHORT page = 0, usage = 0;
     bool digitizer = false, touch = false;
+    set<int> barrelFixReports;
     int length = 0, pressureMax = -1;
     vector<BYTE> mem;
     const Profile *profile = nullptr;
     const Controls *panel = nullptr;
     map<int, State> states;
+    map<int,pad::PanelArray> panelFormats;
+    bool cintiqControls=false;
     PHIDP_PREPARSED_DATA descriptor() {
         return mem.empty() ? nullptr : reinterpret_cast<PHIDP_PREPARSED_DATA>(mem.data());
     }
-    void load() {
+    // Some Windows stacks expose the control interface without a pen.
+    // Only the vendor report descriptor can prove this sibling is a panel.
+    bool bostoCollection() {
+        if (id != L"0ED1:7821" || page != 0xff00 || usage != 1 || length != 8 || !descriptor())
+            return false;
+        HIDP_VALUE_CAPS v{};
+        USHORT count = 1;
+        return HidP_GetSpecificValueCaps(HidP_Input, 0xff00, 0, 2, &v, &count, descriptor()) ==
+                   HIDP_STATUS_SUCCESS && count == 1 && v.ReportID == 4 && v.BitSize == 8 &&
+               v.ReportCount == 7 && v.LogicalMin == 0 && v.LogicalMax == 255;
+    }
+    void load(const Text &tag) {
         UINT n = 0;
         if (GetRawInputDeviceInfoW(handle, RIDI_PREPARSEDDATA, nullptr, &n) != 0 || !n || n > 1024 * 256)
             return;
@@ -304,6 +320,53 @@ struct Endpoint {
             return;
         }
         length = c.InputReportByteLength;
+        if(wacom_panel::descriptorControls(id,length) && c.NumberInputButtonCaps &&
+           c.NumberInputButtonCaps<=512){
+            USHORT count=c.NumberInputButtonCaps;
+            vector<HIDP_BUTTON_CAPS> keys(count);
+            if(HidP_GetButtonCaps(HidP_Input,keys.data(),&count,descriptor())==HIDP_STATUS_SUCCESS &&
+               count==keys.size())cintiqControls=wacom_panel::descriptorMatch(id,length,keys);
+        }
+        // Only descriptor-confirmed vendor byte arrays can identify a
+        // shorter physical key report within a larger composite collection.
+        if(length>8 && c.NumberInputValueCaps && c.NumberInputValueCaps<=512 &&
+            c.NumberInputButtonCaps<=512 && (id.substr(0,4)==L"28BD" || id.substr(0,4)==L"256C" ||
+                id.substr(0,4)==L"056A" || id.substr(0,4)==L"2FEB")){
+            USHORT nv=c.NumberInputValueCaps,nb=c.NumberInputButtonCaps;
+            vector<HIDP_VALUE_CAPS> values(nv);
+            vector<HIDP_BUTTON_CAPS> keys(nb);
+            if(HidP_GetValueCaps(HidP_Input,values.data(),&nv,descriptor())==HIDP_STATUS_SUCCESS &&
+                nv==values.size() && (!nb || (HidP_GetButtonCaps(HidP_Input,keys.data(),&nb,descriptor())==
+                     HIDP_STATUS_SUCCESS && nb==keys.size())))
+                panelFormats=pad::panelArrays(id,tag,length,values,keys);
+        }
+        // Some tablets share USB/Bluetooth IDs with accessories. The ID
+        // alone is insufficient evidence to reinterpret Secondary Tip.
+        if (digitizer && usage == 2 && (id == L"256C:2012" || id == L"256C:8251" || packet::pw600l(id, tag)) &&
+            c.NumberInputButtonCaps && c.NumberInputButtonCaps <= 512) {
+            USHORT count = c.NumberInputButtonCaps;
+            vector<HIDP_BUTTON_CAPS> buttons(count);
+            if (HidP_GetButtonCaps(HidP_Input, buttons.data(), &count, descriptor()) == HIDP_STATUS_SUCCESS &&
+                count <= buttons.size()) {
+                map<std::pair<int, int>, packet::PenSwitches> groups;
+                for (USHORT i = 0; i < count; ++i) {
+                    const auto &cap = buttons[i];
+                    if (cap.UsagePage != 13)
+                        continue;
+                    auto &group = groups[{cap.ReportID, cap.LinkCollection}];
+                    if (!cap.IsRange) {
+                        group.include(cap.NotRange.Usage);
+                    } else if (cap.Range.UsageMax >= cap.Range.UsageMin &&
+                               cap.Range.UsageMax - cap.Range.UsageMin <= 4) {
+                        for (unsigned u = cap.Range.UsageMin; u <= cap.Range.UsageMax; ++u)
+                            group.include(u);
+                    }
+                }
+                for (const auto &item : groups)
+                    if (item.second.mislabelledBarrel(id, tag))
+                        barrelFixReports.insert(item.first.first);
+            }
+        }
         HIDP_VALUE_CAPS v{};
         USHORT count = 1;
         if (HidP_GetSpecificValueCaps(HidP_Input, 13, 0, 48, &v, &count, descriptor()) == HIDP_STATUS_SUCCESS &&
@@ -315,17 +378,33 @@ struct Pen {
     Text key;
     vector<POINTER_DEVICE_PROPERTY> axes;
     int x = -1, y = -1, p = -1, battery = -1;
-    void load(HANDLE h) {
+    vector<POINTER_DEVICE_PROPERTY> switches;
+    void load(HANDLE h, const Device &device, const Text &tag, bool matchingPen) {
         UINT n = 0;
         if (!GetPointerDeviceProperties(h, &n, nullptr) || n > 512 || !n)
             return;
         vector<POINTER_DEVICE_PROPERTY> all(n);
-        if (!GetPointerDeviceProperties(h, &n, all.data()))
+        if (!GetPointerDeviceProperties(h, &n, all.data()) || n > all.size())
             return;
+        all.resize(n);
+        packet::PenSwitches shape;
+        for (const auto &a : all)
+            if (a.usagePageId == 13)
+                shape.include(a.usageId);
+        const bool fixSecondaryTip = matchingPen || shape.mislabelledBarrel(device.vidpid, tag);
+        bool first = false, second = false;
         for (auto &a : all) {
             if (a.logicalMax <= a.logicalMin)
                 continue;
             auto pg = a.usagePageId, u = a.usageId;
+            if (pg == 13 && a.logicalMin == 0 && a.logicalMax == 1) {
+                bool secondary = u == 0x5a || (u == 0x43 && fixSecondaryTip && !shape.secondaryBarrel);
+                if ((u == 0x44 && !first) || (secondary && !second)) {
+                    switches.push_back(a);
+                    first |= u == 0x44;
+                    second |= secondary;
+                }
+            }
             int *index = pg == 1 && u == 48      ? &x
                          : pg == 1 && u == 49    ? &y
                          : pg == 13 && u == 48   ? &p
@@ -337,6 +416,27 @@ struct Pen {
             }
         }
     }
+    void readSwitches(UINT pointer, Event &e) {
+        // Some drivers omit these optional properties. Read separately so a
+        // rejected button query cannot discard pressure, battery or position.
+        LONG values[2] = {};
+        if (switches.empty() || !GetRawPointerDeviceData(pointer, 1, UINT(switches.size()),
+                                                          switches.data(), values))
+            return;
+        bool primary = false;
+        for (size_t i = 0; i < switches.size(); ++i) {
+            if (values[i] != 0 && values[i] != 1)
+                continue;
+            if (switches[i].usageId == 0x44)
+                primary = values[i] != 0;
+            else
+                e.side2 = values[i] != 0;
+        }
+        // Some drivers expose a generic barrel flag for either button.
+        // Prefer an explicit secondary bit and preserve simultaneous presses
+        // when the primary usage also confirms them.
+        e.side = primary || (e.side && !e.side2);
+    }
     double fraction(int i, const LONG *data) const {
         if (!data || i < 0)
             return -1.;
@@ -344,6 +444,7 @@ struct Pen {
     }
 };
 Text fwMark(const Device &d) {
+    if(auto tag=sensor::huion_extra::tagFor(d);!tag.empty())return tag;
     auto s = cap(d.firmware);
     if (s.find(L"HUION_") == 0) {
         auto k = s.find(L'_', 6);
@@ -355,7 +456,10 @@ Text fwMark(const Device &d) {
         return s;
     return {};
 }
-void descriptors(Device &d, const Text &path) {
+bool display24Candidate(const Text &id){
+    return id==L"28BD:520D" || id==L"28BD:520A";
+}
+void descriptors(Device &d, const Text &path, bool firmwareOnly,const Text &sourceId) {
     if (path.empty())
         return;
     // Query strings with zero desired I/O access. No output or feature reports.
@@ -364,7 +468,7 @@ void descriptors(Device &d, const Text &path) {
     if (h == INVALID_HANDLE_VALUE)
         return;
     wchar_t value[256] = {};
-    if (HidD_GetProductString(h, value, sizeof(value) - 2)) {
+    if (!firmwareOnly && HidD_GetProductString(h, value, sizeof(value) - 2)) {
         auto s = clean(value);
         if (!s.empty() && s != d.hardware) {
             if (d.hardware.empty())
@@ -373,13 +477,19 @@ void descriptors(Device &d, const Text &path) {
                 d.name = d.name.empty() ? s : d.name + L" · " + s;
         }
     }
-    if (HidD_GetSerialNumberString(h, value, sizeof(value) - 2)) {
+    if (!firmwareOnly && d.hidSerial.empty() && HidD_GetSerialNumberString(h, value, sizeof(value) - 2)) {
         d.hidSerial=apparentSerial(value);
         if(!d.hidSerial.empty()) d.serial=d.hidSerial;
     }
-    int idx = d.vidpid.find(L"256C:") == 0 ? 201 : d.vidpid == L"2FEB:0009" ? 23 : 0;
+    // Xencelabs may put the LPH2412 model string at USB index 4.
+    // A missing/foreign string never qualifies a display by USB ID alone.
+    int idx = d.vidpid.find(L"256C:") == 0 ? 201 : d.vidpid == L"2FEB:0009" ? 23 :
+              (sourceId==d.vidpid && display24Candidate(sourceId)) ? 4 : 0;
     if (idx && d.firmware.empty() && HidD_GetIndexedString(h, idx, value, sizeof(value) - 2))
         d.firmware = clean(value);
+    if(d.vidpid==L"256C:006E" && !d.h420Descriptor && d.firmware.empty() &&
+       HidD_GetIndexedString(h,6,value,sizeof(value)-2) && cap(clean(value))==L"H420")
+        d.h420Descriptor=true;
     CloseHandle(h);
 }
 
@@ -394,7 +504,7 @@ void collectHid(Devices &items, Endpoints &endpoints, Snapshot &scan) {
     if (n == UINT(-1) || n > list.size())
         return;
     list.resize(n);
-    set<Text> queried;
+    map<Text, int> queried;
     for (const auto &entry : list) {
         if (entry.dwType != RIM_TYPEHID)
             continue;
@@ -408,7 +518,7 @@ void collectHid(Devices &items, Endpoints &endpoints, Snapshot &scan) {
         auto pg = hid.usUsagePage, u = hid.usUsage;
         bool pen = pg == 13 && (u == 1 || u == 2 || u == 0x20);
         bool touch = pg == 13 && (u == 4 || u == 5);
-        bool pad = (pg == 1 && (u == 7 || u == 8)) || pg == 12 || pg == 13 || pg >= 0xff00;
+        bool pad = (pg == 1 && (u == 7 || u == 8 || u == 0x0e)) || pg == 12 || pg == 13 || pg >= 0xff00;
         if (!pen && !touch && !pad)
             continue;
         Text path = pathOf(h);
@@ -429,8 +539,21 @@ void collectHid(Devices &items, Endpoints &endpoints, Snapshot &scan) {
             d.hardware = d.name;
         if ((d.driver.empty() || pen) && !loc.driver.empty())
             d.driver = loc.driver;
-        if ((pen || known(id) || d.candidate) && queried.insert(loc.key).second)
-            descriptors(d, path);
+        if (pen || known(id) || d.candidate) {
+            // A composite tablet's first collection may not expose its
+            // indexed firmware string. Retry on at most two pen/vendor
+            // siblings of the same physical unit, only while still missing.
+            int &tries = queried[loc.key];
+            const bool needsTag = id.find(L"256C:") == 0 || id == L"2FEB:0009" || display24Candidate(id);
+            const auto code = id == L"0ED1:7821" ? packet::bostoCode(d) : Text();
+            const bool needsProduct = id == L"0ED1:7821" &&
+                                      (code.empty() || code == L"T640" || code == L"T430" || code == L"T1060");
+            if (!tries || (((needsTag && d.firmware.empty()) || needsProduct) &&
+                           (pen || pg >= 0xff00) && tries < 3)) {
+                descriptors(d, path, tries > 0 && !needsProduct, id);
+                ++tries;
+            }
+        }
         d.hid = true;
         d.pen |= pen;
         d.touch |= touch;
@@ -442,26 +565,35 @@ void collectHid(Devices &items, Endpoints &endpoints, Snapshot &scan) {
         auto &a = endpoints[h];
         a.handle = h;
         a.key = d.key;
+        a.id = id;
         a.page = pg;
         a.usage = u;
         a.digitizer = pen;
-        a.load();
+        d.controls |= !pen && pad;
+    }
+    // Assign profiles only after all endpoint metadata has been gathered.
+    // Never bind a first collection using another physical device's tag.
+    for (auto &entry : endpoints) {
+        auto &a = entry.second;
+        auto &d = items.at(a.key);
         Text tag = fwMark(d);
-        a.profile = packet::identify(id, a.length, tag);
-        a.panel = packet::controlLayout(id, a.length, tag);
+        a.load(tag);
+        a.profile = packet::identify(a.id, a.length, tag);
+        a.panel = packet::controlLayout(a.id, a.length, tag);
         if (a.profile) {
             auto &p = *a.profile;
             d.pen = true;
             packet::noteProfile(d, p);
             d.controls |= p.buttons > 0;
         }
-        if (a.pressureMax > 0 && pen)
+        if (a.pressureMax > 0 && a.digitizer)
             d.pressureMax = a.pressureMax;
-        d.direct |= pen || a.profile;
-        d.controls |= bool(a.panel) || (!pen && pad);
+        d.direct |= a.digitizer || a.profile;
+        d.controls |= (d.vidpid==a.id && sensor::huion_extra::layout(a.id,a.length,tag));
+        d.controls |= bool(a.panel) || a.cintiqControls || sensor::wacom_panel::layout(a.id,a.length)!=nullptr;
     }
 }
-void collectPointers(Devices &items, Pointers &pointers, Snapshot &scan) {
+void collectPointers(Devices &items, Pointers &pointers, Snapshot &scan, const Endpoints &endpoints) {
     UINT n = 0;
     if (!GetPointerDevices(&n, nullptr) || n > 512 || !n)
         return;
@@ -492,13 +624,24 @@ void collectPointers(Devices &items, Pointers &pointers, Snapshot &scan) {
             d.name = product.empty() ? (pen ? L"Windows Ink" : L"Windows Touch") : product;
         if (d.hardware.empty())
             d.hardware = product;
+        else if (pen && d.vidpid == L"0ED1:7821" && !product.empty() &&
+                 d.hardware.find(product) == Text::npos && d.name.find(product) == Text::npos)
+            d.hardware += L" · " + product;
         d.ink |= pen;
         d.pen |= pen;
         d.candidate |= pen;
         d.touch |= !pen;
         auto &p = pointers[h];
         p.key = d.key;
-        p.load(h);
+        const auto ep = endpoints.find(h);
+        p.load(h, d, fwMark(d), ep != endpoints.end() && !ep->second.barrelFixReports.empty());
+        if(pen && p.x>=0 && p.y>=0){
+            RECT axes{},screen{};
+            if(item.displayOrientation!=0)d.display.conflict=true;
+            else if(GetPointerDeviceRects(h,&axes,&screen) &&
+                    axes.right>axes.left && axes.bottom>axes.top)
+                d.display.offer(screen.left,screen.top,screen.right-screen.left,screen.bottom-screen.top);
+        }
         if (pen && p.p >= 0)
             d.pointerPressureMax = p.axes[p.p].logicalMax;
     }
@@ -542,7 +685,18 @@ struct Report {
             return {};
         return {u, u + n};
     }
-    bool direct(Event &e) {
+    bool switches(Event &e, bool fixSecondaryTip) {
+        bool valid = false;
+        auto usagesOn = usages(13, valid);
+        if (!valid)
+            return false;
+        packet::PenSwitches pressed;
+        for (auto u : usagesOn)
+            pressed.include(u);
+        pressed.apply(e, fixSecondaryTip);
+        return true;
+    }
+    bool direct(Event &e, bool fixSecondaryTip) {
         auto x = field(1, 48), y = field(1, 49);
         if (!x.present || !x.absolute || !y.present || !y.absolute)
             return false;
@@ -555,15 +709,7 @@ struct Report {
         auto p = field(13, 48);
         if (p.present && p.lo >= 0)
             pressure(e, p.v, p.lo, p.hi, true);
-        bool valid = false;
-        auto digitizer = usages(13, valid);
-        for (auto u : digitizer) {
-            e.contact |= u == 0x42 || u == 0x45;
-            e.side |= u == 0x44;
-            e.side2 |= u == 0x5a;
-            e.eraser |= u == 0x45 || u == 0x3c;
-        }
-        if (!valid && e.pressure < 0)
+        if (!switches(e, fixSecondaryTip) && e.pressure < 0)
             return false;
         e.contact |= e.pressure > 0;
         auto tilt = [this](USHORT u) {
@@ -595,6 +741,7 @@ struct Report {
         }
     }
 };
+#include "pad_win.inc"
 // Legacy Neo has a TourBox-labelled HID device and a separate silicon
 // bridge. A lone CP210x port is NEVER treated as a controller.
 struct Neo {
@@ -717,6 +864,7 @@ using namespace win;
 struct Engine::Impl {
     HWND hwnd = nullptr;
     Text current;
+    PadMonitor pad;
     Neo neo;
     Devices devices;
     Endpoints hid;
@@ -724,6 +872,7 @@ struct Engine::Impl {
     bool request = false, direct = false;
     set<std::pair<USHORT, USHORT>> registrations;
     void clear() {
+        pad.clear();
         for (auto &it : hid)
             it.second.states.clear();
     }
@@ -738,6 +887,7 @@ struct Engine::Impl {
                 if (a.key == current && a.page && a.usage)
                     wanted.emplace(a.page, a.usage);
             }
+            pad.subscribe(current, wanted);
         }
         for (auto i = registrations.begin(); i != registrations.end();) {
             if (wanted.count(*i)) {
@@ -786,39 +936,81 @@ struct Engine::Impl {
         POINTER_PEN_INFO data{};
         if (!GetPointerPenInfo(id, &data))
             return;
-        e.side = bool(data.penFlags & PEN_FLAG_BARREL);
-        e.eraser = bool(data.penFlags & (PEN_FLAG_INVERTED | PEN_FLAG_ERASER));
-        if (data.penMask & PEN_MASK_TILT_X)
-            e.tiltX = data.tiltX;
-        if (data.penMask & PEN_MASK_TILT_Y)
-            e.tiltY = data.tiltY;
-        LONG values[4] = {};
-        if (!p.axes.empty() && GetRawPointerDeviceData(id, 1, UINT(p.axes.size()), p.axes.data(), values)) {
-            auto x = p.fraction(p.x, values), y = p.fraction(p.y, values);
-            auto level = p.fraction(p.battery, values);
-            if (level >= 0)
-                e.battery = int(level * 100 + .5);
-            if (x >= 0 && y >= 0) {
-                e.x = x;
-                e.y = y;
+        auto decode=[&](const POINTER_PEN_INFO &sample,const LONG *rawValues,bool latest){
+            auto &meta=sample.pointerInfo;
+            Event q;
+            q.pen=true;q.pointerId=int(id);q.time=meta.dwTime;
+            q.screenX=meta.ptPixelLocation.x;q.screenY=meta.ptPixelLocation.y;
+            q.cancelled=bool(meta.pointerFlags & POINTER_FLAG_CANCELED);
+            q.contact=!q.cancelled && (!latest || msg.message!=WM_POINTERUP) &&
+                (meta.pointerFlags & POINTER_FLAG_INCONTACT);
+            q.side=bool(sample.penFlags&PEN_FLAG_BARREL);
+            q.eraser=q.eraseModeOnly=bool(sample.penFlags&(PEN_FLAG_INVERTED|PEN_FLAG_ERASER));
+            if(latest)p.readSwitches(id,q);
+            if(sample.penMask&PEN_MASK_TILT_X)q.tiltX=sample.tiltX;
+            if(sample.penMask&PEN_MASK_TILT_Y)q.tiltY=sample.tiltY;
+            if(rawValues){
+                auto x=p.fraction(p.x,rawValues), y=p.fraction(p.y,rawValues);
+                auto level=p.fraction(p.battery,rawValues);
+                if(level>=0)q.battery=int(level*100+.5);
+                if(x>=0 && y>=0){q.x=x;q.y=y;}
+                if(p.p>=0){
+                    auto &axis=p.axes[p.p];
+                    if(axis.logicalMin>=0)pressure(q,rawValues[p.p],axis.logicalMin,axis.logicalMax,true);
+                }
             }
-            if (p.p >= 0) {
-                auto &a = p.axes[p.p];
-                if (a.logicalMin >= 0)
-                    pressure(e, values[p.p], a.logicalMin, a.logicalMax, true);
+            if(q.pressure<0 && (sample.penMask&PEN_MASK_PRESSURE))
+                pressure(q,int(sample.pressure),0,1024,false);
+            q.signalName=q.raw?L"Pointer HID":L"Windows Ink";
+            return q;
+        };
+        LONG latest[4]={};
+        const UINT axes=UINT(p.axes.size());
+        const bool haveRaw=axes && axes<=4 && GetRawPointerDeviceData(id,1,axes,p.axes.data(),latest);
+        auto currentSample=decode(data,haveRaw?latest:nullptr,true);
+        // Reconstruct only a real coalesced pointer update. Proximity,
+        // cancellation and button-only packets are not synthetic ink.
+        if(msg.message==WM_POINTERUPDATE && pi.historyCount>1 && pi.historyCount<=256 &&
+           e.contact && !e.cancelled){
+            UINT32 count=pi.historyCount;
+            vector<POINTER_PEN_INFO> history(count);
+            if(GetPointerPenInfoHistory(id,&count,history.data()) && count==history.size() &&
+               history.front().pointerInfo.dwTime==pi.dwTime &&
+               history.front().pointerInfo.frameId==pi.frameId) {
+                vector<LONG> values(haveRaw?count*axes:0);
+                bool valid=!haveRaw ||
+                    (GetRawPointerDeviceData(id,count,axes,p.axes.data(),values.data()) &&
+                     std::equal(latest,latest+axes,values.begin()));
+                List batch; batch.reserve(count);batch.push_back(currentSample);
+                for(UINT i=0;valid && i<count;++i){
+                    const auto &meta=history[i].pointerInfo;
+                    valid=meta.sourceDevice==pi.sourceDevice && meta.pointerId==id &&
+                          meta.pointerType==PT_PEN && (meta.pointerFlags & POINTER_FLAG_INCONTACT) &&
+                          !(meta.pointerFlags & POINTER_FLAG_CANCELED);
+                    if(valid && i){
+                        auto prior=decode(history[i],haveRaw?&values[i*axes]:nullptr,false);
+                        // Only the latest sample carries verified switch properties.
+                        prior.side=prior.side2=prior.side3=false;
+                        batch.push_back(prior);
+                    }
+                }
+                if(valid && replayHistory(out,batch))return;
             }
         }
-        if (e.pressure < 0 && (data.penMask & PEN_MASK_PRESSURE))
-            pressure(e, int(data.pressure), 0, 1024, false);
-        e.signalName = e.raw ? L"Pointer HID" : L"Windows Ink";
-        out.push_back(e);
+        out.push_back(currentSample);
     }
     void raw(List &out, const MSG &msg) {
         auto h = reinterpret_cast<HRAWINPUT>(msg.lParam);
         RAWINPUTHEADER header{};
         UINT cb = sizeof(header);
-        if (GetRawInputData(h, RID_HEADER, &header, &cb, sizeof(header)) != sizeof(header) ||
-            header.dwType != RIM_TYPEHID || header.dwSize < sizeof(RAWINPUTHEADER) + 8 ||
+        if (GetRawInputData(h, RID_HEADER, &header, &cb, sizeof(header)) != sizeof(header))
+            return;
+        if (header.dwType != RIM_TYPEHID) {
+            if (pad.active)
+                pad.raw(out, msg, current, hwnd, header);
+            return;
+        }
+        if (header.dwSize < sizeof(RAWINPUTHEADER) + 8 ||
             header.dwSize > 1024 * 1024)
             return;
         auto it = hid.find(header.hDevice);
@@ -835,35 +1027,77 @@ struct Engine::Impl {
         if (!size || size > 65535 || pkt.dwCount > 4096 ||
             pkt.dwCount > (bytes.data() + bytes.size() - pkt.bRawData) / size)
             return;
+        const auto tag = fwMark(dev);
         for (DWORD j = 0; j < pkt.dwCount; j++) {
             BYTE *b = pkt.bRawData + size * j;
             auto &s = ep.states[b[0]];
-            if (packet::remote(s, out, dev.vidpid, fwMark(dev), b, int(size)))
+            if (pad.active && ep.id == dev.vidpid && !ep.panel && !ep.profile &&
+                sensor::pad::bostoPanel(s,out,ep.id,ep.page,ep.usage,b,size))
                 continue;
+            if(ep.cintiqControls && b[0]==0x11){
+                if(pad.active && ep.id==dev.vidpid && int(size)==ep.length){
+                    USAGE keys[8]={};ULONG count=8;
+                    if(HidP_GetUsages(HidP_Input,0xff0d,0,keys,&count,ep.descriptor(),
+                       reinterpret_cast<PCHAR>(b),size)==HIDP_STATUS_SUCCESS)
+                        wacom_panel::descriptorInput(s,out,ep.id,ep.length,b[0],keys,count);
+                }
+                continue;
+            }
+            if(ep.id==dev.vidpid && int(size)==ep.length &&
+               sensor::huion_extra::decode(s,out,ep.id,tag,b,int(size)))continue;
+            if(ep.id==dev.vidpid && sensor::wacom_panel::decode(s,out,ep.id,b,int(size)))continue;
+            if (packet::remote(s, out, dev.vidpid, tag, b, int(size)))
+                continue;
+            if (pad.active && ep.id==dev.vidpid && ep.panelFormats.count(b[0]) &&
+                    sensor::pad::physicalMarker(ep.id,b,int(size))) {
+                sensor::pad::arrayPanel(s,out,ep.id,tag,ep.length,ep.panelFormats,b,int(size),
+                    [&](const sensor::pad::PanelArray& v,Byte* values){
+                        return HidP_GetUsageValueArray(HidP_Input,USHORT(v.page),USHORT(v.link),USHORT(v.usage),
+                            reinterpret_cast<PCHAR>(values),USHORT(v.count),ep.descriptor(),
+                            reinterpret_cast<PCHAR>(b),size)==HIDP_STATUS_SUCCESS;
+                    });
+                continue;
+            }
             if (ep.panel && packet::panel(s, out, *ep.panel, b, int(size)))
                 continue;
-            Report r{ep.descriptor(), reinterpret_cast<PCHAR>(b), size};
-            if (ep.profile && packet::vendor(s, out, *ep.profile, b, int(size), direct && !ep.digitizer))
+            if (pad.active && ep.id==dev.vidpid && !ep.panel && !ep.profile &&
+                sensor::pad::livePanel(s,out,ep.id,tag,ep.length,b,int(size)))
                 continue;
-            if (ep.digitizer && direct) {
+            if (pad.active && !ep.panel &&
+                sensor::pad::auxiliary(s, out, ep.id, ep.profile, b, int(size), tag))
+                continue;
+            Report r{ep.descriptor(), reinterpret_cast<PCHAR>(b), size};
+            if (ep.profile && packet::vendor(s, out, *ep.profile, b, int(size), !ep.digitizer, !direct))
+                continue;
+            if (ep.digitizer) {
+                const bool fixSecondaryTip = ep.barrelFixReports.count(b[0]) != 0;
                 Event e;
-                if (r.direct(e)) {
+                if (direct && r.direct(e, fixSecondaryTip)) {
                     s.pen(out, e);
                     continue;
                 }
-                if (ep.profile && packet::vendor(s, out, *ep.profile, b, int(size), true))
+                if (r.switches(e, fixSecondaryTip)) {
+                    e.signalName = L"Digitizer HID";
+                    s.pen(out, e, true);
+                    continue;
+                }
+                if (ep.profile && packet::vendor(s, out, *ep.profile, b, int(size), true, !direct))
                     continue;
             }
-            if (!ep.digitizer)
+            if (!ep.digitizer) {
                 r.generic(s, out);
+                if (pad.active && ep.id == dev.vidpid &&
+                    sensor::pad::eligible(dev,ep.bostoCollection()))
+                    padGeneric(pad.labels, uintptr_t(header.hDevice), out, r, ep);
+            }
         }
-        const auto tag=fwMark(dev);
         for (auto &e : out) {
             e.time = msg.time;
             if(e.mapped) {
-                e.reportLength=int(size);
-                e.reportId=dev.vidpid;
-                e.reportTag=tag;
+                if(!e.reportLength)e.reportLength=int(size);
+                e.reportId=ep.id;
+                if(e.reportTag.empty())e.reportTag=tag;
+                if (ep.id!=dev.vidpid) e.mapped=false;
             }
         }
     }
@@ -890,7 +1124,11 @@ vector<Device> Engine::scan(Diagnostics *stats) {
     Snapshot snapshot;
     usbInventory(next, snapshot);
     collectHid(next, raw, snapshot);
-    collectPointers(next, pens, snapshot);
+    collectPointers(next, pens, snapshot, raw);
+    set<Text> bostoCollections;
+    for (auto &entry : raw)
+        if (entry.second.bostoCollection()) bostoCollections.insert(entry.second.key);
+    p->pad.scan(next, snapshot, bostoCollections);
     if (stats)
         *stats = snapshot.stats;
     p->neo.detect(next);
@@ -898,6 +1136,7 @@ vector<Device> Engine::scan(Diagnostics *stats) {
     for (auto &it : next) {
         auto &d = it.second;
         // A matched report signature is more specific than the VID:PID fallback.
+        if (d.profileName.empty()) packet::noteBosto(d);
         Text model = d.profileName.empty() ? label(d.vidpid) : Text();
         auto tag = fwMark(d);
         if (tag == L"T21H")
@@ -911,12 +1150,23 @@ vector<Device> Engine::scan(Diagnostics *stats) {
     p->devices.swap(next);
     p->hid.swap(raw);
     p->pointers.swap(pens);
-    if (!p->devices.count(p->current))
+    if (!p->devices.count(p->current)) {
+        p->pad.active = false;
         p->current.clear();
+    }
     p->subscribe();
     return result;
 }
+void Engine::monitorPad(bool active) {
+    if (active == p->pad.active)
+        return;
+    p->pad.active = active;
+    p->clear();
+    p->subscribe();
+}
 void Engine::select(const std::wstring &key, bool direct) {
+    if (key != p->current)
+        p->pad.active = false;
     if (key != p->current || direct != p->request)
         p->clear();
     p->current = p->devices.count(key) ? key : Text();

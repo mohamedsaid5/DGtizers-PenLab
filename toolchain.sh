@@ -5,7 +5,7 @@
 QTWIN="${QTWIN:-$HOME/.local/share/penlab-qtwin/5.15.2/mingw81_64}"
 QTI="$QTWIN/include"
 QCXX="${MINGW_CXX:-x86_64-w64-mingw32-g++-posix}"
-QFLAGS=(-std=c++17 -O2 -DQT_NO_DEBUG -DUNICODE -D_UNICODE -include limits -I"$QTI" -I"$QTI/QtCore" -I"$QTI/QtGui" -I"$QTI/QtWidgets" -I"$QTI/QtPrintSupport" -I"$QTWIN/mkspecs/win32-g++")
+QFLAGS=(-std=c++17 -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 -O2 -DQT_NO_DEBUG -DUNICODE -D_UNICODE -include limits -I"$QTI" -I"$QTI/QtCore" -I"$QTI/QtGui" -I"$QTI/QtWidgets" -I"$QTI/QtPrintSupport" -I"$QTWIN/mkspecs/win32-g++")
 QLIBS=(-mwindows -L"$QTWIN/lib" -lQt5PrintSupport -lQt5Widgets -lQt5Gui -lQt5Core -lsetupapi -lhid -lcfgmgr32 -luser32 -lgdi32 -lshell32 -lole32 -luuid -lcomdlg32 -ladvapi32 -lversion -ldwmapi -Wl,--no-insert-timestamp)
 qtwin() { "$QCXX" "${QFLAGS[@]}" "$@" "${QLIBS[@]}"; }
 qtstage() (

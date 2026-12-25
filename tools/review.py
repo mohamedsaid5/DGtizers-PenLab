@@ -7,26 +7,26 @@ source, photos, out = map(Path, sys.argv[1:])
 entries = {}
 for mode in ('ar-dark', 'ar-light', 'en-dark', 'en-light'):
     frames = sorted((source / mode).glob('*.png'))
-    assert len([x for x in frames if x.stem.startswith('task-')]) == 16
+    assert len([x for x in frames if x.stem.startswith('task-')]) == 17
     assert len([x for x in frames if x.stem.startswith('dropdown-')]) == 7
-    assert len([x for x in frames if not x.stem.startswith('sheet-')]) == 60
+    assert len([x for x in frames if not x.stem.startswith('sheet-')]) == 62
     for frame in frames:
         entries[mode + '/' + frame.name] = frame
 for photo in sorted(photos.glob('*.png')):
     entries['devices/'+photo.name] = photo
-assert len(entries) == 284
+assert len(entries) == 296
 html = """<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PenLab · 1 Beta 5</title>
+<title>PenLab · 1.1.0 Beta</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#101b24;color:#eff6fa;font:16px/1.6 system-ui,sans-serif}
-header{position:sticky;top:0;background:#101b24f5;padding:18px 4vw;border-bottom:1px solid #324551}
-h1{font-size:22px;margin:0;color:#67dcc7}p{margin:4px 0 12px;color:#b7cdd7}
-select,input{margin:2px;padding:9px 12px;border-radius:9px;color:inherit;background:#243d4a;border:1px solid #476271;font:inherit}
+*{box-sizing:border-box}body{margin:0;background:#101114;color:#f7f8f8;font:16px/1.6 system-ui,sans-serif}
+header{position:sticky;top:0;background:#101114f5;padding:18px 4vw;border-bottom:1px solid #303138}
+h1{font-size:22px;margin:0;color:#aeb5ff}p{margin:4px 0 12px;color:#a6a8b5}
+select,input{margin:2px;padding:9px 12px;border-radius:9px;color:inherit;background:#222329;border:1px solid #42434e;font:inherit}
 main{padding:22px 4vw;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(400px,100%),1fr));gap:20px}
-a{color:inherit;text-decoration:none;font-weight:600;text-align:center;background:#1b2b37;padding:10px;border:1px solid #324551;border-radius:14px}a:hover,a:focus{border-color:#67dcc7}
+a{color:inherit;text-decoration:none;font-weight:600;text-align:center;background:#1a1b20;padding:10px;border:1px solid #303138;border-radius:14px}a:hover,a:focus{border-color:#aeb5ff}
 img{object-fit:contain;width:100%;aspect-ratio:1.72;display:block;margin-bottom:6px}
-</style><header><h1>PenLab · 1 Beta 5</h1>
+</style><header><h1>PenLab · 1.1.0 Beta</h1>
 <p>لقطات من واجهة البرنامج ببيانات محاكاة. اضغط على أي صورة لفتحها بحجمها الكامل.</p>
 <select aria-label="المجموعة" id="mode"><option value="ar-dark">عربي داكن</option><option value="ar-light">عربي فاتح</option><option value="en-dark">English dark</option><option value="en-light">English light</option><option value="devices">صور الأجهزة والخرائط</option></select>
 <input type="search" placeholder="ابحث باسم اللقطة" aria-label="بحث" id="search">

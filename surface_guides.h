@@ -11,8 +11,8 @@ struct SurfaceGuides {
     const double w, h;
     const bool full;
     const QColor accent = QColor(teal());
-    const QColor quiet = QColor(dark ? "#446275" : "#a5bec8");
-    const QColor paper = QColor(dark ? "#101d27" : "#F6F9FA");
+    const QColor quiet = QColor(dark ? "#53566c" : "#adb0c1");
+    const QColor paper = QColor(dark ? "#131418" : "#fafafd");
 
     static QColor tint(QColor c, int opacity) { c.setAlpha(opacity); return c; }
     void pen(QColor c, double width = 1., Qt::PenStyle style = Qt::SolidLine) {
@@ -44,7 +44,7 @@ struct SurfaceGuides {
     }
 
     // A small illustration rather than a photo of a device we haven't identified.
-    void waiting(bool connected) {
+    void waiting(bool connected, bool chooseDevice=false) {
         const double scale = qBound(.46, qMin(w/390., h/255.), 1.32);
         const double mid = .5*h - (h < 230 ? 22 : 33);
         p.save();
@@ -78,10 +78,12 @@ struct SurfaceGuides {
         pen(accent,2.5);p.drawLine(28,0,43,0);
         p.restore();
         double y = mid + scale*43 + (h<200 ? 8:18);
-        words({4,y,w-8,22},connected ? L("Device detected","تم اكتشاف الجهاز")
+        words({4,y,w-8,22},chooseDevice ? L("Select a device","اختار جهاز")
+                            : connected ? L("Device detected","تم اكتشاف الجهاز")
                                         : L("Connect a tablet","وصّل جهاز الرسم"),QColor(ink()),w<300?13:16);
         words({8,y+23,w-16,qMax(23.,qMin(42.,h-y-24))},
-              connected ? L("Choose Model to match its photo.","اختار الموديل لعرض صورته.")
+              chooseDevice ? L("Use the device list above, then start a test.","اختار من قائمة الأجهزة فوق، وبعدين ابدأ الفحص.")
+              : connected ? L("Choose Model to match its photo.","اختار الموديل لعرض صورته.")
                         : L("Use a USB data cable or browse the catalog.","استخدم كابل بيانات USB أو افتح الكتالوج"),
               QColor(muted()),w<320?10:13,false);
     }
@@ -134,19 +136,22 @@ struct SurfaceGuides {
     void coverage() {
         // Alternate the next suggested direction each row, reducing empty pen travel.
         int next=-1;
-        for(int i=0;i<48;++i) {
-            const int row=i/8,col=(row%2 ? 7-i%8 : i%8), index=row*8+col;
-            const bool covered=a.cells.contains(index), missed=a.oldMissing.contains(index);
+        const int cols=a.gridCols(),rows=a.gridRows();
+        for(int i=0;i<cols*rows;++i) {
+            const int row=i/cols,col=(row%2 ? cols-1-i%cols : i%cols), index=row*cols+col;
+            const bool covered=a.gridHits().contains(index), missed=a.misses().contains(index);
             if (!covered && next<0) next=index;
-            QRectF r(col*w/8.,row*h/6.,w/8.,h/6.);
-            r.adjust(1.5,1.5,-1.5,-1.5);
+            QRectF r(col*w/cols,row*h/rows,w/cols,h/rows);
+            const double gap=a.gridMode==2?.55:a.gridMode==1?1.:1.5;
+            r.adjust(gap,gap,-gap,-gap);
             QColor fill = covered ? QColor(dark?"#13514f":"#bce9dc") :
                           missed ? QColor(dark?"#563e26":"#ffe2c1") :
                                    QColor(dark?"#233948":"#e1ebee");
             if(index==next) pen(accent,1.6);
             else p.setPen(Qt::NoPen);
             p.setBrush(fill);
-            p.drawRoundedRect(r,4,4);
+            if(a.gridMode==2)p.drawRect(r);
+            else p.drawRoundedRect(r,4,4);
             const double scale=qMin(r.width(),r.height());
             if(covered && scale>24)
                 mark(r.center(),qMin(12.,scale*.28),tint(accent,170));
@@ -169,7 +174,7 @@ struct SurfaceGuides {
         if(a.task==Parallax) {
             for(int i=0;i<5;++i) {
                 auto pt=Session::target(i);
-                QPointF c(w*pt.x(),h*pt.y());
+                QPointF c((w-1)*pt.x(),(h-1)*pt.y());
                 if(i==a.parallax) {
                     const double r=qBound(8.,h*.042,17.);
                     beacon(c,r,accent);dot(c,r*.26,paper);dot(c,1.7,accent);
@@ -313,29 +318,76 @@ struct SurfaceGuides {
         pen(QColor(alert()),1.7,Qt::DashLine);p.drawPath(soft);
         dot(line.currentPosition(),3.5,accent);
     }
-    void penStatus() {
-        const auto map=model.map["pen"].toArray();
-        QVector<int> buttons;
-        for(int i=1;i<=3;++i)
-            if(map.size()<3 || (i<map.size() && map[i].toDouble(-1)>=0))
-                buttons.append(i);
-        if(buttons.isEmpty()) {
-            words({0,h-55,w,35},L("No mapped pen buttons","لا توجد خريطة لأزرار القلم"),QColor(muted()),12);
-            return;
+    bool penLive(int k) const {
+        return k==0 ? a.contact&&!a.rub : k==4 ? a.rub : a.liveSide(k);
+    }
+    // The shape is deliberately schematic. Never put guessed coordinates on
+    // a device photo, or draw a missing switch solely because the driver is quiet.
+    void penDiagram() {
+        p.save();
+        const double available=qMax(36.,h-76.);
+        const bool showLabel=available>=100;
+        const double center=available*.5+4;
+        const double scale=qMin(qMin((w-18.)/324.,available/76.),2.8);
+        if(scale<.2){p.restore();return;}
+        p.translate(w/2.,center);
+        p.scale(scale,scale);
+        QPainterPath body;
+        body.moveTo(-145,0);body.lineTo(-119,-13);body.quadTo(-113,-15,-104,-15);
+        body.lineTo(125,-15);body.quadTo(142,-15,142,0);
+        body.quadTo(142,15,125,15);body.lineTo(-104,15);
+        body.quadTo(-113,15,-119,13);body.closeSubpath();
+        QLinearGradient material(0,-15,0,15);
+        material.setColorAt(0,dark?QColor("#4f6878"):QColor("#e1e9ed"));
+        material.setColorAt(.4,dark?QColor("#384f5e"):QColor("#f9fbfc"));
+        material.setColorAt(1,dark?QColor("#213542"):QColor("#c4d2da"));
+        pen(quiet,1);p.setBrush(material);p.drawPath(body);
+        pen(quiet,.9);p.drawLine(-114,-13,-114,13);
+        if(model.hasTail())p.drawLine(121,-14,121,14);
+        const auto color=[&](int k){return penLive(k)?QColor(alert()):a.penDone(model,k)?QColor(successInk()):QColor(muted());};
+        pen(color(0),3);p.drawLine(-152,0,-145,0);
+        int next=-1;
+        for(int k=0;k<=4;++k){
+            if(!model.penTarget(k))continue;
+            if(!a.penDone(model,k)&&next<0)next=k;
+            const double x=k==0?-150:k==4?133:-79+(k-1)*31;
+            if(k>0&&k<4){
+                pen(color(k),1.5);p.setBrush((penLive(k)||a.penDone(model,k))?color(k):paper);
+                p.drawRoundedRect(QRectF(x-13,-6.5,26,13),4,4);
+            }else if(k==4){
+                pen(color(k),2);p.drawLine(134,-5,134,5);
+            }
+            if(penLive(k))beacon({x,0},9,color(k));
+            else if(k==next&&model.knownPen()){
+                pen(accent,1.6);p.drawLine(QPointF(x,-27),QPointF(x,-14));
+                p.drawLine(QPointF(x-4,-18),QPointF(x,-14));p.drawLine(QPointF(x+4,-18),QPointF(x,-14));
+            }
         }
+        p.restore();
+        if(showLabel){
+            words({5,available-25,w-10,24},
+                    model.knownPen()?L("Pen diagram","رسم توضيحي للقلم"):
+                                     L("Choose your pen layout","اختار نوع القلم"),
+                    QColor(muted()),12,false);
+        }
+    }
+    void penStatus() {
+        QVector<int> buttons{0};
+        for(int k=1;k<=4;k++)if(model.penTarget(k)||a.penDone(model,k)||penLive(k))buttons.append(k);
         const double cell=qMin(122.,(w-8)/buttons.size());
         const double left=.5*(w-cell*buttons.size());
         for(int i=0;i<buttons.size();++i){
             int k=buttons[i];
-            bool live=k==1?a.b1:k==2?a.b2:a.rub;
-            bool done=k==1?a.side:k==2?a.side2:a.eraser;
-            auto color=live ? QColor(alert()) : done ? accent : quiet;
+            bool live=penLive(k);
+            bool done=a.penDone(model,k);
+            auto color=(live||(!model.penTarget(k)&&model.knownPen())) ? QColor(alert()) : done ? accent : quiet;
             auto idx=ar?buttons.size()-i-1:i;
             QPointF c(left+(idx+.5)*cell,h-48);
             if(live) beacon(c,8,color);
             else if(done){ dot(c,8,color);mark(c,8,paper); }
             else {pen(color,1.5);p.drawEllipse(c,7,7);}
-            const auto label=k==1?L("Side 1","جانبي ١"):k==2?L("Side 2","جانبي ٢"):L("Eraser","الممحاة");
+            const auto label=k==0?L("Tip","السن"):k==1?L("Side 1","زر ١"):k==2?L("Side 2","زر ٢"):
+                k==3?L("Side 3","زر ٣"):L("Eraser","الممحاة");
             words({c.x()-cell*.5,h-36,cell,23},label,(done||live)?color:QColor(muted()),cell<80?11:12);
         }
     }
@@ -349,8 +401,14 @@ struct SurfaceGuides {
             case Touch: case Palm: fingers();break;
             case Curve: curve();break;
             case Draw:
-                if(a.strokes.isEmpty())
-                    words({0,0,w,h},L("Start drawing here","ابدأ الرسم هنا"),QColor(muted()),15,false);
+                if(a.strokes.isEmpty()){
+                    QPainterPath loop;
+                    loop.moveTo(.16*w,.52*h);loop.cubicTo(.16*w,.12*h,.82*w,.12*h,.82*w,.52*h);
+                    loop.cubicTo(.82*w,.92*h,.16*w,.92*h,.16*w,.52*h);
+                    pen(tint(accent,136),2,Qt::DashLine);p.drawPath(loop);
+                    beacon({.16*w,.52*h},qMin(8.,h*.04),accent);
+                    words({w*.26,h*.31,w*.48,h*.38},L("One continuous loop","دايرة واحدة متصلة"),QColor(muted()),w<390?11:15,false);
+                }
                 break;
             default: break;
         }

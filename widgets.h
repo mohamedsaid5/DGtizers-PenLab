@@ -78,16 +78,17 @@ protected:
         QPainter p(this);p.setRenderHint(QPainter::Antialiasing);
         const bool rtl=isRightToLeft(),open=view()->isVisible(),focus=(hasFocus()||open)&&isEnabled();
         const bool hover=underMouse()&&isEnabled();
-        p.setPen(QPen(QColor(focus?teal():hover?muted():dark?"#415766":"#cedde1"),focus?1.6:1.0));
-        p.setBrush(QColor(!isEnabled()?bg():dark?"#233846":"#f6f9fa"));
-        p.drawRoundedRect(QRectF(rect()).adjusted(1,1,-1,-1),10,10);
-        pickerLabel(p,rect().adjusted(rtl?39:13,2,rtl?-13:-39,-2),currentText(),
-                    itemIcon(currentIndex()),QColor(isEnabled()?ink():muted()),rtl);
+        p.setPen(QPen(QColor(focus?teal():hover?muted():dark?"#42434e":"#d6d8df"),focus?1.5:1.0));
+        p.setBrush(QColor(!isEnabled()?bg():dark?"#222329":"#ffffff"));
+        p.drawRoundedRect(QRectF(rect()).adjusted(1,1,-1,-1),7,7);
+        const bool empty=currentIndex()<0;
+        pickerLabel(p,rect().adjusted(rtl?39:13,2,rtl?-13:-39,-2),empty?placeholderText():currentText(),
+                    itemIcon(currentIndex()),QColor(!empty&&isEnabled()?ink():muted()),rtl);
         p.translate(rtl?19:width()-19,height()*.5);
         if(open)p.rotate(180);
         p.setBrush(Qt::NoBrush);
-        p.setPen(QPen(QColor(focus||hover?teal():muted()),1.9,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
-        QPainterPath path;path.moveTo(-5,-2.25);path.lineTo(0,2.5);path.lineTo(5,-2.25);p.drawPath(path);
+        p.setPen(QPen(QColor(focus||hover?teal():muted()),1.65,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin));
+        QPainterPath path;path.moveTo(-4,-1.8);path.lineTo(0,2.2);path.lineTo(4,-1.8);p.drawPath(path);
     }
 };
 static QComboBox *combo(){return new Picker;}
@@ -107,7 +108,7 @@ protected:
             p.setPen(QPen(QColor(teal()),1));p.drawRoundedRect(r.adjusted(-2,-2,2,2),12,12);
         }
         p.setPen(Qt::NoPen);
-        p.setBrush(QColor(isChecked()?(dark?"#1c9787":"#08796f"):dark?"#536a78":"#93a8b1"));
+        p.setBrush(QColor(isChecked()?(dark?"#6571da":"#5059b9"):dark?"#4f515e":"#989baa"));
         p.drawRoundedRect(r,10,10);
         p.setBrush(Qt::white);p.drawEllipse(QPointF(r.x()+((rtl!=isChecked())?26:10),r.center().y()),7,7);
         pickerLabel(p,rect().adjusted(rtl?1:48,0,rtl?-48:-1,0),text(),{},QColor(isEnabled()?ink():muted()),rtl);

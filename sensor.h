@@ -14,6 +14,18 @@ struct Diagnostics {
 };
 
 // The private key groups physical collections. Serial is always unverified.
+// Absolute physical pixels from the selected unit's own display mapping.
+// Never sample the mouse or use another device as a proxy for a pen.
+struct DisplayMap {
+    int left=0,top=0,width=0,height=0;
+    bool conflict=false;
+    bool valid()const {return !conflict && width>1 && height>1 && width<=131072 && height<=131072;}
+    void offer(int x,int y,int w,int h){
+        if(conflict)return;
+        if(valid()&&(x!=left||y!=top||w!=width||h!=height)){conflict=true;return;}
+        left=x;top=y;width=w;height=h;
+    }
+};
 struct Device {
     std::wstring key, name, vidpid, serial, driver;
     bool pen = false, touch = false, hid = false, usb = false, controls = false;
@@ -25,6 +37,9 @@ struct Device {
     // Do not substitute a Windows pointer range for the physical tablet's specifications.
     int profilePressureMax = -1, pointerPressureMax = -1;
     std::wstring profileName, hidSerial, usbSerial;
+    DisplayMap display;
+    bool h420Descriptor = false; // Exact indexed product string #6, not a name match.
+    bool driverProblem = false; // PnP reports an unconfigured USB root device or a failed driver install.
 };
 
 struct Event {
@@ -42,6 +57,9 @@ struct Event {
     bool cancelled = false;
     int reportLength = 0; // actual report, not an estimate from the catalog
     std::wstring reportId, reportTag; // selected endpoint VID:PID and firmware discriminator
+    // A supplemental switch snapshot has no coordinates or contact sample.
+    // Erase mode can come from a mapped barrel button as well as a tail.
+    bool penButtonsOnly = false, eraseModeOnly = false, side3 = false;
 };
 
 // All calls on the GUI thread. Scan on plug/unplug or request. Never run it on a pen event.
@@ -57,6 +75,7 @@ class Engine {
     void attach(void *hwnd);
     std::vector<Device> scan(Diagnostics *stats = nullptr);
     void select(const std::wstring &key, bool direct = false);
+    void monitorPad(bool active);
     std::vector<Event> events(void *nativeMsg);
 };
 } // namespace sensor

@@ -22,7 +22,7 @@ void testsPage() {
         fix(l);return l;
     };
     auto clockText=counter=label("",13,muted());
-    connection=label("",13,teal(),600);
+    connection=label("",12,successInk(),600);
     deviceList=combo();
     deviceList->setIconSize(QSize(25,21));
     deviceList->setAccessibleName(L("Connected device","الجهاز المتصل"));
@@ -46,14 +46,15 @@ void testsPage() {
     });
     tasks=new QListWidget;
     tasks->setUniformItemSizes(true);
-    subtitle=blank(17,ink(),700);mode=label("",11,muted());mode->setLayoutDirection(Qt::LeftToRight);
+    subtitle=blank(16,ink(),600);mode=label("",11,muted());mode->setLayoutDirection(Qt::LeftToRight);
     canvas=new Surface;
     canvas->dots=pref.value("dots",true).toBool();
     canvas->brush=pref.value("brush",6).toInt();
     tips=blank(12,muted());
     auto photo=btn("",[this]{selectTask(Photo);});
     auto clear=btn("",[this]{
-        now().changeTask(now().task);
+        if(now().task==Draw || now().task==Coverage) now().restartTask();
+        else now().changeTask(now().task);
         canvas->invalidate();refreshMetrics();
     });
     again=btn("",[this]{
@@ -69,7 +70,7 @@ void testsPage() {
     fullButton->setMinimumWidth(32);
     fullButton->setMaximumWidth(96);
     clear->setShortcut(QKeySequence("Ctrl+Delete"));
-    taskTitle=blank(15,ink(),700);instruction=blank(12,muted());
+    taskTitle=blank(15,ink(),600);instruction=blank(12,muted());
     source=blank(12,muted());pressure=blank(31,ink(),700);
     delta=blank(12,teal(),600);
     graph=new SignalGraph;
@@ -95,6 +96,17 @@ void testsPage() {
                       *taskTitle,*instruction,*source,*pressure,*delta,*graph,*summary,*pressureNote,*verdict,
                       *stats,*thumb,*detailsArea,*serial,*start,*saveBtn,*themeButton,*langButton};
     body=layoutTestPage(*host,w,{!ar,dark},pref,available);
+    auto heading=body->itemAt(0)->layout()->itemAt(0)->widget();
+    heading->setStyleSheet("font-size:22px;font-weight:600;color:"+ink());
+    auto selector=body->itemAt(1)->widget();
+    selector->setObjectName("selector");
+    mode->setStyleSheet("font-size:11px;font-weight:500;color:"+muted()+";background:"+bg()+";border-radius:5px;padding:4px 7px;");
+    selector->layout()->setContentsMargins(0,0,0,0);
+    selector->layout()->itemAt(0)->widget()->hide();
+    deviceList->setStyleSheet("font-size:14px;font-weight:500");
+    deviceList->setMinimumHeight(38);
+    for(auto b:{scanButton,infoButton,choose})b->setMinimumHeight(36);
+    tasks->addItem(taskName(Dropouts));
     body->setSizeConstraint(QLayout::SetDefaultConstraint);
     for (auto b:{clear,again,metricsButton,result,fullButton}) b->setMinimumHeight(32);
     panelScroll=qobject_cast<QScrollArea*>(static_cast<QHBoxLayout*>(body->itemAt(2)->layout())->itemAt(2)->widget());
@@ -155,6 +167,9 @@ void testsPage() {
         redoStep();
     });
     initGuide(clear,result,fullButton);
+    initCoach(sideCol);
+    meter=new LiveReadout;meter->setFixedHeight(54);meter->hide();
+    drawingCol->insertWidget(2,meter);
     ui::adorn(themeButton,dark?ui::Sun:ui::Moon);
     ui::adorn(infoButton,ui::Info);
     ui::adorn(choose,ui::Select);
@@ -165,10 +180,23 @@ void testsPage() {
     if(!sessions.contains(active))now().task=tasks->currentRow();
     fillTasks();
 }
+void fitReadout(int task) {
+    // Reserve the widest delta and fraction for a task, independently of the
+    // current value. A 5-digit peak must not move the rows below it.
+    const bool narrow=panelScroll->width()<240;
+    const int px=task==Photo?19:(narrow&&task==Coverage?23:32);
+    if(pressure->property("readoutPx").toInt()!=px){
+        pressure->setProperty("readoutPx",px);
+        pressure->setStyleSheet("font-size:"+n(px)+"px;font-weight:700;color:"+ink()+";background:transparent");
+    }
+    delta->setMinimumHeight(narrow?2*delta->fontMetrics().lineSpacing()+2:0);
+}
 void fitPanels() {
     if(!tasks||!panelScroll||!prepared||focusMode||!rail)return;
     // Match the original widths whenever space allows, keep the canvas usable on smaller monitors.
     int usable=width()-side->width();
+    usbShortcut->setVisible(usable>=785);
+    howTo->setText(usable>=820?L("How to test","طريقة الفحص"):L("Guide","الشرح"));
     int panelW=usable>=1050?194:usable>=940?175:usable>=800?158:146;
     rail->setFixedWidth(panelW);
     auto rows=extra?Count:6;
@@ -185,9 +213,10 @@ void fitPanels() {
     metricsButton->setText(compact?S():detailsOpen?L("Pressure","الضغط"):L("Metrics","القياسات"));
     guideWidget->setFixedHeight(mid<370?70:mid<500?60:52);
     const int pad=width()<1110?10:15;
-    body->setContentsMargins(pad,10,pad,11);
-    body->setSpacing(height()<680?6:9);
+    body->setContentsMargins(pad,14,pad,12);
+    body->setSpacing(height()<680?7:12);
     panelScroll->setFixedWidth(usable>=940?265:usable>=800?226:198);
+    fitReadout(now().task);
 }
 void resizeEvent(QResizeEvent *e) override {
     QWidget::resizeEvent(e);fitPanels();

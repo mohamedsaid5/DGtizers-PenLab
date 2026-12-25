@@ -40,7 +40,7 @@ int main(int argc, char **argv) {
     l.resultPage();
     assert(l.page==3 && l.reviewSave->isEnabled() && l.reviewStack->currentIndex()==1);
     auto source=l.reviewSnapshot;
-    assert(source["steps"].toArray().size()==16);
+    assert(source["steps"].toArray().size()==Count);
     assert(source["current"].toInt()==7920);
     assert(l.reviewSteps->count()>4 && l.reviewNext->isEnabled());
     int next=l.nextReviewStep;

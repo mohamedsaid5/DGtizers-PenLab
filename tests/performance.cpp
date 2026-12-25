@@ -24,7 +24,8 @@ int main(int argc,char **argv){
             QPointer<Surface> original=l.canvas;
             QElapsedTimer t;t.start();
             if(S(action)=="fold"){
-                auto button=l.side->findChildren<QPushButton*>().first();
+                auto button=l.foldButton;
+                assert(button && button->isVisible() && l.side->isAncestorOf(button));
                 bool before=l.fold;button->click();
                 assert(l.fold!=before);
             }else{

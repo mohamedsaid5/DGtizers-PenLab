@@ -97,5 +97,5 @@ int main(int argc,char **argv) {
     session.changeTask(Palm);
     render();
     assert(!session.palmReviewed && !session.photoReviewed && session.touchPoints.isEmpty());
-    std::cout<<"PASS canvas guides: 16 tasks in both themes, two sizes, Arabic and English, window and full screen, live touch, pressure, lines and grid\n";
+    std::cout<<"PASS canvas guides: 17 tasks in both themes, two sizes, Arabic and English, window and full screen, live touch, pressure, lines and grid\n";
 }

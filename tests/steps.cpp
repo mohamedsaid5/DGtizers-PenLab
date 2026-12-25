@@ -32,6 +32,58 @@ int main() {
     assert(!Session::applicable(Parallax,cat.get(0)));
     assert(!Session::applicable(Controls,cat.get(7))); // both explicit zeros
     assert(Session::applicable(Controls,cat.get(31))); // both unspecified
+    int penProfiles=0;
+    for(const auto &item:cat.list) {
+        if(item.remote()||!item.knownPen())continue;
+        ++penProfiles;
+        assert(item.penSides()>=0 && item.penSides()<=3);
+        assert(item.penTarget(0)&&item.penTarget(4)==item.hasTail());
+        assert(item.penTarget(3)==item.thirdSwitch());
+    }
+    assert(cat.get(0).penSides()==1&&cat.get(0).hasTail());
+    assert(cat.get(81).penSides()==1&&!cat.get(81).hasTail());
+    assert(cat.get(29).penSides()==2&&!cat.get(29).hasTail());
+    assert(cat.get(65).penSides()==3&&!cat.get(65).hasTail());
+    assert(cat.get(135).penSides()==0&&!cat.get(135).hasTail());
+    assert(cat.get(181).penSides()==2&&!cat.get(181).hasTail());
+    assert(cat.get(42).penSides()==2&&cat.get(42).hasTail());
+    assert(cat.get(39).penSides()==2&&cat.get(39).hasTail());
+    assert(cat.get(38).penSides()==3&&!cat.get(38).hasTail());
+    assert(cat.get(23).penSides()==2&&!cat.get(23).hasTail());
+    auto configured=[&](int profile){
+        Session pen;pen.running=true;pen.changeTask(PenKeys);
+        pen.penOverride=profile;
+        const auto item=pen.penModel(cat.get(29));
+        assert(item.knownPen()&&item.customPen());
+        assert(item.penSides()==(profile&3)&&item.hasTail()==bool(profile&4));
+        assert(item.pen.isEmpty()==(profile!=2));
+        Event tap;tap.pen=tap.raw=tap.contact=true;tap.maximum=8191;tap.value=400;
+        pen.record(tap,.4,.6,true);tap.value=0;tap.contact=false;pen.record(tap,.4,.6,true);
+        for(int i=1;i<=item.penSides();++i){
+            assert(!pen.complete(PenKeys,item));
+            Event key;key.pen=key.penButtonsOnly=true;
+            key.side=i==1;key.side2=i==2;key.side3=i==3;
+            pen.record(key,-1,-1,false);
+            assert(pen.liveSide(i)&&pen.penDone(item,i)&&!pen.eraser);
+            key.side=key.side2=key.side3=false;pen.record(key,-1,-1,false);
+        }
+        assert(pen.complete(PenKeys,item)!=item.hasTail());
+        if(item.hasTail()){
+            tap.eraser=tap.eraseModeOnly=tap.contact=true;tap.value=600;
+            pen.record(tap,.4,.6,true);assert(!pen.eraser&&!pen.complete(PenKeys,item));
+            tap.eraseModeOnly=false;tap.contact=false;tap.value=0;
+            pen.record(tap,.4,.6,true);assert(!pen.eraser&&pen.rub);
+            tap.contact=true;tap.value=200;pen.record(tap,.4,.6,true);
+            assert(pen.eraser&&pen.penDone(item,4));
+        }
+        assert(pen.complete(PenKeys,item));
+        if(!item.hasTail()){pen.eraser=true;assert(pen.penMismatch(item)&&!pen.complete(PenKeys,item));}
+    };
+    for(int profile=0;profile<8;++profile)configured(profile);
+    Session unknown;unknown.tipSeen=unknown.side=unknown.side2=true;
+    assert(!unknown.complete(PenKeys,Model{}));
+    assert(!unknown.penModel(cat.get(0)).customPen());
+    std::cout<<"PASS "<<penProfiles<<" catalog pen profiles, all 8 switch and rear eraser combinations, unknown and mismatch checks\n";
     auto model = cat.get(65); // Kamvas 13, Gen 3
     Session s;
     s.model = model.id;
@@ -100,14 +152,17 @@ int main() {
     assert(done(Tilt));
     e.tiltX = INT_MIN;
     choose(PenKeys);
-    e.side = true; sample(0);
-    e.side2 = true; sample(0);
+    sample(200);sample(0);
+    e.side = true; sample(0); e.side=false;sample(0);
+    e.side2 = true; sample(0);e.side2=false;sample(0);
     assert(!done(PenKeys));
     Model noEraser = model;
     noEraser.map["pen"] = Arr{.05,.2,.35,-1.};
     assert(s.complete(PenKeys,noEraser));
-    e.eraser = true; sample(0);
-    assert(done(PenKeys));
+    e.eraser = true; e.eraseModeOnly=true;sample(0);
+    assert(!done(PenKeys) && !s.eraser); // The fourth PW600L marker is a third button.
+    e.eraser=e.eraseModeOnly=false;e.side3=true;sample(0);e.side3=false;sample(0);
+    assert(done(PenKeys) && s.side3 && !s.eraser);
     e.side = e.side2 = e.eraser = false;
 
     choose(Jitter);
@@ -241,5 +296,5 @@ int main() {
     e.raw=false; e.maximum=1024;
     sample(500);
     assert(!done(Pressure) && !done(Curve) && done(Coverage));
-    std::cout<<"PASS 16 guided exercises, independent retries, device-specific control events, pressure sources, touch tracking, 11 bundles and 7 controllers\n";
+    std::cout<<"PASS 17 guided exercises, independent retries, device-specific control events, pressure sources, touch tracking, 11 bundles and 7 controllers\n";
 }

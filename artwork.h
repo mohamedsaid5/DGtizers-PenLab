@@ -27,7 +27,17 @@ static QImage prepare(QImage src, bool trim) {
             }
         });
         // Close-up stylus references often reach both horizontal edges.
-        const double minimum=(!trim && w>3*h) ? .13 : .65;
+        // Edge-to-edge diagrams can leave paper visible only in their
+        // corners. Require all four corners to agree with the pale driver
+        // matte, plus dark artwork intersecting the upper or lower edge.
+        const auto driverCorner=[&](int i){
+            QRgb c=px[i];
+            return qAbs(qRed(c)-236)<=6 && qAbs(qGreen(c)-241)<=6 && qAbs(qBlue(c)-245)<=6;
+        };
+        const bool closeMap=!trim && w<=3*h && driverCorner(0) && driverCorner(w-1)
+            && driverCorner(size-1) && driverCorner(size-w)
+            && (qGray(px[w/2])<140 || qGray(px[size-w/2-1])<140);
+        const double minimum=closeMap?.025:(!trim && w>3*h) ? .13 : .65;
         if (count < (w+h-2)*minimum) return src;
         int peak=int(std::max_element(histogram,histogram+256)-histogram);
         int red=0,green=0,blue=0;
@@ -156,12 +166,12 @@ static void backdrop(QPainter &p,const QPixmap &pic,QRectF bounds,qreal radius) 
         glow.setColorAt(0,QColor(dark?"#d3e0e6":"#ffffff"));
         glow.setColorAt(1,QColor(dark?"#899fad":"#e5edf2"));
     } else if(dark) {
-        glow.setColorAt(0,QColor(tone==Deep?"#71889a":"#465d6c"));
-        glow.setColorAt(.68,QColor(tone==Deep?"#485f70":"#314856"));
-        glow.setColorAt(1,QColor("#263946"));
+        glow.setColorAt(0,QColor(tone==Deep?"#898b99":"#535561"));
+        glow.setColorAt(.68,QColor(tone==Deep?"#626573":"#373945"));
+        glow.setColorAt(1,QColor("#464854"));
     } else {
-        glow.setColorAt(0,QColor(tone==Pale?"#afc0cc":"#ffffff"));
-        glow.setColorAt(1,QColor(tone==Pale?"#e3ebf1":"#ebf0f3"));
+        glow.setColorAt(0,QColor(tone==Pale?"#c4c5ce":"#ffffff"));
+        glow.setColorAt(1,QColor(tone==Pale?"#ecf0f4":"#f1f2f6"));
     }
     p.save();
     p.setPen(Qt::NoPen);

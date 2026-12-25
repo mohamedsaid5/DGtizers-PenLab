@@ -9,8 +9,8 @@ public:
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
         auto r=QRectF(rect()).adjusted(1,1,-1,-1);
-        p.setBrush(QColor(dark?"#13232e":"#f2f7f8"));p.setPen(Qt::NoPen);p.drawRoundedRect(r,9,9);
-        auto grid=QColor(dark?"#29414e":"#dce9eb");
+        p.setBrush(QColor(dark?"#141519":"#f6f6fa"));p.setPen(Qt::NoPen);p.drawRoundedRect(r,9,9);
+        auto grid=QColor(dark?"#32343c":"#e4e5ed");
         if(task==Controls||task==Photo||task==Palm||task==Touch || task==Coverage||task==Parallax||task==PenKeys){
             const auto c=r.center();
             double rad=qMin(r.height()*.36,r.width()*.22);

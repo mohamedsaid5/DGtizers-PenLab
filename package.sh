@@ -12,6 +12,10 @@ trap 'rm -rf -- "$work"' EXIT
 stage="$work/stage"
 x86_64-w64-mingw32-objdump -f "$app" | grep -q 'file format pei-x86-64'
 qtstage "$stage"
+xp_dll="$PENLAB_XPPEN_DLL"
+echo "748bbf518ab2929f479386316d145b617cc15f6198f78ddedabf287681e6f9e6  $xp_dll" | sha256sum --quiet -c -
+mkdir -p "$stage/sdk"
+cp "$xp_dll" "$stage/sdk/libSign.dll"
 cp "$app" "$stage/PenLab.exe"
 cp -R assets notices "$stage/"
 if [[ -d IT ]]; then cp -R IT "$stage/"; fi
@@ -29,7 +33,7 @@ for path in sorted(root.rglob('*')):
         continue
     if not path.is_file():
         raise ValueError(f"Unsupported item {rel}")
-    if rel.parts[0] in ('IT','assets','notices') and path.suffix.lower() not in ('.txt','.md','.json','.ico','.png','.jpg','.jpeg','.lgpl3','.gpl3','.csv','.qss'):
+    if rel.parts[0] in ('IT','assets','notices') and path.suffix.lower() not in ('.otf','.ttf','.txt','.md','.json','.ico','.png','.jpg','.jpeg','.lgpl3','.gpl3','.csv','.qss'):
         raise ValueError(f"Unexpected content type {rel}")
     print(f'Delete "$9\\{rel.as_posix().replace("/", chr(92))}"')
 for rel in reversed(dirs):
@@ -37,14 +41,14 @@ for rel in reversed(dirs):
 PY
 for mode in setup portable; do
     extra=()
-    name=PenLab-Setup-1-Beta-5.exe
+    name=PenLab-Setup-1.1.0-Beta.exe
     if [[ "$mode" == portable ]]; then
         extra=(-DPORTABLE)
-        name=PenLab-1-Beta-5.exe
+        name=PenLab-1.1.0-Beta.exe
     fi
     makensis -NOCD -V2 "-DSTAGE=$stage" "-DMANIFEST=$work/delete.nsh" "-DOUTPUT=$work/$name" "${extra[@]}" packaging/penlab.nsi
 done
-for name in PenLab-Setup-1-Beta-5.exe PenLab-1-Beta-5.exe; do
+for name in PenLab-Setup-1.1.0-Beta.exe PenLab-1.1.0-Beta.exe; do
     cp "$work/$name" "$out/"
     sha256sum "$out/$name"
 done

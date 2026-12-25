@@ -9,3 +9,10 @@ To look for a driver, connect the tablet with a USB data cable and select it in 
 If no matching update is available, check the manufacturer's support page for the exact model and revision. Windows Update may not supply vendor controls or all pen features.
 
 Follow the installation prompts, refresh the device list, and start a new test. Try Automatic first. For other input options, open Metrics before starting a test. Direct HID requires compatible data reports. WinTab requires a compatible driver and a single pen device. Confirm the serial number on the device label before saving a report.
+
+Check the label when a BOSTO reports T0640. The T640, T640K and T640KD variants have different controls. Use the selected manufacturer's button in Device status and select the printed model and operating system. If a switch only works in the vendor's panel, record the model, driver version and missing signal for review.
+
+BOSTO   https://www.bostotablet.com/driver/
+Wacom   https://www.wacom.com/en-us/support/product-support/Drivers
+
+This driver flow uses Windows Update with operator approval. It does not run PowerShell or manage earlier services. If Defender reports a threat, stop the update and leave the item quarantined or removed. Review the threat name, time and affected path in Protection history with IT. Update security intelligence and run a full scan. Save your work before a Microsoft Defender Offline scan. Do not restore the item or add exclusions. IT can submit suspected false positives to Microsoft for review.

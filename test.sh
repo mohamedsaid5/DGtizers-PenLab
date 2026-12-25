@@ -19,7 +19,7 @@ wait_for_group() {
     for job in "${jobslist[@]}";do wait "$job";done
     jobslist=()
 }
-for test in sensor wintab presence; do
+for test in sensor wintab presence pad usb_monitor wacom_panel huion_extra; do
   g++ -std=c++17 -Wall -Wextra -O2 sensor.cpp "tests/$test.cpp" -o "$dir/$test" &
   jobslist+=($!)
 done
@@ -27,6 +27,10 @@ wait_for_group
 "$dir/sensor"
 "$dir/wintab"
 "$dir/presence"
+"$dir/pad"
+"$dir/usb_monitor"
+"$dir/wacom_panel"
+"$dir/huion_extra"
 objs=()
 for f in sensor driver qt-original/v18_visuals qt-original/v18_test_page; do
   obj="$dir/$(basename "$f").o"
@@ -35,13 +39,14 @@ for f in sensor driver qt-original/v18_visuals qt-original/v18_test_page; do
   objs+=("$obj")
 done
 wait_for_group
-for test in physical canvas steps photos; do
+for test in physical canvas steps photos canvas_input auto_keys catalog_matrix oem sdk_keys; do
   qtlinux tests/$test.cpp -o "$dir/$test" &
   jobslist+=($!)
 done
 wait_for_group
-for test in physical canvas steps photos;do timeout 90 "$dir/$test";done
+for test in physical canvas steps photos canvas_input auto_keys catalog_matrix oem sdk_keys;do timeout 90 "$dir/$test";done
 QT_SCALE_FACTOR=1.5 timeout 90 "$dir/canvas"
+QT_SCALE_FACTOR=1.5 timeout 90 "$dir/canvas_input"
 qtlinux qt-original/test_visuals.cpp "$dir/v18_visuals.o" -o "$dir/visuals" &
 jobslist+=($!)
 qtlinux qt-original/test_page.cpp "$dir/v18_visuals.o" "$dir/v18_test_page.o" -o "$dir/page" &
@@ -50,11 +55,14 @@ wait_for_group
 timeout 90 "$dir/visuals"
 timeout 90 "$dir/page"
 # These executables exercise the real Qt controls with synthetic sensors in an isolated data directory.
-for test in workflow tests_reports interaction performance; do
+for test in workflow tests_reports interaction performance usb_check coaching dropouts long_watch shortcut_guard display_guide coach_preview panel_stability; do
   qtlinux -DDRIVER_CHECK "tests/$test.cpp" "${objs[@]}" -o "$dir/$test" &
   jobslist+=($!)
+  if (( ${#jobslist[@]} >= 3 )); then wait_for_group; fi
 done
 qtlinux -DTEST_LAB -DDRIVER_CHECK main.cpp "${objs[@]}" -o "$dir/uitest" &
 jobslist+=($!)
 wait_for_group
-for test in workflow tests_reports interaction performance uitest; do timeout 90 "$dir/$test";done
+for test in workflow tests_reports interaction performance usb_check coaching dropouts long_watch shortcut_guard display_guide coach_preview panel_stability uitest; do timeout 90 "$dir/$test";done
+
+QT_SCALE_FACTOR=1.5 timeout 90 "$dir/panel_stability"

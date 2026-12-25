@@ -181,7 +181,7 @@ int labTest(Lab &l) {
     l.go(0);
     CHECK(l.side->width() == 62);
     l.pref.setValue("showAll",false);l.fillTasks();
-    CHECK(l.tasks->count()==16 && l.tasks->item(Stress)->isHidden() && !l.tasks->item(Controls)->isHidden());
+    CHECK(l.tasks->count()==Count && l.tasks->item(Stress)->isHidden() && !l.tasks->item(Controls)->isHidden());
     l.pref.setValue("showAll",true);l.fillTasks();CHECK(!l.tasks->item(Stress)->isHidden());
     l.pref.setValue("ar",false);l.pref.setValue("fold",false);l.rebuild();
     l.resize(1366,768);l.selectTask(Pressure);l.beginEnd();
@@ -218,6 +218,6 @@ int labTest(Lab &l) {
     q.control(dial);
     CHECK(q.dir[1] == 3);
     qDebug() << "PASS: 238 models, USB selection, isolated pressure, release, HID controls, full grid, "
-                "fullscreen, 16 tasks, history, search, themes, CRUD";
+                "fullscreen, 17 tasks, history, search, themes, CRUD";
     return 0;
 }

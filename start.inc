@@ -2,6 +2,12 @@
 #include "tests/lab.inc"
 #endif
 int main(int argc, char **argv) {
+#ifdef Q_OS_WIN
+    if(argc==2 && QByteArray(argv[1])=="--xppen-controls"){
+        QCoreApplication workerApp(argc,argv);
+        return xpsdk::worker::run();
+    }
+#endif
     QApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
     QApplication::setAttribute(Qt::AA_UseHighDpiPixmaps);
 #if QT_VERSION >= QT_VERSION_CHECK(5, 14, 0)
@@ -9,7 +15,7 @@ int main(int argc, char **argv) {
 #endif
     QApplication app(argc, argv);
     app.setApplicationName("PenLab Beta");
-    app.setApplicationVersion("1.0.0-beta.5");
+    app.setApplicationVersion("1.1.0-beta");
     app.setOrganizationName("DGtizers");
     app.setStyle(QStyleFactory::create("Fusion"));
     QPixmapCache::setCacheLimit(62000);
@@ -27,13 +33,13 @@ int main(int argc, char **argv) {
         return 2;
     QLockFile lock(path("open.lock"));
     if (!lock.tryLock(50)) {
-        QMessageBox::information(nullptr, "PenLab 1 Beta", "PenLab is already running for this Windows account.");
+        QMessageBox::information(nullptr, "PenLab 1.1.0 Beta", "PenLab is already running for this Windows account.");
         return 0;
     }
     if (json(assets + "/data/models.json").array().size() != 238 ||
         json(assets + "/specs.json").array().size() != 238 ||
         json(assets + "/coords.json").object().size() < 159 || artwork(assets + "/data/0.jpg").isNull()) {
-        QMessageBox::critical(nullptr, "PenLab 1 Beta", "Cannot read the catalog. Install the complete package.");
+        QMessageBox::critical(nullptr, "PenLab 1.1.0 Beta", "Cannot read the catalog. Install the complete package.");
         return 2;
     }
     Lab lab;

@@ -81,7 +81,16 @@ S reportPictures(const Obj &o) const {
         penlab18::visuals::drawReportCharts(p,graphs.width(),chart,grid,false);
         p.end();
         if(!chart.isEmpty())add(graphs.copy(24,524,768,169),312);
-        if(grid.size()==48 && (grid.contains('1') || o.value("coverageSource").toString()!="none"))
+        const S detail=o.value("coverageBitmap").toString();
+        if(detail.size()==192||detail.size()==768){
+            const int cols=detail.size()==192?16:32, pitch=640/cols;
+            QImage map(640,480,QImage::Format_RGB32);map.fill(Qt::white);
+            QPainter cells(&map);
+            for(int i=0;i<detail.size();++i)
+                cells.fillRect(QRect((i%cols)*pitch,(i/cols)*pitch,pitch-2,pitch-2),
+                               QColor(detail.at(i)=='1'?"#5059b9":"#e2e9ed"));
+            cells.end();add(map,304);
+        }else if(grid.size()==48 && (grid.contains('1') || o.value("coverageSource").toString()!="none"))
             add(graphs.copy(24,728,310,240),155);
     }
     auto ink=readSavedInk(o.value("ink").toString());
@@ -92,10 +101,11 @@ S reportPictures(const Obj &o) const {
     }
     return markup;
 }
-Obj snapshot() {
-    auto &a = now();
-    auto m = model();
-    auto d = devices.value(active, a.identity);
+Obj snapshot() {return snapshotFor(active);}
+Obj snapshotFor(const S &key) {
+    auto &a = sessions[key];
+    auto m = a.penModel(cat.get(a.model));
+    auto d = devices.value(key, a.identity);
     S sn = a.serial.isEmpty() ? str(d.serial) : a.serial;
     Obj o{{"id", a.id},
           {"date", QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm:ss")},
@@ -109,16 +119,18 @@ Obj snapshot() {
           {"firmware", str(d.firmware)},
           {"battery", a.battery},
           {"code", m.code},
-          {"result", a.result(m)},
+          {"result", a.result(m,needsUsbReview(a,key))},
           {"reason", a.note},
           {"samples", a.samples},
           {"buttons", a.up.size()},
+          {"penTapZonesTouched",a.tapped.size()},
           {"source", a.source},
           {"ratedLevels", m.rated},
           {"rawPressure", a.rawPressure},
           {"change", a.hasChange?QJsonValue(double(a.change)):QJsonValue()},
           {"current",a.current},
-          {"unplaced",a.unplaced},
+          {"sdkTransitions",a.sdkTransitions},{"unplaced",a.unplaced},{"hardwareTransitions",a.hardwareTransitions},
+          {"shortcutTransitions",a.shortcutTransitions},{"lastHardware",a.lastHardware},
           {"map",m.map["code"]},
           {"profilePressureMax",d.profilePressureMax},
           {"pointerPressureMax",d.pointerPressureMax},
@@ -129,9 +141,16 @@ Obj snapshot() {
           {"first", a.first},
           {"distinctPressure", a.values.size()},
           {"coverage", a.cells.size()},
+          {"tabletGridHits",a.physicalHits()},{"tabletEdges",a.physicalEdges.size()},
+          {"tabletVerified",a.physicalCoverage()},
           {"coverageSource", a.coverageSource<0 ? "none" : a.rawArea ? "HID" : "Screen"},
           {"edges", a.edges.size()},
           {"fineCoverage", a.fine.size()},
+          {"gridSize",a.gridSize()}, {"gridCovered",a.gridHits().size()},
+          {"tipSeen",a.tipSeen},{"side3",a.side3},{"eraseModeSeen",a.eraseModeSeen},
+          {"penSides",m.penSides()},{"penTail",m.hasTail()},{"penChoice",m.customPen()},
+          {"noTail",m.knownPen()&&!m.hasTail()},{"layoutKnown",m.knownPen()},{"thirdSwitch",m.thirdSwitch()},
+          {"strokesStarted",a.strokesStarted},{"continuousStroke",a.drawComplete},
           {"repeatMisses", a.repeat()},
           {"tilt", a.tilt},
           {"gaps", a.gaps},
@@ -158,12 +177,19 @@ Obj snapshot() {
     for(int i=0;i<Count;i++){
         bool completed=a.complete(i,m);
         bool check=(i==Controls && ((completed && !m.fieldVerified()) || a.unplaced>0 || !a.down.isEmpty())) ||
+                   (i==PenKeys && (!m.knownPen() || a.penMismatch(m) || (a.eraseModeSeen&&m.penTarget(2)&&!a.side2))) ||
+                   (i==Dropouts && a.continuity.hasData() && (!a.continuity.done() || a.continuity.flagged())) ||
                    (i==Palm && a.palmReviewed && a.palmStray) ||
-                   (i==Coverage && completed && !a.rawArea) ||
+                   (i==Coverage && completed && !a.physicalCoverage()) ||
                    (i==Pressure && completed && (!a.rawPressure || (m.rated>0 && a.max-a.low+1!=m.rated)));
         steps.append(Obj{{"task",i},{"applicable",a.applicable(i,m)},{"shown",extra || basicTask(i)},
                          {"progress",qBound(0,a.progress(i,m),100)},{"complete",completed},{"review",check}});
     }
+    if(usb.belongsTo(key) && usb.revision>a.usbRevisionAtReset){
+        o["usbCheck"]=usb.report();
+        o["usbReview"]=needsUsbReview(a,key);
+    }
+    if(a.continuity.hasData())o["continuity"]=a.continuity.report();
     o["steps"]=steps;
     o["activeStep"]=a.task;
     o["palmReviewed"]=a.palmReviewed;
@@ -194,6 +220,11 @@ Obj snapshot() {
     for (int i = 1; i <= qMin(16, m.dials); i++)
         dials << a.dir.value(i);
     o["grid"] = grid;
+    if(a.gridMode!=0 && a.coverageSource>=0){
+        S bitmap;
+        for(int cell=0;cell<a.gridSize();cell++)bitmap+=a.gridHits().contains(cell)?'1':'0';
+        o["coverageBitmap"]=bitmap;
+    }
     o["curve"] = curve;
     o["keys"] = buttons;
     o["dials"] = dials;
@@ -224,12 +255,12 @@ S stepSummary(Obj o, bool print) const {
             pending<<escape(taskName(i));continue;
         }
         auto shade=step["review"].toBool()?(print?"#85480F":alert()):
-                     step["complete"].toBool()?(print?"#08796f":teal()):(print?"#536875":muted());
+                     step["complete"].toBool()?(print?"#087956":successInk()):(print?"#536875":muted());
         rows+="<tr><td width='63%'>"+escape(taskName(i))+"</td><td style='color:"+shade+"'>"+stepDescription(step)+"</td></tr>";
     }
     if(!total)return {};
     S summary="<h3>"+L("Steps recorded","خطوات مسجّلة")+" &nbsp; "+measurement(n(done)+" / "+n(total))+"</h3>";
-    if(!rows.isEmpty())summary+="<table cellspacing='0' cellpadding='3' width='100%'>"+rows+"</table>";
+    if(!rows.isEmpty())summary+="<table cellspacing='0' cellpadding='3' width='98%'>"+rows+"</table>";
     if(!pending.isEmpty())summary+="<p style='color:"+(print?S("#536875"):muted())+"'><b>"+L("Pending","لم يكتمل")+"</b> &nbsp; "+pending.join(" · ")+"</p>";
     return summary;
 }
@@ -241,12 +272,30 @@ S formatReport(Obj o,bool print=false,bool includeSteps=true) {
         return s.isEmpty() || (s == "-1" && k!="change") ? na() : escape(s);
     };
     const S result=o.value("result").toString();
-    S shade=result=="PASS" ? (print?"#08796f":teal()) : result=="FAIL" ? (print||!dark?"#a53333":"#ffaaa1"):
+    S shade=result=="PASS" ? (print?"#087956":successInk()) : result=="FAIL" ? (print||!dark?"#a53333":"#ffaaa1"):
             result=="REVIEW" ? (print?"#85480f":alert()) : (print?"#536875":muted());
     S b="<div dir='"+S(ar?"rtl":"ltr")+"'><h2 style='margin:0'>"+f("model")+"</h2>"
         "<p style='margin:5px 0'><b style='color:"+shade+"'>"+escape(reportState(result))+
         "</b> &nbsp; "+measurement(f("date")+" &nbsp; #"+f("id"))+"</p>";
+    if(!print&&includeSteps&&pref.value("historySummary",true).toBool()&&o["scope"].toString()!="controller"&&o["samples"].toInt()>0){
+        b+="<table width='96%' bgcolor='"+bg()+"' cellspacing='0' cellpadding='9'><tr>";
+        auto stat=[&](S caption,S key,S unit=""){
+            auto value=o.value(key).toInt(-1);
+            b+="<td width='25%'><span style='font-size:12px;color:"+muted()+"'>"+caption+
+               "</span><br><b style='font-size:16px'>"+measurement(value<0?na():n(value)+unit)+"</b></td>";
+        };
+        stat(L("Peak","أعلى ضغط"),"peak");stat(L("Rate","المعدل"),"rate"," Hz");
+        stat(L("Samples","العينات"),"samples");stat(L("Gaps","الفجوات"),"gaps");
+        b+="</tr></table>";
+    }
     if(print)b="<h3>PenLab &nbsp; "+L("Inspection report","تقرير الفحص")+"</h3>"+b;
+    if(o.value("interrupted").toBool())
+        b+="<p><b>"+L("Device disconnected","الجهاز اتفصل")+"</b> &nbsp; "+
+           L("Measurements taken before disconnection. Start a fresh test after reconnecting.",
+             "دي القراءات قبل الفصل. ابدأ فحص جديد بعد إعادة التوصيل.")+"</p>";
+    if(o.value("pendingWrite").toBool())
+        b+="<p><b>"+L("Not yet saved on disk. Retry from Test before closing.",
+                     "لسه ما اتحفظش على الجهاز. أعد محاولة الحفظ من صفحة الفحص قبل الإغلاق.")+"</b></p>";
     if(!o.value("reason").toString().isEmpty())
         b+="<p style='color:"+shade+"'><b>"+L("Confirmed fault","عطل مؤكد")+"</b> &nbsp; "+f("reason")+"</p>";
     auto item = [&](S title, S val) {
@@ -278,6 +327,13 @@ S formatReport(Obj o,bool print=false,bool includeSteps=true) {
         item(L("Rate test   /   Gaps   /   Delay","اختبار المعدل   /   الفجوات   /   التأخير"),
              f("stepRate")+" Hz   /   "+f("rateGaps")+"   /   "+f("stepDelay")+" ms");
     if(o.value("coverageSource").toString()!="none" || o.value("coverage").toInt()>0){
+    if(o.contains("tabletGridHits")){
+        item(L("Physical tablet","سطح التابلت"),o["tabletGridHits"].toInt()==0?
+            L("Axes unavailable","المحاور مش متاحة"):
+            f("tabletGridHits")+" / "+f("gridSize")+"   ·   "+L("Edges  ","الحواف  ")+f("tabletEdges")+" / 4");
+    }
+    if(o.contains("gridSize"))
+        item(L("Selected grid","الشبكة المختارة"),f("gridCovered")+" / "+f("gridSize"));
     item(L("Coverage   /   Edges", "التغطية   /   الحواف"),
          f("coverage") + " / 48   ·   " + f("edges") + " / 4   ·   " + f("coverageSource"));
     item(L("Fine grid   /   Repeated misses", "الشبكة الدقيقة   /   الخانات المتكررة"),
@@ -290,7 +346,50 @@ S formatReport(Obj o,bool print=false,bool includeSteps=true) {
     if(o.value("touch").toInt()>0)item(L("Simultaneous touches","لمسات متزامنة"),f("touch"));
     if(o.value("stressSec").toInt()>0 || o.value("stressSamples").toInt()>0)
         item(L("Stress test   /   Samples","التحمّل   /   العينات"),f("stressSec")+" s   /   "+f("stressSamples"));
-    item(L("Side 1   /   Side 2   /   Eraser", "زر ١   /   زر ٢   /   ممحاة"),
+    if(o["usbCheck"].isObject())item(L("USB stability","ثبات اتصال USB"),escape(UsbCheckState::summary(o["usbCheck"].toObject())));
+    if(o["continuity"].isObject()){
+        auto d=o["continuity"].toObject();
+        item(L("Pen dropouts","تقطيع القلم"),escape(d["finding"].toString())+" · "+n(d["lines"].toInt())+"/"+n(d["goal"].toInt()));
+        item(L("Source","المصدر"),escape(d["channel"].toString())+" · "+
+             (d["tabletCoordinates"].toBool()?L("Tablet","التابلت"):L("Screen","الشاشة")));
+        int pass=0;
+        for(auto check:d["passes"].toArray()){
+            auto t=check.toObject();++pass;
+            QStringList regions;
+            for(auto c:t["review"].toArray()){
+                int k=c.toInt();
+                regions<<S(QChar('A'+k/12))+n(1+k%12);
+            }
+            item(L("Pass ","جولة ")+n(pass)+" · "+escape(t["pen"].toString()),
+                 n(t["rows"].toInt())+"/6 · "+
+                 (t["manualRowEnds"].toInt()>0?n(t["manualRowEnds"].toInt())+L(" manual row ends · "," نهاية يدوية · "):S())+
+                 n(t["breaks"].toInt())+L(" lifts"," رفع")+" · "+
+                 n(t["gapsOver120ms"].toInt())+L(" gaps"," فجوات")+" · "+n(t["maxGapMs"].toInt())+" ms"+
+                 (regions.isEmpty()?S():" · "+regions.join(", ")));
+        }
+        item(L("Repeated cells","خلايا متكررة"),"A "+n(d["repeatA"].toInt())+
+             (d["compared"].toBool()?" · B "+n(d["repeatB"].toInt())+" · "+L("Both ","مشتركة ")+n(d["overlap"].toInt()):S()));
+    }
+    if(o.contains("continuousStroke"))item(L("Continuous drawing","خط رسم متصل"),f("continuousStroke"));
+    if(o.contains("tipSeen"))item(L("Nib","سن القلم"),f("tipSeen"));
+    if(!o.contains("penSides")&&o.value("thirdSwitch").toBool())item(L("Third switch","الزر الثالث"),f("side3"));
+    if(o.value("eraseModeSeen").toBool()&&!o.value("eraser").toBool())
+        item(L("Erase mode","وضع المسح"),L("Reported by driver. Physical eraser unconfirmed.","التعريف أرسل وضع المسح. الممحاة الفعلية غير مؤكدة."));
+    if(o.contains("penSides")){
+        const int count=o["penSides"].toInt(-1);
+        item(L("Pen layout","تجهيزات القلم"),count<0?L("Unconfirmed","غير مؤكدة"):
+            (o["penChoice"].toBool()?L("Selected for this check","اختيار للفحص الحالي"):L("Catalog","الكتالوج"))+
+            " · "+n(count)+L(" side switches"," أزرار جانبية")+
+            (o["penTail"].toBool()?L(" + eraser"," وممحاة"):S()));
+        for(int k=1;k<=3;++k){
+            auto name="side"+n(k);
+            if(k<=count || o[name].toBool())
+                item(L("Side switch ","زر جانبي ")+n(k),f(name));
+        }
+        if(o["penTail"].toBool()||o["eraser"].toBool())item(L("Rear eraser","الممحاة الخلفية"),f("eraser"));
+    }else if(o["thirdSwitch"].toBool()||o["noTail"].toBool())
+        item(L("Side 1   /   Side 2","زر ١   /   زر ٢"),pair("side1","side2"));
+    else item(L("Side 1   /   Side 2   /   Eraser", "زر ١   /   زر ٢   /   ممحاة"),
          pair("side1", "side2") + "   /   " + f("eraser"));
     if(o.value("palmReviewed").toBool())
         item(L("Palm check","اختبار راحة اليد"),o.value("palmStray").toBool()
@@ -312,14 +411,20 @@ S formatReport(Obj o,bool print=false,bool includeSteps=true) {
     if (o["battery"].toInt(-1) >= 0)
         item(L("Battery", "البطارية"), f("battery") + "%");
     if(!o.value("signal").toString().isEmpty())item(L("Last signal", "آخر إشارة"), f("signal"));
+    if(o.contains("hardwareTransitions")&&(o["hardwareTransitions"].toInt()||o["shortcutTransitions"].toInt())){
+        item(L("Hardware events / shortcuts","إشارات مؤكدة / اختصارات"),pair("hardwareTransitions","shortcutTransitions"));
+        if(!o.value("lastHardware").toString().isEmpty())
+            item(L("Last hardware ID","آخر إشارة مؤكدة"),f("lastHardware"));
+    }
+    if(o["sdkTransitions"].toInt()>0)item(L("XPPen SDK · transitions","XPPen SDK · ضغط ورفع"),f("sdkTransitions"));
     if(o["unplaced"].toInt()>0)item(L("Signals without a confirmed location","إشارات بدون مكان مؤكد"),f("unplaced"));
     if(!o["metrics"].toString().isEmpty())b+="<p>"+escape(o["metrics"].toString()).replace("\n","<br>")+"</p>";
 
     b +=
         "<p>" +
-        L("PASS covers the measured pressure exercise, coverage and known controls, or controller controls alone. "
+        L("PASS covers the basic pen, drawing, coverage and known control checks, or the remote alone. "
           "Missing input is not proof of a defect.",
-          "النجاح يخص الضغط والتغطية والأزرار المعروفة، أو أزرار وحدة التحكم وحدها. غياب الإشارة لا يثبت العطل.") +
+          "النجاح يخص فحوص القلم والرسم والتغطية والأزرار الأساسية، أو الريموت وحده. غياب الإشارة لا يثبت العطل.") +
         "</p>";
     return b+reportPictures(o)+"</div>";
 }
@@ -328,20 +433,23 @@ bool save() {
         return false;
     return saveReportObject(snapshot());
 }
-bool saveReportObject(const Obj &obj) {
-    if(now().id.isEmpty() || obj.value("id").toString()!=now().id)return false;
+bool appendReport(const Obj &obj,bool automatic) {
     QLockFile lock(path("history.lock"));
     lock.setStaleLockTime(30000);
-    if (!lock.tryLock(200)) {
-        info(this, L("History is busy. Try again.", "السجل مشغول. جرّب مرة تانية."));
+    if (!lock.tryLock(automatic?0:200)) {
+        if(!automatic)info(this, L("History is busy. Try again.", "السجل مشغول. جرّب مرة تانية."));
         return false;
     }
     auto bytes = QJsonDocument(obj).toJson(QJsonDocument::Compact) + "\n";
     QFile out(path("tests.jsonl"));
     if (!out.open(QIODevice::WriteOnly | QIODevice::Append) || out.write(bytes) != bytes.size() || !out.flush()) {
-        info(this, L("Could not save report", "تعذر حفظ التقرير"));
+        if(!automatic)info(this, L("Could not save report", "تعذر حفظ التقرير"));
         return false;
     }
+    return true;
+}
+bool saveReportObject(const Obj &obj) {
+    if(now().id.isEmpty() || obj.value("id").toString()!=now().id || !appendReport(obj,false))return false;
     now().dirty = false;
     savedClock.start();state->show();
     state->setText(L("Saved to history  #", "تم الحفظ في السجل  #") + now().id);
@@ -355,7 +463,11 @@ QTextBrowser *reviewText=nullptr;
 QLineEdit *reviewNote=nullptr;
 QPushButton *reviewSave=nullptr,*reviewNext=nullptr;
 QLabel *reviewCount=nullptr,*reviewHint=nullptr,*recordCount=nullptr;
-QComboBox *historyStatus=nullptr;
+QComboBox *historyStatus=nullptr,*historyPeriod=nullptr;
+QLabel *reportCounts[4]={};
+QStringList periodNames()const{
+    return {L("All dates","كل الفترات"),L("Today","اليوم"),L("Last 7 days","آخر ٧ أيام"),L("Last 30 days","آخر ٣٠ يوم")};
+}
 QVector<QPushButton*> reportActions;
 S reviewDevice,reviewId;
 bool openingReview=false;
@@ -391,7 +503,7 @@ void setReviewNote(S note) {
         a.dirty=true;
     }
     reviewSnapshot["reason"]=note;
-    reviewSnapshot["result"]=a.result(model());
+    reviewSnapshot["result"]=a.result(model(),reviewSnapshot["usbReview"].toBool());
     reviewText->setHtml(formatReport(reviewSnapshot,false,false));
     reviewHint->setText(note.isEmpty()?L("Fault removed. Save to update history.","اتلغى العطل. احفظ لتحديث السجل."):
                                         L("Fault recorded. Save to update history.","اتسجّل العطل. احفظ لتحديث السجل."));
@@ -433,7 +545,7 @@ void resultPage() {
         auto line=new QHBoxLayout(cell);
         line->setContentsMargins(4,0,4,0);
         line->setSpacing(8);
-        auto number=label(complete?"✓":n(count).rightJustified(2,'0'),13,complete?teal():muted(),600);
+        auto number=label(complete?"✓":n(count).rightJustified(2,'0'),13,complete?successInk():muted(),600);
         number->setFixedWidth(21);
         line->addWidget(number);
         auto text=label(taskName(i),13,ink(),500);
@@ -514,7 +626,7 @@ void buildReview() {
         setReviewNote(reviewNote->text().trimmed());
         if(saveReportObject(reviewSnapshot)) {
             {QSignalBlocker b(historySearch),c(historyStatus);
-             historySearch->clear();historyStatus->setCurrentIndex(0);}
+             historySearch->clear();historyStatus->setCurrentIndex(0);historyPeriod->setCurrentIndex(0);}
             go(3);
             for(int i=0;i<past->count();++i){
                 if(records.value(past->item(i)->data(Qt::UserRole).toInt()).value("id").toString()==reviewId){
@@ -540,6 +652,13 @@ void history() {
     past->clear();
     reportView->clear();
     QSet<S> ids;
+    // A locked or full history must not discard a detached session, nor
+    // let an older saved revision masquerade as its latest measurements.
+    for(auto obj:pendingReports){
+        ids.insert(obj["id"].toString());
+        obj["pendingWrite"]=true;
+        records<<obj;
+    }
     QStringList files = {path("tests.jsonl"), legacy() + "/tests.jsonl",
                          QDir::homePath() + "/AppData/Local/DGtizers/PenLab12/tests.jsonl"};
     files << pref.value("legacyFile").toString();
@@ -577,19 +696,37 @@ void filterHistory() {
     past->clear();
     reportView->clear();
     const S stateKey=historyStatus->currentData().toString();
-    for (int i = 0; i < records.size(); i++) {
+    int counts[4]={};
+    const int days=QVector<int>{0,1,7,30}.value(historyPeriod->currentIndex());
+    const bool ascending=pref.value("oldestFirst",false).toBool();
+    const auto today=QDate::currentDate();
+    for (int j = 0; j < records.size(); j++) {
+        int i=ascending?records.size()-1-j:j;
         auto a = records[i];
-        if(!stateKey.isEmpty() && a["result"].toString()!=stateKey)continue;
+        if(days){
+            auto date=QDate::fromString(a["date"].toString().left(10),Qt::ISODate);
+            if(!date.isValid()||date>today||date.daysTo(today)>=days)continue;
+        }
         S line = a["model"].toString()+"\n"+a["date"].toString()+"   ·   "+reportState(a["result"].toString())+"\n"+
                  a["serial"].toString() + "   #" + a["id"].toVariant().toString();
         if (!(line+" "+a["result"].toString()+" "+a["usb"].toString()).contains(historySearch->text().trimmed(), Qt::CaseInsensitive))
             continue;
+        auto code=a["result"].toString();
+        ++counts[0];
+        if(code=="PASS")++counts[1];
+        if(code=="REVIEW")++counts[2];
+        if(code=="FAIL")++counts[3];
+        if(!stateKey.isEmpty()&&code!=stateKey)continue;
+        auto sn=pref.value("historySerial",true).toBool()?a["serial"].toString():S();
         line=a["model"].toString()+"\n"+measurement(a["date"].toString())+"   ·   "+reportState(a["result"].toString())+"\n"+
-             measurement(a["serial"].toString()+"   #"+a["id"].toVariant().toString());
+             measurement(sn+"   #"+a["id"].toVariant().toString());
         auto it = new QListWidgetItem(line, past);
         it->setData(Qt::UserRole, i);
+        it->setData(Qt::UserRole+1,QStringList{a["model"].toString(),measurement(a["date"].toString()),
+                    reportState(code),measurement(sn.isEmpty()?"#"+a["id"].toVariant().toString():sn),code});
         it->setToolTip(line);
     }
+    for(int j=0;j<4;++j)reportCounts[j]->setText(n(counts[j]));
     recordCount->setText(measurement(n(past->count())+" / "+n(records.size())));
     for(auto action:reportActions)action->setEnabled(past->count()>0);
     if (past->count())
@@ -700,6 +837,12 @@ void historyPage() {
     reportActions.clear();
     auto v = col(w, 0);
     auto r = row(v);
+    reportCounts[0]=summaryTile(r,4,L("Reports","التقارير"),ink());
+    reportCounts[1]=summaryTile(r,5,L("Passed","ناجح"),successInk());
+    reportCounts[2]=summaryTile(r,1,L("Needs review","يحتاج مراجعة"),alert());
+    reportCounts[3]=summaryTile(r,6,L("Failed","عطل مؤكد"),dark?"#ffaaa1":"#b93333");
+    if(!pref.value("historyTotals",true).toBool())for(auto count:reportCounts)count->parentWidget()->hide();
+    r=row(v);
     historySearch = new QLineEdit;
     historySearch->setPlaceholderText(L("Scan a barcode or search by ID, serial or model",
                                         "امسح الباركود أو ابحث برقم الفحص أو السيريال أو الموديل"));
@@ -707,7 +850,12 @@ void historyPage() {
     r->addWidget(historySearch, 1);
     historyStatus=combo();
     historyStatus->setAccessibleName(L("Result filter","تصفية حسب النتيجة"));
-    historyStatus->setFixedWidth(176);
+    historyStatus->setFixedWidth(138);
+    historyPeriod=combo();historyPeriod->addItems(periodNames());historyPeriod->setFixedWidth(136);
+    historyPeriod->setAccessibleName(L("Inspection date","تاريخ الفحص"));
+    historyPeriod->setCurrentIndex(qBound(0,pref.value("historyRange",0).toInt(),3));
+    r->addWidget(historyPeriod);
+    connect(historyPeriod,QOverload<int>::of(&QComboBox::currentIndexChanged),this,[this]{filterHistory();});
     historyStatus->addItem(L("All results","كل النتائج"),"");
     for(auto code:QStringList{"REVIEW","PASS","FAIL","NOT TESTED"})
         historyStatus->addItem(reportState(code),code);
@@ -722,8 +870,9 @@ void historyPage() {
         }
     }));
     auto middle = row(v);
-    v->setStretch(1, 1);
+    v->setStretch(2, 1);
     past = new QListWidget;
+    past->setItemDelegate(new HistoryRow(past));past->setMouseTracking(true);
     past->setMinimumWidth(250);
     past->setWordWrap(true);
     past->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
@@ -731,9 +880,9 @@ void historyPage() {
     past->setStyleSheet("QListWidget{padding:7px;border:1px solid "+edge()+";border-radius:14px;outline:none}"
                         "QListWidget::item{padding:10px 8px;margin:1px;border-radius:9px}"
                         "QListWidget::item:selected{background:"+wash()+";color:"+ink()+";}");
-    middle->addWidget(past, 2);
+    middle->addWidget(past, 4);
     reportView = new QTextBrowser;
-    middle->addWidget(reportView, 3);
+    middle->addWidget(reportView, 7);
     styleReportView(reportView);
     connect(historyStatus,QOverload<int>::of(&QComboBox::currentIndexChanged),this,[this](int){filterHistory();});
     connect(historySearch, &QLineEdit::textChanged, this, [this] { filterHistory(); });

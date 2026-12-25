@@ -1,9 +1,11 @@
 #include <QPainterPath>
 #pragma once
 #include "core.h"
+#include "canvas_input.h"
 #include "original/ink.h"
 #include "surface_guides.h"
 #include "artwork.h"
+#include "continuity_view.h"
 static QRectF fit(QSize obj, QRectF r) {
     if (obj.isEmpty() || r.isEmpty())
         return {};
@@ -44,6 +46,20 @@ class Surface : public QWidget {
     QSize dotSize;
     QVector<QPointF> dotPoints;
 
+    QTimer idlePointer;
+    bool inactiveTip=false;
+    void moveEvent(QMoveEvent *e) override {
+        forgetMapping();
+        QWidget::moveEvent(e);
+    }
+    void resizeEvent(QResizeEvent *e) override {
+        forgetMapping();
+        QWidget::resizeEvent(e);
+    }
+    void hideEvent(QHideEvent *e) override {
+        retirePointer();
+        QWidget::hideEvent(e);
+    }
     void strokes(QPainter &p) {
         // The v18 fitted backing could leave a strip unpaintable after a resize.
         // Preserve normalized input and replay onto the full new viewport instead.
@@ -95,6 +111,10 @@ class Surface : public QWidget {
         bool pen = (!map && a.task == PenKeys && !m.pen.isEmpty());
         bool reference = map && !m.layout.isEmpty();
         QPixmap pic = artwork(pen ? m.pen : reference ? m.layout : m.photo,1600,pen || reference);
+        if(a.task==PenKeys && (!pen || pic.isNull())){
+            SurfaceGuides view{p,a,m,double(width()),double(height()),full};
+            view.penDiagram();view.penStatus();return;
+        }
         QRectF r = fit(pic.size(), QRectF(rect()).adjusted(12, 14, -12, map || a.task==PenKeys ? -76 : -20));
         if (!r.isEmpty()) {
             // The entire frame remains intact for normalized control positions.
@@ -128,19 +148,13 @@ class Surface : public QWidget {
             Arr z = m.map["pen"].toArray();
             for (int i = 0; i < z.size(); i++)
                 if (z[i].toDouble() >= 0) {
+                    const int k=(i==3&&!m.thirdSwitch())?4:i;
+                    if(!m.penTarget(k))continue;
                     double u = z[i].toDouble();
                     pulse({r.x() + r.width() * u, r.center().y()},
-                          i == 0   ? a.contact
-                          : i == 1 ? a.b1
-                          : i == 2 ? a.b2
-                                   : a.rub,
-                          i == 0   ? a.contact
-                          : i == 1 ? a.side
-                          : i == 2 ? a.side2
-                                   : a.eraser,
-                          i == 0   ? "•"
-                          : i == 3 ? "E"
-                                   : n(i),
+                          i==0 ? a.contact&&!a.rub : k==4?a.rub:a.liveSide(k),
+                          a.penDone(m,k),
+                          i==0 ? "•" : k==4?"E":n(k),
                           0, false);
                 }
         } else if (reference && !pic.isNull()) {
@@ -154,10 +168,44 @@ class Surface : public QWidget {
                 const auto now = QDateTime::currentMSecsSinceEpoch();
                 const auto stamp = dial ? a.dialFlash.value(j) : a.keyFlash.value(i + 1);
                 const bool flash = stamp > 0 && now >= stamp && now - stamp < 260;
+                if(m.penTap()&&!a.ambig && a.model==m.id){
+                    pulse(pt,a.tapHeld==i+1 || (a.tapRecent==i+1 && now>=a.tapAt && now-a.tapAt<240),
+                          a.tapped.contains(i+1),n(i+1),0.,false);
+                    continue;
+                }
                 pulse(pt, trusted && (flash || (!dial && a.down.contains(i + 1))),
                       trusted && (dial ? a.dir.value(j) == 3 : a.up.contains(i + 1)),
                       m.position() ? n(i + 1) : "·", trusted ? a.spin.value(j) * .35 : 0., dial);
             }
+        }
+        if(map && !Session::applicable(Controls,m)){
+            textAt(p,QRectF(8,height()-66,width()-16,60),a.hint(m),muted(),width()<440?11:14,Qt::AlignCenter|Qt::TextWordWrap);
+            return;
+        }
+        if(map && pic.isNull() && sensor::packet::bostoCode(a.identity)==L"T640"){
+            // Show the ambiguity and actual observations, never an invented key layout.
+            const bool received=!a.lastSignal.isEmpty();
+            const int w=width(),h=height(),cy=h/2;
+            const S tone=received?teal():alert();
+            const int fs=w<410||h<230?12:15;
+            p.save();
+            p.setLayoutDirection(ar?Qt::RightToLeft:Qt::LeftToRight);
+            const auto box=QRectF(qMax(8,(w-490)/2),qMax(6,cy-99),qMin(490,w-16),qMin(198,h-12));
+            p.setBrush(QColor(wash()));p.setPen(QPen(QColor(tone),1));
+            p.drawRoundedRect(box,14,14);
+            const auto line=[&](double top,double bottom,S value,S color,int size){
+                textAt(p,QRectF(box.left()+7,box.top()+top*box.height(),box.width()-14,(bottom-top)*box.height()),
+                       value,color,size,Qt::AlignCenter|Qt::TextWordWrap);
+            };
+            line(.04,.25,L("Check the code on the back","طابق كود الموديل على ظهر الجهاز"),muted(),fs-1);
+            line(.25,.49,QChar(0x2066)+S("T640    ·    T640K    ·    T640KD")+QChar(0x2069),ink(),w<380?13:18);
+            line(.50,.76,received?a.signalText():a.identity.driverProblem?
+                 L("Windows reports a driver setup issue","ويندوز أبلغ عن مشكلة في تثبيت الجهاز"):
+                 L("Press and release a single key","اضغط على زر واحد وسيبه"),tone,fs);
+            line(.77,.97,received?L("Signal events, not key positions   ","إشارات بدون مكان مؤكد   ")+n(a.unplaced):
+                 L("Open Driver & signals","افتح التعريف والإشارات"),muted(),fs-1);
+            p.restore();
+            return;
         }
         if (pic.isNull() && !map && a.task != PenKeys) {
             textAt(p, QRectF(rect()).adjusted(10, 6, -10, -6),
@@ -166,31 +214,38 @@ class Surface : public QWidget {
                                  "اختار الموديل من الكتالوج لعرض صورته."),
                    muted(), 15, Qt::AlignCenter | Qt::TextWordWrap);
         }
-        if ((map && (!reference || pic.isNull())) || (a.task == PenKeys && !pen)) {
-            // No physical picture: keep the received signal visible without assigning a position.
+        if(map && pic.isNull()){
             QRectF textArea(6, 6, width() - 12, qMax(20, height() - 86));
-            if (pic.isNull()) {
-                const S feedback = map ? a.lastSignal :
-                            a.rub ? L("Eraser", "الممحاة") :
-                            a.b1 ? L("Side 1", "الزر الأول") :
-                            a.b2 ? L("Side 2", "الزر الثاني") :
-                            a.contact ? L("Tip", "سن القلم") : taskHint(PenKeys);
-                textAt(p, textArea, feedback.isEmpty() ? taskHint(Controls) : feedback, teal(), 18,
-                       Qt::AlignCenter | Qt::TextWordWrap);
-            }
+            const S feedback=a.signalText();
+            textAt(p,textArea,feedback.isEmpty()?a.hint(m):feedback,teal(),18,Qt::AlignCenter|Qt::TextWordWrap);
         }
         if (a.task == PenKeys) {
             SurfaceGuides{p,a,m,double(width()),double(height()),full}.penStatus();
         } else if (map) {
-            S status = a.lastSignal;
+            if(m.penTap()){
+                textAt(p,QRectF(5,height()-70,width()-10,31),
+                    L("Zones touched   ","مناطق تم لمسها   ")+n(a.tapped.size())+" / "+n(m.keys),teal(),13);
+                textAt(p,QRectF(5,height()-40,width()-10,35),
+                    L("Position only. Check shortcuts separately.","الموضع فقط. راجع تنفيذ الاختصار بشكل منفصل."),
+                    muted(),width()<430?10:12,Qt::AlignCenter|Qt::TextWordWrap);
+                return;
+            }
+            // Preserve the last verified ID when the driver also emits a
+            // shortcut. Never attribute the shortcut to that physical key.
+            S status = a.signalText();
             if (status.isEmpty())
                 status =
+                    a.identity.driverProblem ? L("Windows reports a device setup problem.","ويندوز أبلغ عن مشكلة في التثبيت.") :
                     m.map.contains("companion")
                         ? L("Test the separate ACK05 from the device list", "اختبر ACK05 من قائمة الأجهزة")
                         : L("Waiting for a signal from the selected device", "في انتظار إشارة من الجهاز المختار");
-            if (status == a.lastSignal && pic.isNull() && !status.isEmpty())
+            if (status == a.signalText() && pic.isNull() && !status.isEmpty())
                 status = taskName(Controls);
             const auto age = QDateTime::currentMSecsSinceEpoch() - a.lastFlash;
+            if(!a.lastSignalMapped && age>=0 && age<370 && a.unplaced) {
+                p.setBrush(QColor(wash()));p.setPen(Qt::NoPen);
+                p.drawRoundedRect(QRectF(6,height()-71,width()-12,32),8,8);
+            }
             textAt(p, QRectF(4, height() - 72, width()-8, 34), status,
                    age >= 0 && age < 260 ? alert() : teal(), width()<430?11:14,Qt::AlignCenter|Qt::TextWordWrap);
             S dirText;
@@ -207,9 +262,35 @@ class Surface : public QWidget {
   public:
     Session *s = nullptr;
     Model model;
-    bool dots = true, full = false;
+    bool dots = true, full = false, waitingForSelection = false;
     int brush = 10;
+    // Show one tip over the canvas only. The shell, other widgets and
+    // unrelated pointing devices retain their standard cursors.
+    void retirePointer() {
+        idlePointer.stop();
+        if(testAttribute(Qt::WA_SetCursor))unsetCursor();
+        if(!inactiveTip){inactiveTip=true;update();}
+    }
+    void trackPointer(bool present){
+        if(!present){retirePointer();return;}
+        inactiveTip=false;
+        if(!idlePointer.isActive())setCursor(Qt::BlankCursor);
+        idlePointer.start();
+    }
+    // The next sample must begin a fresh segment after any geometry
+    // change. Never dereference a session during hide/destruction.
+    bool geometryDirty=false;
+    void forgetMapping(){geometryDirty=true;retirePointer();}
+    void prepareInput(Session &session){
+        if(!geometryDirty)return;
+        geometryDirty=false;
+        if(session.havePoint||session.contact||!session.touches.isEmpty())session.endStroke();
+    }
+    bool tipVisible() const {return s && s->havePoint && !inactiveTip;}
     explicit Surface(QWidget *w = nullptr) : QWidget(w) {
+        idlePointer.setSingleShot(true);
+        idlePointer.setInterval(600);
+        connect(&idlePointer,&QTimer::timeout,this,[this]{retirePointer();});
         setAttribute(Qt::WA_OpaquePaintEvent);
         setMinimumSize(200, 135);
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
@@ -224,12 +305,12 @@ class Surface : public QWidget {
         p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
         p.fillRect(rect(), QColor(card()));
         p.setPen(Qt::NoPen);
-        p.setBrush(QColor(dark ? "#101d27" : "#F6F9FA"));
+        p.setBrush(QColor(dark ? "#131418" : "#fafafd"));
         p.drawRoundedRect(QRectF(rect()), 14, 14);
         if (!s || (!s->running && model.id < 0 && model.photo.isEmpty())) {
             const bool connected = s && !s->identity.key.empty();
             const Session empty;
-            SurfaceGuides{p, s ? *s : empty, model, double(width()), double(height()), full}.waiting(connected);
+            SurfaceGuides{p, s ? *s : empty, model, double(width()), double(height()), full}.waiting(connected,waitingForSelection);
             return;
         }
         auto &a = *s;
@@ -238,8 +319,9 @@ class Surface : public QWidget {
             layoutPhoto(p, t == Controls);
             return;
         }
+        if(t==Dropouts){drawContinuity(p,a,w,h,full,tipVisible());return;}
         if (dots && t != Coverage && t != Curve) {
-            p.setPen(QPen(QColor(dark ? "#293d4a" : "#d4e0e1"), 1.4, Qt::SolidLine, Qt::RoundCap));
+            p.setPen(QPen(QColor(dark ? "#30313a" : "#dfe0e9"), 1.4, Qt::SolidLine, Qt::RoundCap));
             if(dotSize!=size()){
                 dotSize=size();
                 dotPoints.clear();
@@ -252,9 +334,9 @@ class Surface : public QWidget {
         }
         SurfaceGuides guides{p,a,model,double(w),double(h),full};
         guides.draw();
-        if (!a.strokes.isEmpty())
+        if (!a.strokes.isEmpty() && t!=Coverage)
             strokes(p);
-        if (a.havePoint && t != Curve && t != Touch) {
+        if (tipVisible() && t != Curve && t != Touch) {
             QPointF pos(a.x*(w-1), a.y*(h-1));
             const bool outside = (t == Horizontal || t == Diagonal) &&
                 std::abs(a.y - (t==Horizontal ? .5 : a.x)) > Session::lineTolerance;
@@ -380,14 +462,14 @@ class Tile : public QStyledItemDelegate {
         const bool hover=o.state & (QStyle::State_MouseOver|QStyle::State_HasFocus);
         p->setPen(QPen(QColor(active || hover ? teal() : edge()),active ? 2 : 1));
         p->setBrush(QColor(active ? wash() : card()));
-        p->drawRoundedRect(r,14,14);
+        p->drawRoundedRect(r,10,10);
 
         const auto box=r.adjusted(7,7,-7,-59);
         p->setPen(Qt::NoPen);
         const auto area=box.adjusted(7,6,-7,-6);
         const auto target=area.size()*p->device()->devicePixelRatioF();
         const auto pic=thumbnail(i.data(Qt::UserRole+1).toString(),target);
-        penlab_art::backdrop(*p,pic,box,9);
+        penlab_art::backdrop(*p,pic,box,7);
         if (!pic.isNull()) drawPic(*p,pic,fit(pic.size(),area));
         else textAt(*p,area,L("Photo unavailable","الصورة غير متاحة"),muted(),12);
         if (active) {

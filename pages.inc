@@ -15,7 +15,8 @@ void restoreLegacyPreferences() {
 void displayPage() {
     auto w = frame();
     stack->addWidget(w);
-    auto v = col(w, 22);
+    auto v = col(w, 14);
+    v->setSpacing(7);
     displayHelp = label("", 14, alert());
     displayHelp->setWordWrap(true);
     v->addWidget(displayHelp);
@@ -58,6 +59,11 @@ void displayPage() {
     auto selected=label("",15,ink(),600);
     phead->addWidget(selected);
     phead->addStretch();
+    auto guided=new Toggle(L("Guided review","فحص بالخطوات"));
+    guided->setObjectName("guidedReview");
+    guided->setChecked(pref.value("guidedDisplay",true).toBool());
+    guided->setToolTip(L("Use Manual click to inspect and record each pattern.","اختار «بالنقر» عشان تراجع وتسجّل كل نمط."));
+    phead->addWidget(guided);
     auto previous=iconBtn(8,L("Previous pattern","النمط السابق"),[this]{pattern->setCurrentIndex(pattern->currentIndex()>1?pattern->currentIndex()-1:9);});
     auto forward=iconBtn(8,L("Next pattern","النمط التالي"),[this]{pattern->setCurrentIndex(pattern->currentIndex()%9+1);});
     previous->setIcon(ui::icon(ui::Previous,ink()));forward->setIcon(ui::icon(ui::Next,ink()));
@@ -76,13 +82,35 @@ void displayPage() {
     connect(pattern,QOverload<int>::of(&QComboBox::currentIndexChanged),preview,refreshPattern);
     refreshPattern(pattern->currentIndex());
     v->addWidget(preview,1);
-    auto guide=label(L("Inspect the screen visually. Click or use the arrow keys to change patterns. Space pauses the timer. Esc exits.",
-                         "راجع الشاشة بعينك. نقرة أو الأسهم لتغيير النمط، والمسافة لإيقاف المؤقّت واستكماله. اضغط Esc للرجوع."),
-                       13, muted());
-    guide->setWordWrap(true);
+    auto guide=label("",13,ink());
+    guide->setObjectName("displayDirections");guide->setWordWrap(true);fix(guide);
     v->addWidget(guide);
+    auto describe=[this,guided,guide]{
+        bool manual=speed->currentIndex()==0;
+        {
+            QSignalBlocker block(guided);
+            guided->setChecked(manual && pref.value("guidedDisplay",true).toBool());
+            guided->setEnabled(manual);
+        }
+        S help=!manual?L("Timed preview. Space pauses. Esc exits. Select Manual click for guided review.",
+                         "عرض بمؤقّت. المسافة لإيقاف المؤقّت أو استكماله وEsc للخروج. اختار «بالنقر» للفحص بالخطوات."):
+               guided->isChecked()?L("Check the monitor, then start. Click the image to record each observation.",
+                                      "اتأكد من الشاشة واضغط بدء. اضغط على الصورة عشان تسجّل ملاحظتك لكل نمط."):
+               L("Click or use arrows to change patterns. Esc exits.",
+                 "اضغط على الشاشة أو استخدم الأسهم لتغيير النمط. اضغط Esc للرجوع.");
+        guide->setText(patternLesson(pattern->currentIndex()-1)+"  "+help);
+    };
+    connect(guided,&QCheckBox::toggled,guide,[this,describe](bool enabled){
+        pref.setValue("guidedDisplay",enabled);describe();
+    });
+    connect(speed,QOverload<int>::of(&QComboBox::currentIndexChanged),guide,describe);
+    connect(pattern,QOverload<int>::of(&QComboBox::currentIndexChanged),guide,describe);
+    describe();
     auto displayCount=label("",13,muted());
-    connect(screens,QOverload<int>::of(&QComboBox::currentIndexChanged),displayCount,[displayCount](int){displayCount->clear();});
+    displayCount->setObjectName("displaySummary");displayCount->setWordWrap(true);fix(displayCount);
+    connect(screens,QOverload<int>::of(&QComboBox::currentIndexChanged),displayCount,[displayCount](int){
+        displayCount->clear();displayCount->setToolTip({});
+    });
     auto b = btn(
         L("Start full screen test", "بدء الاختبار بملء الشاشة"),
         [=] {
@@ -98,12 +126,33 @@ void displayPage() {
             pref.setValue("display17", list[i]->name());
             pref.setValue("pattern17", pattern->currentIndex());
             pref.setValue("speed17", speed->currentIndex());
-            auto p = new Pattern;
-            p->mode = qMax(0,pattern->currentIndex()-1);
-            auto label=QPointer<QLabel>(displayCount);
-            p->onShown=[label](int,int total){
-                if(label)label->setText(L("Patterns viewed   ","الأنماط المعروضة   ")+n(total)+"/9");
-            };
+            const int first=qMax(0,pattern->currentIndex()-1);
+            const QPointer<QLabel> result(displayCount);
+            Pattern *p=nullptr;
+            displayCount->clear();displayCount->setToolTip({});
+            if(guided->isChecked() && speed->currentIndex()==0){
+                QStringList names;
+                for(int j=1;j<=9;++j)names<<pattern->itemText(j);
+                auto lesson=new GuidedPattern(first,names);
+                p=lesson;
+                displayCount->setText(L("No observations yet","لسه مفيش ملاحظات"));
+                lesson->onObservation=[result](int clean,const QStringList &issues,int steps){
+                    if(!result)return;
+                    const S list=issues.join(L(", ","، "));
+                    result->setText(L("Checked ","اتراجع ")+n(clean+issues.size())+"/9    ·    "+
+                        L("Issues ","مشاكل ")+n(issues.size())+"    ·    "+
+                        L("Skipped ","تخطّي ")+n(steps-clean-issues.size())+
+                        (issues.isEmpty()?S():"\n"+list));
+                    result->setToolTip(list);
+                };
+            }else{
+                p=new Pattern;p->mode=first;
+                p->onShown=[result](int,int total){
+                    if(result)result->setText(L("Patterns viewed   ","الأنماط المعروضة   ")+n(total)+"/9");
+                };
+            }
+            p->setAttribute(Qt::WA_QuitOnClose,false);
+            connect(this,&QObject::destroyed,p,&QWidget::close);
             connect(qApp,&QGuiApplication::screenRemoved,p,[p](QScreen *){p->close();});
             p->winId();
             p->windowHandle()->setScreen(list[i]);
@@ -116,9 +165,9 @@ void displayPage() {
         "primary");
     auto foot=row(v);
     ui::adorn(b,ui::Play,"white",16);
+    b->setAccessibleName(L("Start full screen test","بدء الاختبار بملء الشاشة"));
     foot->addWidget(b);
-    foot->addStretch();
-    foot->addWidget(displayCount);
+    foot->addWidget(displayCount,1);
 }
 void displayInfo() {
     screens->clear();
@@ -173,7 +222,7 @@ void catalogPage() {
     gallery->setResizeMode(QListView::Adjust);
     gallery->setMovement(QListView::Static);
     gallery->setUniformItemSizes(true);
-    gallery->setGridSize({231, 179}); // 0x14001f8a0, 0xb3000000e7
+    gallery->setGridSize(QVector<QSize>{{231,179},{273,211},{323,248}}.value(pref.value("tileSize",0).toInt(),QSize(231,179))); // 0x14001f8a0, 0xb3000000e7
     gallery->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     gallery->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     gallery->setItemDelegate(new Tile(gallery));
@@ -273,6 +322,8 @@ bool resetSession() {
     auto &a = now();
     Session clean;
     clean.identity = a.identity;
+    clean.gridMode=qBound(0,pref.value("gridStart",0).toInt(),2);
+    clean.usbRevisionAtReset=usb.revision;
     clean.model = a.model;
     clean.direct = a.direct;
     clean.manual = a.manual;
@@ -419,8 +470,25 @@ void editModel(int i) {
     actions->addWidget(btn(L("Cancel","إلغاء"),[&]{dlg.reject();}));
     dlg.exec();
 }
+QPushButton *vendorHelp=nullptr;
+DriverHints activeDriverHints(){
+    if(active.isEmpty()||!devices.contains(active))return {};
+    return DriverHints::describe(devices.value(active),model(),&now());
+}
+QLabel *deviceCounts[4]={};
+QCheckBox *technicalInfo=nullptr;
+QStringList inventoryKeys;
 void deviceInfo() {
-    S html="<h3>"+L("Drawing devices","أجهزة الرسم")+"   ·   "+n(tabletCount)+"</h3>";
+    const bool expanded=technicalInfo->isChecked();
+    inventoryKeys.clear();
+    int tested=0,review=0;
+    if(vendorHelp){
+        const auto h=activeDriverHints();
+        vendorHelp->setVisible(!h.website.isEmpty());
+        vendorHelp->setText(h.maker+L(" drivers","  ·  التعريفات"));
+        vendorHelp->setToolTip(h.website);
+    }
+    S html;
     const auto fixed=[](const S &value){return ar?S(QChar(0x202A))+value+QChar(0x202C)+QChar(0x200F):value;};
     const auto field=[&](const S &name,const S &value){
         return "<span style='color:"+muted()+"'>"+name+"</span>&nbsp; <b>"+fixed(escape(value))+"</b>";
@@ -445,41 +513,78 @@ void deviceInfo() {
         ++listed;
         int row=deviceList->findData(key);
         if(row>=0)label=deviceList->itemText(row);
-        html+="<p style='margin-bottom:5px;margin-top:10px;font-size:15px;color:"+teal()+"'><b>"+
-              (active==key?"●  ":"")+fixed(escape(label))+"</b>"+gap+fixed(escape(str(d.vidpid)))+"</p>";
+        inventoryKeys<<key;
+        const auto tone=active==key?teal():ink();
+        S panel=active==key?wash():bg();
+        html+="<table width='100%' cellspacing='0' cellpadding='12' bgcolor='"+panel+"'><tr>";
+        S action="<td valign='middle' align='center' width='114'>";
+        if(active==key)action+="<b style='color:"+teal()+"'>"+L("●  Selected","●  المحدد")+"</b><br>";
+        if(row>=0)action+="<a href='inspect:"+n(listed-1)+"' style='color:"+teal()+"'>"+
+            (active==key?L("Open tests","فتح الفحص"):L("Select device","اختيار الجهاز"))+"</a>";
+        action+="</td>";
+        S photo;
+        if(pref.value("devicePhotos",true).toBool()&&!m.photo.isEmpty()){
+            auto image=Tile::thumbnail(m.photo,QSize(280,176));
+            if(!image.isNull()){
+                QPixmap tile(300,192);tile.fill(Qt::transparent);
+                QPainter paint(&tile);paint.setRenderHint(QPainter::SmoothPixmapTransform);
+                penlab_art::backdrop(paint,image,tile.rect(),10);
+                drawPic(paint,image,fit(image.size(),tile.rect().adjusted(10,8,-10,-8)));
+                paint.end();
+                auto url=QUrl("modelpic:"+n(listed));
+                inventory->document()->addResource(QTextDocument::ImageResource,url,tile.toImage());
+                photo="<td valign='middle' width='150'><img width='150' height='96' src='"+url.toString()+"'></td>";
+            }
+        }
+        if(photo.isEmpty()&&pref.value("devicePhotos",true).toBool()){
+            auto url=QUrl("placeholder:"+n(listed));
+            inventory->document()->addResource(QTextDocument::ImageResource,url,symbol(11,muted()).pixmap(52,52).toImage());
+            photo="<td width='150' align='center' valign='middle'><img src='"+url.toString()+"' width='40' height='40'><br>"+
+                  L("No model photo","الصورة غير متاحة")+"</td>";
+        }
+        html+=(ar?action:photo);
+        html+="<td valign='middle'><p style='margin:0 0 5px 0;font-size:16px;color:"+tone+"'><b>"+
+              fixed(escape(label))+"</b></p>";
+        if(sessions.contains(key)&&sessions[key].samples>0)++tested;
         QStringList channels;
         if(d.ink)channels<<"Windows Ink";
         if(d.direct)channels<<"Direct HID";
         if(d.usb)channels<<"USB";
         if(d.touch)channels<<"Touch";
         if(d.controls)channels<<"Controls";
-        html+=fixed(escape(str(d.name)))+gap+fixed(channels.join("  /  "))+"<br>";
-        html+=field(L("Serial (unverified)","سيريال غير مؤكد"),d.serial.empty()?na():str(d.serial))+gap+
-              field(L("Driver","التعريف"),d.driver.empty()?na():str(d.driver));
-        if(!d.firmware.empty())html+=gap+field(L("Firmware","البرنامج الثابت"),str(d.firmware));
+        html+=field(L("Driver","التعريف"),d.driver.empty()?na():str(d.driver))+gap+
+              field(L("Model levels","مستويات الموديل"),m.levels())+gap+
+              field(L("HID maximum","حد HID"),d.pressureMax>0?n(d.pressureMax):na());
+        html+="<br>"+field(L("Serial (unverified)","سيريال غير مؤكد"),d.serial.empty()?na():str(d.serial));
+        if(m.id>=0&&(m.keys||m.dials))html+=gap+field(L("Keys","الأزرار"),n(m.keys))+gap+field(L("Dials","البكرات"),n(m.dials));
+        if(expanded)html+="<br>"+fixed(escape(str(d.name)))+gap+fixed(escape(str(d.vidpid)))+gap+fixed(channels.join(" / "));
+        auto advice=DriverHints::describe(d,m,sessions.contains(key)?&sessions[key]:nullptr);
+        if(advice.needsReview||(m.id>=0&&amb)||(!d.usbSerial.empty()&&!d.hidSerial.empty()&&d.hidSerial!=d.usbSerial))++review;
+        if(!advice.connection.isEmpty()){
+            html+="<br><b style='color:"+(advice.needsReview?alert():(sessions.contains(key)&&sessions[key].samples>0?successInk():teal()))+"'>"+escape(advice.connection)+"</b>";
+            if(!advice.advice.isEmpty())html+="<br>"+escape(advice.advice);
+            if(advice.maker=="BOSTO" && !d.hardware.empty())
+                html+="<br>"+field(L("Device text","النص اللي بعته الجهاز"),str(d.hardware).left(150));
+        }
+        if(expanded&&!d.firmware.empty())html+=gap+field(L("Firmware","البرنامج الثابت"),str(d.firmware));
         if(!d.usbSerial.empty() && !d.hidSerial.empty() && d.hidSerial!=d.usbSerial)
             html+="<br><b style='color:"+alert()+"'>"+
                   L("Different serials. Check the printed label.","الأرقام مختلفة. راجع ملصق الجهاز.")+
                   "</b>   "+field("USB",str(d.usbSerial))+gap+field("HID",str(d.hidSerial));
         if(sessions.contains(key) && sessions[key].battery>=0)
             html+=gap+field(L("Battery","البطارية"),n(sessions[key].battery)+"%");
-        html+="<br>"+field(L("Model levels","مستويات الموديل"),m.levels())+gap+
-              field(L("HID maximum","حد HID"),d.pressureMax>0?n(d.pressureMax):na());
-        if(d.pointerPressureMax>0)
-            html+=gap+field(L("Windows pointer maximum","حد مؤشر ويندوز"),n(d.pointerPressureMax));
-        if(d.profilePressureMax>0)
-            html+="<br>"+field(L("Report profile maximum","حد صيغة التقرير"),n(d.profilePressureMax));
-        if(m.id>=0 && (m.keys || m.dials)){
-            html+="<br>"+field(L("Keys","الأزرار"),n(m.keys))+gap+field(L("Dials","البكرات"),n(m.dials))+
-                  gap+field(L("Map","الخريطة"),m.map["code"].toString(na()));
-            if(!m.position())html+=gap+L("Unconfirmed key order. Signal numbers only.",
-                                         "ترتيب الأزرار غير مؤكّد. أرقام الإشارات فقط.");
+        if(expanded){
+            if(d.pointerPressureMax>0)html+="<br>"+field(L("Windows pointer maximum","حد مؤشر ويندوز"),n(d.pointerPressureMax));
+            if(d.profilePressureMax>0)html+=gap+field(L("Report profile maximum","حد صيغة التقرير"),n(d.profilePressureMax));
+            if(m.id>=0&&(m.keys||m.dials))html+=gap+field(L("Map","الخريطة"),m.map["code"].toString(na()));
         }
-        if (d.candidate && !d.pen && !d.ink && !d.direct && !m.remote())
-            html += "<br>" + L("No pen signal confirmed. Check the data cable and driver.",
-                               "لم تتأكد إشارة القلم. راجع كابل البيانات والتعريف.");
-        html += "<br><br>";
+        if(m.id>=0&&(m.keys||m.dials)&&!m.position())
+            html+="<br>"+L("Unconfirmed key order. Signal numbers only.","ترتيب الأزرار غير مؤكّد. أرقام الإشارات فقط.");
+        html+="</td>"+(ar?photo:action);
+        html+="</tr></table><p style='font-size:8px;margin:0'>&nbsp;</p>";
     }
+    deviceCounts[0]->setText(n(listed));deviceCounts[1]->setText(n(tested));
+    deviceCounts[2]->setText(n(review));deviceCounts[3]->setText(n(qApp->screens().size()));
     if (!listed)
         html += L("No drawing tablet detected. Check the USB data cable.",
                   "لم يظهر تابلت رسم. راجع كابل USB للبيانات.");
@@ -487,7 +592,7 @@ void deviceInfo() {
     for (auto sc : qApp->screens())
         html+=fixed(escape(sc->name())+"   "+n(sc->size().width())+" × "+n(sc->size().height())+
                     "    "+num(sc->refreshRate(),1)+" Hz")+"<br>";
-    if(!other.isEmpty())html+="<h3>"+L("Other USB hardware","أجهزة USB أخرى")+
+    if(!other.isEmpty()&&(expanded||pref.value("extraHardware",false).toBool()))html+="<h3>"+L("Other USB hardware","أجهزة USB أخرى")+
         "  ·  "+n(other.size())+"</h3>"+other.join("<br>");
     const int ignored=diagnostics.software+diagnostics.offline+diagnostics.unbound;
     if(ignored)html+="<p style='color:"+muted()+"'>"+
@@ -498,11 +603,18 @@ void deviceInfo() {
     inventory->setHtml("<html><body dir='"+S(ar?"rtl":"ltr")+"' style='line-height:145%;color:"+ink()+"'>"+html+"</body></html>");
 }
 void statePage() {
-    auto w = frame();
-    stack->addWidget(w);
-    auto v = col(w, 14);
-    auto line = row(v);
-    line->addWidget(btn(L("Refresh", "تحديث"), [this] { scan(); }));
+    auto w=new QWidget;stack->addWidget(w);
+    auto v=col(w,0);
+    auto counts=row(v);
+    deviceCounts[0]=summaryTile(counts,11,L("Drawing devices","أجهزة الرسم"),teal());
+    deviceCounts[1]=summaryTile(counts,1,L("Pen samples received","أجهزة أرسلت عينات"),successInk());
+    deviceCounts[2]=summaryTile(counts,5,L("Needs review","يحتاج مراجعة"),alert());
+    deviceCounts[3]=summaryTile(counts,2,L("Displays","الشاشات"),ink());
+    auto line=row(v);
+    technicalInfo=new Toggle(L("Technical details","التفاصيل الفنية"));
+    technicalInfo->setChecked(pref.value("technical",false).toBool());
+    connect(technicalInfo,&QCheckBox::toggled,w,[this]{deviceInfo();});
+    line->addWidget(technicalInfo);line->addStretch();
     line->addWidget(btn(L("Copy", "نسخ"), [this] { qApp->clipboard()->setText(inventory->toPlainText()); }));
     line->addWidget(btn(L("IT guide", "دليل مسؤول النظام"), [this] {
         auto d = new QDialog(normal);
@@ -519,7 +631,7 @@ void statePage() {
         b->setPlainText(readText(QFileInfo(assets).absolutePath() + L("/IT/Drivers-EN.txt","/IT/Drivers-AR.txt")));
         d->show();
     }));
-    auto extraUSB = new Toggle(L("Show other USB in list", "عرض باقي أجهزة USB في القائمة"));
+    auto extraUSB = new Toggle(L("Other USB", "باقي أجهزة USB"));
     showOther=pref.value("showOther",showOther).toBool();
     extraUSB->setChecked(showOther);
     connect(extraUSB, &QCheckBox::toggled, this, [=](bool checked) {
@@ -528,8 +640,7 @@ void statePage() {
         populate();
         deviceInfo();
     });
-    line->addWidget(extraUSB);
-    line->addStretch();
+    line->insertWidget(1,extraUSB);
     line->addWidget(btn(L("Windows Update", "تحديثات ويندوز"), [this] {
 #ifdef DRIVER_CHECK
         if (!devices.contains(active) || !devices.value(active).usb || !devices.value(active).candidate ||
@@ -543,127 +654,34 @@ void statePage() {
    QDesktopServices::openUrl(QUrl("ms-settings:windowsupdate"));
 #endif
     }));
-    auto note = label(L("Updates are manual. Legacy services are not part of this build. Verify all serials on "
-                        "the printed label.",
-                        "التحديث يدوي. النسخة لا تشمل خدمات الإصدارات السابقة. راجع السيريال على ملصق الجهاز."),
-                      13, alert());
+    inventory=new QTextBrowser;
+    styleReportView(inventory);inventory->setOpenLinks(false);
+    connect(inventory,&QTextBrowser::anchorClicked,w,[this](QUrl url){
+        if(url.scheme()!="inspect")return;
+        const auto key=inventoryKeys.value(url.path().toInt());
+        if(key.isEmpty()||!devices.contains(key))return;
+        if(key!=active&&now().running&&!ask(this,L("Pause this test and switch devices?","توقف الفحص الحالي وتنتقل للجهاز التاني؟")))return;
+        if(active!=key)selectDevice(key);
+        go(0);
+    });
+    v->addWidget(inventory,1);
+    auto usbLine=row(v);
+    usbLine->addWidget(btn(L("USB check","فحص USB"),[this]{go(6);}));
+    vendorHelp=btn("",[this]{
+        auto h=activeDriverHints();
+        if(h.website.isEmpty())return;
+        if(!QDesktopServices::openUrl(QUrl(h.website)))
+            info(normal,L("Open the official support page manually. ","افتح صفحة الدعم الرسمية يدويًا. ")+h.website);
+    });
+    vendorHelp->hide();
+    usbLine->addWidget(vendorHelp);
+    auto usbHint=label(L("Quick check or longer monitoring for dropouts.","فحص سريع أو متابعة طويلة للفصل المتكرر."),12,muted());
+    fix(usbHint);usbHint->setWordWrap(true);usbLine->addWidget(usbHint,1);
+    auto note = label(L("Script updates are off. Windows Update only runs on request and requires approval to install.",
+                        "تحديثات السكربت متوقفة. البحث في Windows Update بطلبك، والتثبيت بموافقتك."),
+                      12, muted());
     note->setWordWrap(true);
     v->addWidget(note);
-    inventory = new QTextBrowser;
-    styleReportView(inventory);
-    v->addWidget(inventory, 1);
+
 }
-void optionsPage() {
-    auto w=new QWidget;
-    stack->addWidget(w);
-    auto v=col(w,0);
-    v->setSpacing(14);
-    auto top=row(v);
-    top->setSpacing(14);
-    auto group=[&](int mark,S title){
-        auto box=frame();
-        top->addWidget(box,1);
-        auto content=col(box,18);
-        content->setSpacing(12);
-        auto head=row(content);
-        auto icon=new QLabel;
-        icon->setPixmap(ui::icon(mark,teal()).pixmap(23,23));
-        head->addWidget(icon);head->addWidget(label(title,17,ink(),700));head->addStretch();
-        content->addSpacing(5);
-        return content;
-    };
-    auto appearance=group(dark?ui::Moon:ui::Sun,L("Appearance","المظهر"));
-    auto drawing=group(Draw,L("Drawing & tests","الرسم والفحص"));
-    auto lang = combo();
-    lang->addItems({"English", "العربية"});
-    lang->setAccessibleName(L("Language", "اللغة"));
-    appearance->addWidget(label(L("Language","اللغة"),13,muted()));
-    appearance->addWidget(lang);
-    QList<QCheckBox *> checks;
-    QStringList keys = {"dark", "fold", "dots", "wide", "showAll"};
-    for (S text :
-         {L("Dark mode", "الوضع الداكن"), L("Collapse sidebar", "طيّ القائمة"),
-          L("Drawing grid dots", "نقط خلفية الرسم"), L("Full screen when starting a test", "ملء الشاشة عند بدء الفحص"),
-          L("Show all tests", "عرض كل الاختبارات")}) {
-        auto b = new Toggle(text);
-        checks << b;
-    }
-    settingsAll=checks[4];
-    settingsFold=checks[1];
-    appearance->addWidget(checks[0]);
-    appearance->addWidget(checks[1]);
-    appearance->addStretch();
-    auto size=new Stepper;
-    size->setRange(1,36);
-    size->setSuffix(" px");
-    size->setAccessibleName(L("Maximum brush width","أقصى سُمك للخط"));
-    drawing->addWidget(label(L("Maximum brush width","أقصى سُمك للخط"),13,muted()));
-    drawing->addWidget(size);
-    drawing->addWidget(checks[2]);
-    drawing->addWidget(checks[3]);
-    drawing->addWidget(checks[4]);
-    drawing->addStretch();
-    auto apply = [=](Obj obj) {
-        lang->setCurrentIndex(!obj["english"].toBool(true));
-        size->setValue(obj["brush"].toInt(6));
-        for (int j = 0; j < keys.size(); j++)
-            checks[j]->setChecked(obj[keys[j]].toBool(j == 2 || j == 4));
-    };
-    auto fields = [=]() {
-        Obj obj{{"format", "PenLabSettings1"}, {"english", lang->currentIndex() == 0}, {"brush", size->value()}};
-        for (int j = 0; j < keys.size(); j++)
-            obj[keys[j]] = checks[j]->isChecked();
-        return obj;
-    };
-    Obj source{{"english", !ar}, {"brush", pref.value("brush", 6).toInt()}};
-    for (auto key : keys)
-        source[key] = pref.value(key, key == "dots" || key == "showAll").toBool();
-    apply(source);
-    auto backup=frame();v->addWidget(backup);
-    auto backupCol=col(backup,18);
-    backupCol->addWidget(label(L("Settings backup","نسخة الإعدادات"),16,ink(),700));
-    auto note =
-        label(L("Window position and size are saved on exit. Settings backups exclude catalog and reports.",
-                "موضع النافذة وحجمها بيتحفظوا عند الخروج. نسخة الإعدادات لا تشمل الكتالوج والتقارير."),
-              13, muted());
-    note->setWordWrap(true);
-    backupCol->addWidget(note);
-    auto backups=row(backupCol);
-    v->addStretch();
-    auto r=row(v);
-    r->addWidget(btn(
-        L("Apply", "تطبيق"),
-        [=] {
-            auto obj = fields();
-            for (auto k : keys)
-                pref.setValue(k, obj[k].toBool());
-            pref.setValue("brush", size->value());
-            pref.setValue("ar", lang->currentIndex() == 1);
-            pref.sync();
-            if(pref.status()!=QSettings::NoError){ info(this,L("Save failed","تعذر الحفظ"));return; }
-            rebuild();
-        },
-        "primary"));
-    r->addWidget(btn(L("Defaults", "الافتراضي"), [=] { apply({}); }));
-    r->addStretch();
-    backups->addWidget(btn(L("Import", "استيراد"), [=] {
-        auto name = QFileDialog::getOpenFileName(this, "", {}, "JSON (*.json)");
-        if (name.isEmpty())
-            return;
-        auto o = json(name).object();
-        if (o["format"] == "PenLabSettings1") {
-            apply(o);
-            note->setText(L("Review and apply the imported settings.","راجع الإعدادات المستوردة واضغط تطبيق."));
-        }
-        else
-            info(this, L("Invalid settings file", "ملف الإعدادات غير صالح"));
-    }));
-    backups->addWidget(btn(L("Export", "تصدير"), [=] {
-        auto name = QFileDialog::getSaveFileName(this, "", "PenLab-settings.json", "JSON (*.json)");
-        if (name.isEmpty())return;
-        if (!put(name, fields()))
-            info(this, L("Export failed", "تعذّر التصدير"));
-        else note->setText(L("Settings exported","تم تصدير الإعدادات"));
-    }));
-    backups->addStretch();
-}
+#include "settings.inc"

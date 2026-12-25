@@ -108,7 +108,7 @@
 {L"256C:006E", 12, L"M175", L"Huion GT-221", Proto::Giano, 95346,53641,8191,10},
 {L"256C:006E", 12, L"M182", L"Huion Kamvas Pro 13", Proto::HuTilt, 58752,33048,8191,4},
 {L"256C:006E", 12, L"M184", L"Huion Kamvas Pro 24", Proto::Giano, 105379,59236,8191,20},
-{L"256C:006E", 12, L"M189", L"Huion Kamvas 20", Proto::Giano, 86950,47750,8191,0},
+{L"256C:006E", 12, L"M189", L"Huion Kamvas Pro 20", Proto::Giano, 87075,47750,8191,16},
 {L"256C:006E", 12, L"M192", L"Huion Kamvas 20", Proto::Giano, 86950,47750,8191,0},
 {L"256C:006E", 12, L"M193", L"Huion Kamvas Pro 20", Proto::Giano, 87075,47750,8191,16},
 {L"256C:006E", 12, L"M194", L"Huion Kamvas Pro 22 (2019)", Proto::Giano, 95350,53644,8191,20},

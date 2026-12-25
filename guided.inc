@@ -30,6 +30,7 @@ void advanceStep(int direction=1) {
 }
 void redoStep(){
     if(page || !now().running || !Session::applicable(now().task,model()))return;
+    previewIndex=-1;
     now().restartTask();
     canvas->invalidate();
     refreshMetrics();
@@ -71,7 +72,7 @@ void initGuide(QPushButton *clear,QPushButton *result,QPushButton *fullButton) {
         auto b=btn(both?L("All","الكل"):L("Basics","أساسي"),[this,both]{switchSet(both);},"scope");
         b->setCheckable(true);b->setMinimumHeight(28);b->setMaximumHeight(28);
         b->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
-        b->setToolTip(both?L("Show all 16 tests","عرض كل الاختبارات"):L("Show 6 basic tests","عرض الاختبارات الأساسية الستة"));
+        b->setToolTip(both?L("Show all tests","عرض كل الاختبارات"):L("Show 6 basic tests","عرض الاختبارات الأساسية الستة"));
         modes->addWidget(b,1);return b;
     };
     basicSwitch=addSwitch(false);allSwitch=addSwitch(true);
@@ -128,7 +129,7 @@ void initGuide(QPushButton *clear,QPushButton *result,QPushButton *fullButton) {
         b->setCheckable(true);
         confirmLayout->addWidget(b);
     }
-    adorn(confirmChoice,Success,teal());
+    adorn(confirmChoice,Success,successInk());
     adorn(disputeChoice,Cross,alert());
     auto sc=qobject_cast<QVBoxLayout*>(serial->parentWidget()->layout());
     sc->insertWidget(sc->indexOf(graph)+1,confirmation);
@@ -139,7 +140,7 @@ void initGuide(QPushButton *clear,QPushButton *result,QPushButton *fullButton) {
     for(int i=0;i<5;++i) {
         auto b=gridTools[i];
         b->setLayoutDirection(Qt::LeftToRight);
-        b->setStyleSheet("padding:0 2px;font-size:12px;border-radius:8px");
+        b->setStyleSheet("QPushButton{padding:0 2px;font-size:12px;border-radius:6px;background:transparent;border:none}QPushButton:hover{background:"+wash()+"}QPushButton:focus{border:1px solid "+teal()+"}");
         b->setMinimumWidth(26);
         if(i<4){adorn(b,icons[i],ink(),17);b->setProperty("caption",b->text());}
         b->setAccessibleName(b->toolTip());
@@ -154,12 +155,21 @@ void initGuide(QPushButton *clear,QPushButton *result,QPushButton *fullButton) {
     serial->setStyleSheet("font-size:12px;padding:0 8px;");
     pressure->setStyleSheet("font-size:32px;font-weight:700;color:"+ink()+";background:transparent");
     counter->setStyleSheet("font-size:13px;color:"+muted()+";background:transparent;");
+    // Keep the viewport width independent of the amount of explanatory text.
+    // Otherwise wrapping can repeatedly add and remove a vertical scroll bar.
+    for(auto *area:{panelScroll,detailsArea}){
+        area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
+        area->verticalScrollBar()->setStyleSheet(
+            "QScrollBar:vertical{width:8px;margin:1px;}"
+            "QScrollBar:vertical:disabled,QScrollBar::handle:vertical:disabled{background:transparent;}");
+    }
     panelScroll->widget()->layout()->setContentsMargins(13,12,13,12);
     panelScroll->widget()->layout()->setSpacing(5);
     pressureNote->setMinimumHeight(43);
     graph->setMinimumHeight(54);
     source->setWordWrap(true);
     summary->setWordWrap(true);
+    delta->setWordWrap(true);verdict->setWordWrap(true);
     counter->show();
 }
 void updateGuide(const Model&m, S tip) {
@@ -167,7 +177,7 @@ void updateGuide(const Model&m, S tip) {
     const bool live=devices.contains(active), working=live&&a.running;
     const bool relevant=Session::applicable(a.task,m);
     const bool observed=a.task==Photo || a.task==Palm;
-    const bool issue=a.task==Palm && a.palmStray && a.palmReviewed;
+    const bool issue=(a.task==Palm && a.palmStray && a.palmReviewed)||(a.task==Dropouts&&a.continuity.flagged());
     const bool complete=relevant&&a.complete(a.task,m);
     const int pct=relevant?a.progress(a.task,m):0;
     const int dest=visibleIndex(a.task+1,1);
@@ -175,8 +185,14 @@ void updateGuide(const Model&m, S tip) {
     for(int i=0;i<Count;++i){
         auto item=tasks->item(i);
         bool supported=Session::applicable(i,m);
+        if(i==Controls){
+            auto caption=supported?taskHint(i):m.map.contains("companion")?
+                L("Use the separate controller.","اختار الريموت المنفصل."):
+                L("No built-in controls. Choose Pen switches.","مفيش أزرار مدمجة. اختار أزرار القلم.");
+            if(item->toolTip()!=caption)item->setToolTip(caption);
+        }
         int value=supported?a.progress(i,m):0;
-        bool flagged=i==Palm && a.palmReviewed && a.palmStray;
+        bool flagged=(i==Palm && a.palmReviewed && a.palmStray)||(i==Dropouts&&a.continuity.flagged());
         if(!item->isHidden()&&supported){++total;if(a.complete(i,m))++recorded;}
         if(item->data(ui::Amount).toInt()!=value||!item->data(ui::Amount).isValid()||
            item->data(ui::Usable).toBool()!=supported||item->data(ui::Flag).toBool()!=flagged) {
@@ -199,14 +215,18 @@ void updateGuide(const Model&m, S tip) {
     const bool last=dest<0, advance=complete||last;
     if(!relevant&&working&&(a.task!=Controls||!m.map.contains("companion")))tip=L("Not applicable to this model. Choose another step.","الاختبار ده مش مناسب للموديل. اختار خطوة تانية.");
     if(!relevant&&!working)tip=L("This step doesn't apply to the selected model.","الاختبار ده مش مناسب للموديل المختار.");
+    if(!relevant&&a.task==Controls)tip=m.map.contains("companion")?
+        L("Choose the controller in the device list.","اختار الريموت من قائمة الأجهزة."):
+        L("Choose Pen switches to check the stylus.","اختار أزرار القلم لاختبار القلم نفسه.");
     if(!live && a.id.isEmpty() && m.id<0)tip=L("Your tablet will appear in the device list when connected.","هيظهر التابلت في قائمة الأجهزة بمجرد توصيله.");
     if(!live && !a.id.isEmpty())tip=L("Disconnected. You can still save this test.","الجهاز اتفصل. تقدر تحفظ نتائج الفحص.");
     if(working && observed && focusMode)tip=L("Press Esc to review this step.","اضغط Esc لمراجعة الخطوة.");
-    if(working && issue)tip=L("Stray marks reported. Review this result.","اتسجلت علامات زائدة. راجع النتيجة.");
+    if(working && issue && a.task==Palm)tip=L("Stray marks reported. Review this result.","اتسجلت علامات زائدة. راجع النتيجة.");
     tips->setText(tip);tips->setToolTip(tip);
-    if(!working&&!a.id.isEmpty()&&ar){
-        auto decision=a.result(m);
-        verdict->setText(decision=="REVIEW"?"تحتاج مراجعة":decision=="PASS"?"ناجح":decision=="FAIL"?"عطل مسجّل":"لم يُفحص");
+    S status=complete?L("Recorded","تم الرصد"):a.running?L("In progress","جاري الفحص"):L("Not tested","لم يُفحص");
+    if(!working&&!a.id.isEmpty()){
+        auto decision=a.result(m,needsUsbReview(a));
+        status=!ar?decision:decision=="REVIEW"?"تحتاج مراجعة":decision=="PASS"?"ناجح":decision=="FAIL"?"عطل مسجّل":"لم يُفحص";
     }
     const S action=last?L("Review","مراجعة"):complete?L("Next","التالي"):L("Skip","تخطّي");
     next->setAccessibleName(action);
@@ -216,13 +236,19 @@ void updateGuide(const Model&m, S tip) {
                   (complete?L("Next step","الخطوة التالية"):L("Move on without marking this step complete","تخطّي بدون احتساب نجاح"))+" · "+taskName(dest));
     if(next->property("filled")!=QVariant(advance)){
         next->setProperty("filled",advance);
-        next->setStyleSheet(advance?"padding:0 6px;font-size:13px;font-weight:600;color:white;background:#08796f;border:0;":"padding:0 6px;font-size:13px;font-weight:600;");
+        next->setStyleSheet(advance?"padding:0 6px;font-size:13px;font-weight:600;color:white;background:#5059b9;border:0;":"padding:0 6px;font-size:13px;font-weight:600;");
     }
     ui::adorn(next,last?ui::Report:complete?ui::Next:ui::Skip,advance?S("white"):ink(),17);
-    if(working && !relevant)verdict->setText(L("Not applicable","غير منطبق"));
-    else if(working&&issue)verdict->setText(L("Needs review","تحتاج مراجعة"));
-    else if(working&&!complete)verdict->setText(pct?n(pct)+L("% of step","٪ من الخطوة"):L("Ready for input","في انتظار الإشارة"));
-    auto verdictTone=issue?alert():complete?teal():muted();
+    if(working && relevant && a.task==Controls && a.unplaced && !a.lastSignalMapped)
+        status=a.shortcutOnly()?(!a.hardwareLabel().isEmpty()?L("Separate shortcut","اختصار منفصل"):
+            L("Shortcut only","اختصار فقط")):L("Unconfirmed position","المكان غير مؤكد");
+    else if(working&&a.task==Controls&&a.identity.driverProblem&&a.lastSignal.isEmpty())
+        status=(L("Check device setup","راجع تثبيت الجهاز"));
+    else if(working && !relevant)status=(L("Not applicable","غير منطبق"));
+    else if(working&&issue)status=(L("Needs review","تحتاج مراجعة"));
+    else if(working&&!complete)status=(pct?n(pct)+L("% of step","٪ من الخطوة"):L("Ready for input","في انتظار الإشارة"));
+    verdict->setText(status);
+    auto verdictTone=issue?alert():complete?successInk():muted();
     if(verdict->property("tone").toString()!=verdictTone){
         verdict->setProperty("tone",verdictTone);
         verdict->setStyleSheet("font-size:12px;font-weight:600;color:"+verdictTone);
@@ -235,16 +261,15 @@ void updateGuide(const Model&m, S tip) {
         disputeChoice->setEnabled(photo||a.palmDrawn);
         confirmChoice->setChecked(photo?a.photoReviewed:a.palmReviewed&&!a.palmStray);
         disputeChoice->setChecked(!photo&&a.palmReviewed&&a.palmStray);
-        graph->hide();instruction->show();
         instruction->setText(photo?L("Compare the tablet with this photo.","قارن التابلت بالصورة."):
                     L("Rest your palm and draw. Did extra marks appear?","اسند إيدك وارسم. ظهرت علامات زيادة؟"));
     }
     confirmation->setVisible(working&&observed&&relevant);
     stepReadout(a,m,working && relevant);
-    ui::adorn(start,working?ui::Stop:ui::Play,working?(dark?"#ffb286":"#a04f29"):"white",16);
+    ui::adorn(start,working?ui::Stop:ui::Play,working?(dark?"#ffaba9":"#ab3439"):"white",16);
     if(start->property("working")!=QVariant(working)){
         start->setProperty("working",working);
-        start->setStyleSheet(working?S("QPushButton#primary{background:%1;color:%2;border:1px solid %3;padding:0 13px}QPushButton#primary:hover{border-color:%2}").arg(dark?"#372e2b":"#fff5ed",dark?"#ffba93":"#944523",dark?"#714932":"#efcbb4"):S("QPushButton#primary{padding:0 14px}"));
+        start->setStyleSheet(working?S("QPushButton#primary{background:%1;color:%2;border:1px solid %3;padding:0 13px}QPushButton#primary:hover{border-color:%2}").arg(dark?"#38262c":"#fff5f5",dark?"#ffaba9":"#ab3439",dark?"#633a40":"#f6d8d8"):S("QPushButton#primary{padding:0 14px}"));
     }
 }
 // The readout follows the active exercise. Press Metrics to inspect the pressure source.
@@ -254,31 +279,86 @@ static S fraction(int a,int b) {
 void stepReadout(const Session &a,const Model &m,bool activeStep) {
     graph->task=a.task;
     graph->amount=a.progress(a.task,m);
-    if(!activeStep||detailsOpen)return;
-    auto info=[&](S caption,S reading,S secondary,S line1,S notes){
-        source->setText(caption);source->setToolTip(caption);
-        pressure->setText(reading);delta->setText(secondary);summary->setText(line1);pressureNote->setText(notes);
+    // Compute one final value for each slot before touching the widgets. In
+    // particular, pen and dial counters must never briefly become pressures.
+    S reading=a.current<0?na():n(a.current);
+    S caption=a.source.isEmpty()?L("Current pressure","الضغط الحالي"):
+              a.source+"    "+n(a.low)+" – "+n(a.max);
+    S secondary=(a.hasChange?QString("Δ  %1%2").arg(a.change>0?"+":"").arg(qlonglong(a.change)):QString("Δ  —"))
+                +(panelScroll->width()<240?"\n":"     ")+L("Peak ","أقصى ")+(a.peak<0?na():n(a.peak));
+    S line1=L("Model levels   ","مستويات الموديل   ")+m.levels();
+    const bool scale=a.source=="Windows Ink";
+    S notes=scale?L("Windows Ink • normalized reading","Windows Ink • قراءة مُطبّعة"):
+        (a.max>0?L("Reported range   ","مدى الإشارة   ")+QChar(0x2066)+n(a.low)+" – "+n(a.max)+QChar(0x2069):L("Waiting for pen","في انتظار القلم"));
+    if(!scale&&a.max>0&&m.rated&&a.max-a.low+1!=m.rated)notes+=L(" • Check revision"," • راجع الإصدار");
+    if(a.task==Controls)notes=a.lastSignal.isEmpty()?L("Press any key or turn a dial.","اضغط زر أو لف بكرة."):a.signalText()+"  "+a.signalSource();
+    else if(a.task==Coverage)notes=n(a.gridHits().size())+"/"+n(a.gridSize())+"   •   "+n(a.edges.size())+"/4 "+L("edges","حواف");
+    if(!meter||meter->isHidden())notes+="\n"+n(a.rate())+L(" Hz   •   "," هرتز   •   ")+n(a.samples)+L(" samples"," عينة");
+    auto info=[&](const S &title,const S &value,const S &detail,const S &summaryText,const S &note){
+        caption=title;reading=value;secondary=detail;line1=summaryText;notes=note;
     };
-    switch(a.task) {
+    if(activeStep&&!detailsOpen)switch(a.task) {
+    case Dropouts: {
+        auto &d=a.continuity;
+        auto &p=d.pass[d.index()];
+        auto pen=d.comparing?L("Pen B","القلم ب"):L("Pen A","القلم أ");
+        info(pen+L("   ·   rows","   ·   صفوف"),fraction(d.lines-(d.comparing?12:0),12),
+             L("Repeated areas   ","مناطق متكررة   ")+n(d.repeated(d.currentPen()).size()),
+             d.done()?(d.comparing?L("Underlined = repeated with pen A","التسطير لمناطق القلم الأول المتكررة"):
+                L("Orange = check. Red = repeated.","برتقالي للمراجعة، أحمر للتكرار.")):L("Gaps / lifts this pass   ","فجوات ورفع في الجولة   ")+n(p.delays)+" / "+n(p.breaks),
+             d.done()?L("Lifts or pauses can also flag a cell. Use a compatible reference pen on the same tablet.",
+                        "رفع السن أو التوقف ممكن يعلّم خلية. قارن بقلم سليم متوافق على نفس التابلت."):d.assessment());
+        break;
+    }
+    case PenKeys: {
+        int target=0,seen=0;
+        for(int k=0;k<=4;++k)if(m.penTarget(k)){++target;seen+=a.penDone(m,k);}
+        S caption=a.b1?L("Side 1","الزر الأول"):a.b2?L("Side 2","الزر الثاني"):a.b3?L("Side 3","الزر الثالث"):
+            a.rub?L("Eraser","الممحاة"):a.contact?L("Nib","السن"):L("Pen signals","إشارات القلم");
+        info(caption,fraction(seen,target),a.tipSeen?L("Tip detected","تم رصد السن"):L("Tap the nib","المس بالسن"),
+            !m.knownPen()?L("Unknown pen layout. Verify its buttons.","أزرار القلم غير مؤكدة. راجع القلم الفعلي."):
+            L("Switches   ","أزرار جانبية   ")+n(m.penSides())+
+              (m.hasTail()?L("   +   eraser","   +   ممحاة"):S()),
+            a.eraseModeSeen && ((m.hasTail()&&!a.eraser)||(m.penTarget(2)&&!a.side2))?
+            L("Erase mode alone cannot identify a switch or tail. End the test, then try Metrics → Direct HID.",
+                "وضع المسح لوحده مش بيحدد الزر أو الممحاة. أنهي الفحص وجرّب HID مباشر من القياسات."):
+            L("Hold the nib close to the tablet during button checks.","خلّي السن قريب من التابلت وإنت بتجرّب الأزرار."));
+        break;
+    }
+    case Draw:
+        line1=(L("Longest stroke   ","أطول خط   ")+n(a.longestSamples)+L(" samples"," عينة"));
+        notes=(a.strokesStarted>=3 && a.longestSamples<12?
+            L("If a continuous stroke breaks up, try USB check and compare Direct HID.","لو الخط المتصل بيتقطّع، افحص USB وجرّب HID مباشر."):
+            L("Draw a loop without lifting. Look for breaks in the line.","ارسم دايرة من غير رفع السن وراجع أي قطع في الخط."));
+        break;
     case Controls: {
+        if(m.penTap()){
+            info(L("PenTap zones","مناطق القلم"),fraction(a.tapped.size(),m.keys),
+                 L("Contact position only","موضع اللمس فقط"),
+                 a.tapHeld?L("Current zone   ","المنطقة الحالية   ")+n(a.tapHeld):a.signalText(),
+                 L("No coordinates? Check the DigiDraw driver.","مفيش إحداثيات؟ راجع تعريف DigiDraw."));
+            break;
+        }
         int both=0;for(int j=1;j<=m.dials;++j)both+=a.dir.value(j)==3;
         bool matched=!a.ambig && m.position() && a.verifiedLayout==m.id;
         int released=0;
         for(int i=1;i<=m.keys;++i)released+=a.up.contains(i)&&!a.down.contains(i);
         S numbers=m.keys+m.dials>0&&m.position()&&!a.ambig?fraction(matched?released+both:0,m.keys+m.dials):na();
-        info(L("Controls recorded","عناصر تم رصدها"),numbers,
-             m.keys?L("Keys released","الأزرار بعد الرفع")+"   "+fraction(matched?released:0,m.keys):L("No keys listed","لا توجد أزرار مسجّلة"),
-             m.dials?L("Dials, both ways","البكرات في الاتجاهين")+"   "+fraction(both,m.dials):L("No dials listed","لا توجد بكرات مسجّلة"),
+        info(a.sdkOwn?S("XPPen SDK"):a.hidOwn?L("Hardware · HID","الجهاز · HID"):
+             a.sdkReady?L("SDK ready","SDK جاهز"):L("Controls recorded","عناصر تم رصدها"),numbers,
+             m.keys?L("Keys released","الأزرار بعد الرفع")+"   "+fraction(matched?released:0,m.keys):m.id<0?L("Keys unconfirmed","عدد الأزرار غير مؤكد"):L("No keys listed","لا توجد أزرار مسجّلة"),
+             m.dials?L("Dials, both ways","البكرات في الاتجاهين")+"   "+fraction(both,m.dials):m.id<0?L("Dials unconfirmed","البكرات غير مؤكدة"):L("No dials listed","لا توجد بكرات مسجّلة"),
              !a.down.isEmpty()?L("Held now   ","مضغوط الآن   ")+n(a.down.size()):
-             a.lastSignal.isEmpty()?L("Waiting for input","في انتظار الإشارة"):
-             L("Unplaced signals   ","إشارات غير محددة   ")+n(a.unplaced));break;
+             a.lastSignal.isEmpty()?L("No signal? Check the selected device, its driver and the shortcut settings.",
+                "مفيش إشارة؟ راجع الجهاز المختار والتعريف وإعدادات الاختصارات."):
+             !a.lastSignalMapped?a.signalSource():
+             a.signalText()+" · "+a.signalSource());break;
     }
     case Coverage:
-        info(L("Squares covered","المربعات المغطاة"),fraction(a.cells.size(),48),
+        info(L("Squares covered","المربعات المغطاة"),fraction(a.gridHits().size(),a.gridSize()),
              L("Edges","الحواف")+"   "+fraction(a.edges.size(),4),
-             L("Fine grid","الشبكة الدقيقة")+"    "+fraction(a.fine.size(),768),
-             a.coverageSource<0?L("Trace the grid with your pen.","مرّر القلم على الشبكة."):a.rawArea?
-             L("Tablet coordinates","إحداثيات التابلت"):L("Screen coordinates only","إحداثيات الشاشة فقط"));break;
+             L("Grid size in F11   ·   1 / 2 / 3","دقة الشبكة في F11   ·   ١ / ٢ / ٣"),
+             a.coverageHint());break;
     case Touch:
         info(L("Active touches","لمسات حالية"),n(a.touches.size()),L("Peak   ","أقصى عدد   ")+n(a.maxTouches),
              L("Target   2 simultaneous","المطلوب لمستين مع بعض"),
@@ -289,27 +369,282 @@ void stepReadout(const Session &a,const Model &m,bool activeStep) {
              m.screen()?L("Pen display","شاشة رسم"):L("Check monitor mapping","راجع توجيه الشاشة"),
              L("For best accuracy use full screen.","استخدم ملء الشاشة لدقة أعلى."));break;
     case Tilt:
-        pressureNote->setText(L("Hover    ","تحويم    ")+answer(a.hover)+"\n"+L("Max tilt    ","أقصى ميل    ")+(a.tilt>=0?n(a.tilt)+"°":na()));
-        summary->setText(a.tilt>=0?S("X    %1°       Y    %2°").arg(a.tiltX).arg(a.tiltY):L("Waiting for tilt","في انتظار الميل"));break;
+        notes=(L("Hover    ","تحويم    ")+answer(a.hover)+"\n"+L("Max tilt    ","أقصى ميل    ")+(a.tilt>=0?n(a.tilt)+"°":na()));
+        line1=(a.tilt>=0?S("X    %1°       Y    %2°").arg(a.tiltX).arg(a.tiltY):L("Waiting for tilt","في انتظار الميل"));break;
     case Rate:
-        summary->setText(a.rateIntervals?n(a.stepRate())+L(" Hz    ·    "," هرتز    ·    ")+n(a.rateGaps)+L(" gaps"," فجوة"):L("Waiting for samples","في انتظار العينات"));
-        pressureNote->setText(L("Max delay    ","أكبر تأخير    ")+n(a.stepDelay)+L(" ms\n"," مللي ثانية\n")+n(a.rateIntervals)+L(" sample intervals"," فترة بين العينات"));break;
+        line1=(a.rateIntervals?n(a.stepRate())+L(" Hz    ·    "," هرتز    ·    ")+n(a.rateGaps)+L(" gaps"," فجوة"):L("Waiting for samples","في انتظار العينات"));
+        notes=(L("Max delay    ","أكبر تأخير    ")+n(a.stepDelay)+L(" ms\n"," مللي ثانية\n")+n(a.rateIntervals)+L(" sample intervals"," فترة بين العينات"));break;
     case Stress:
-        summary->setText(L("Active time   ","الوقت الفعلي   ")+fraction(qMin(60,int(a.stress/1000)),60)+L(" s"," ث"));
-        pressureNote->setText(n(a.stressSamples)+L(" samples in this step"," عينة في الخطوة دي")+"\n"+n(a.gaps)+L(" gaps this session"," فجوة في الجلسة"));break;
+        line1=(L("Active time   ","الوقت الفعلي   ")+fraction(qMin(60,int(a.stress/1000)),60)+L(" s"," ث"));
+        notes=(n(a.stressSamples)+L(" samples in this step"," عينة في الخطوة دي")+"\n"+n(a.gaps)+L(" gaps this session"," فجوة في الجلسة"));break;
     case Photo:
-        source->setText(L("Model code","كود الموديل"));pressure->setText(m.code.isEmpty()?na():m.code);
-        pressure->setToolTip(m.code);delta->setText(str(a.identity.vidpid));pressureNote->setText(L("Compare the model code and printed serial.","راجع كود الموديل والسيريال المطبوع."));break;
+        caption=(L("Model code","كود الموديل"));reading=(m.code.isEmpty()?na():m.code);
+        secondary=(str(a.identity.vidpid));notes=(L("Compare the model code and printed serial.","راجع كود الموديل والسيريال المطبوع."));break;
     case Jitter:
-        summary->setText(L("Tip spread   ","تشتت السن   ")+num(a.jitter(),3)+"%");
-        pressureNote->setText(n(a.jitterN)+L(" stable samples"," عينة ثابتة"));break;
+        line1=(L("Tip spread   ","تشتت السن   ")+num(a.jitter(),3)+"%");
+        notes=(n(a.jitterN)+L(" stable samples"," عينة ثابتة"));break;
     case Diagonal:case Horizontal:{
         const int j=a.task==Diagonal;
-        summary->setText(L("Segments   ","الأجزاء   ")+fraction(a.lineSteps[j].size(),Session::lineBands));
-        pressureNote->setText(L("Samples on the guide   ","عينات على المسار   ")+n(a.lineHits[j]));break;}
+        line1=(L("Segments   ","الأجزاء   ")+fraction(a.lineSteps[j].size(),Session::lineBands));
+        notes=(L("Samples on the guide   ","عينات على المسار   ")+n(a.lineHits[j]));break;}
     case Curve:
-        graph->trace=a.curveTrace;
-        pressureNote->setText(n(a.curveValues.size())+L(" distinct pressure readings"," قراءة ضغط مختلفة"));break;
+        notes=(n(a.curveValues.size())+L(" distinct pressure readings"," قراءة ضغط مختلفة"));break;
     default:break;
+    }
+    if(a.task==Dropouts&&!detailsOpen&&a.continuity.hasData())
+        caption=(a.continuity.comparing?L("Pen B","القلم ب"):L("Pen A","القلم أ"))+"  ·  "+
+                (a.continuity.coord==1?L("Tablet","التابلت"):L("Screen","الشاشة"));
+    source->setText(caption);source->setToolTip(caption);
+    pressure->setText(reading);pressure->setToolTip(reading);
+    delta->setText(secondary);summary->setText(line1);pressureNote->setText(notes);
+}
+
+// An inline, reversible coach. It never creates input or changes a measurement.
+QPushButton *howTo=nullptr, *usbShortcut=nullptr, *tryPen=nullptr;
+QPushButton *shortRow=nullptr,*comparePen=nullptr,*tracePen=nullptr,*helpDriver=nullptr;
+QComboBox *density=nullptr,*penLayoutChoice=nullptr;
+QWidget *previewTools=nullptr;
+QPushButton *previewBack=nullptr,*previewForward=nullptr,*previewLive=nullptr;
+int previewIndex=-1,lessonCount=0,lessonCurrent=0,lessonTask=-1;
+S lessonDevice;
+void inspectGuide(int by) {
+    if(!by || lessonCount<1)previewIndex=-1;
+    else previewIndex=((previewIndex<0?lessonCurrent:previewIndex)+by+lessonCount)%lessonCount;
+    refreshMetrics();
+}
+MotionGuide *example=nullptr;
+QStackedWidget *coachVisual=nullptr;
+QLabel *directions=nullptr;
+QPushButton *guardButton=nullptr;
+S guardDevice;
+int guardTask=-1;
+bool guardOff=false;
+bool guarded() const {
+    return prepared && page==0 && guardTask>=0 && !guardOff &&
+           active==guardDevice && devices.contains(active);
+}
+bool eventFilter(QObject *receiver,QEvent *event) override {
+    if(guardTask>=0 && shortcut_guard::relevant(event,focusMode) && guarded() &&
+       shortcut_guard::stop(this,receiver,event))return true;
+    return QWidget::eventFilter(receiver,event);
+}
+void resetGuard(){
+    guardDevice.clear();guardTask=-1;guardOff=false;
+    if(guardButton)guardButton->hide();
+}
+void syncGuard(const Session &a,const Model &m){
+    if(page!=0 || !a.running || active.isEmpty() || !devices.contains(active) ||
+       (a.task!=PenKeys && a.task!=Controls) || !Session::applicable(a.task,m)){
+        if(guardTask>=0)resetGuard();
+        return;
+    }
+    if(guardTask!=a.task || guardDevice!=active){
+        guardDevice=active;guardTask=a.task;guardOff=false;
+    }
+    if(guardButton->isHidden() || guardButton->property("mark").toInt()!=(guardOff?ui::Unlock:ui::Lock)){
+        guardButton->setChecked(!guardOff);
+        guardButton->setText(guardOff?L("Shortcuts on","الاختصارات شغالة"):
+                                      L("Shortcuts paused","الاختصارات متوقفة"));
+        guardButton->setToolTip(guardOff?
+            L("Click to pause shortcuts in PenLab.","اضغط لإيقاف الاختصارات داخل البرنامج."):
+            L("PenLab only. Use the mouse or click to enable shortcuts for this step. System commands can still run.",
+              "داخل البرنامج فقط. استخدم الماوس أو اضغط لتفعيل الاختصارات للخطوة دي. أوامر النظام ممكن تشتغل."));
+        ui::adorn(guardButton,guardOff?ui::Unlock:ui::Lock,{},16);
+        guardButton->show();
+    }
+    if(!guardOff && serial->hasFocus())canvas->setFocus();
+}
+void initCoach(QVBoxLayout *sc) {
+    guardButton=btn("",[this]{
+        guardOff=!guardButton->isChecked();
+        refreshMetrics();
+    });
+    guardButton->setCheckable(true);
+    guardButton->setStyleSheet("font-size:12px;padding:2px 3px");
+    guardButton->setMinimumHeight(30);
+    sc->insertWidget(sc->indexOf(instruction),guardButton);
+    resetGuard();
+    auto head=static_cast<QHBoxLayout*>(body->itemAt(0)->layout());
+    usbShortcut=btn(L("USB check","فحص USB"),[this]{go(6);});
+    usbShortcut->setIcon(symbol(11,teal()));
+    usbShortcut->setToolTip(L("Check connection stability, even if no tablet appears.","افحص ثبات الاتصال حتى لو الجهاز مش ظاهر."));
+    howTo=btn(L("How to test","طريقة الفحص"),[this]{
+        pref.setValue("guidedMotion",howTo->isChecked());
+        detailsOpen=false;panelScroll->verticalScrollBar()->setValue(0);refreshMetrics();
+    },"accept");
+    howTo->setCheckable(true);howTo->setChecked(pref.value("guidedMotion",true).toBool());
+    howTo->setToolTip(L("Show animated instructions for the selected check","اعرض شرح متحرك لخطوات الاختبار المختار"));
+    ui::adorn(howTo,ui::Play,teal(),15);
+    for(auto b:{usbShortcut,howTo}){
+        b->setMinimumHeight(29);b->setStyleSheet("font-size:12px;padding:0 8px;");
+        head->addWidget(b);
+    }
+    density=combo();
+    density->setAccessibleName(L("Grid density","دقة الشبكة"));
+    density->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
+    density->setMinimumWidth(1);
+    density->addItems({L("8 × 6    ·    48 cells","8 × 6    ·    48 خانة"),
+                       L("16 × 12   ·   192 cells","16 × 12   ·   192 خانة"),
+                       L("32 × 24   ·   768 cells","32 × 24   ·   768 خانة")});
+    density->setToolTip(L("F11 for full screen. 1, 2 and 3 change density. Esc returns.",
+        "F11 لملء الشاشة، و1 و2 و3 لتغيير الدقة، وEsc للرجوع."));
+    connect(density,QOverload<int>::of(&QComboBox::currentIndexChanged),this,[this](int i){
+        if(i<0||i>2||now().task!=Coverage)return;
+        now().gridMode=i;
+        if(now().running)now().dirty=true;
+        canvas->update();refreshMetrics();
+    });
+    penLayoutChoice=combo();
+    penLayoutChoice->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
+    penLayoutChoice->setMinimumWidth(1);
+    penLayoutChoice->setMinimumHeight(30);
+    penLayoutChoice->setStyleSheet("font-size:12px;");
+    penLayoutChoice->setAccessibleName(L("Physical pen layout","تجهيزات القلم الفعلي"));
+    penLayoutChoice->setToolTip(L("Use the supplied pen or select a replacement for this session. This never assigns a key.",
+        "اختار القلم المرفق أو مواصفات قلم بديل للفحص ده. مش محتاج تربط الأزرار."));
+    penLayoutChoice->addItems({L("Auto · supplied pen","تلقائي · القلم المرفق"),L("Nib only","سن فقط"),
+        L("1 switch","زر واحد"),L("2 switches","زرّين"),L("3 switches","٣ أزرار"),
+        L("Nib + eraser","سن وممحاة"),L("1 switch + eraser","زر وممحاة"),
+        L("2 switches + eraser","زرّين وممحاة"),L("3 switches + eraser","٣ أزرار وممحاة")});
+    connect(penLayoutChoice,QOverload<int>::of(&QComboBox::activated),this,[this](int i){
+        if(i<0||i>8||now().task!=PenKeys||i-1==now().penOverride)return;
+        now().penOverride=i-1;previewIndex=-1;
+        if(!now().id.isEmpty())now().dirty=true;
+        refresh();
+    });
+    sc->insertWidget(sc->indexOf(instruction),penLayoutChoice);
+    example=new MotionGuide;
+    sc->removeWidget(graph);
+    coachVisual=new QStackedWidget;
+    coachVisual->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
+    coachVisual->setFixedHeight(78);
+    coachVisual->addWidget(example);coachVisual->addWidget(graph);
+    previewIndex=-1;
+    previewTools=new QWidget;
+    auto previewRow=new QHBoxLayout(previewTools);
+    previewRow->setSpacing(3);previewRow->setContentsMargins(0,0,0,0);
+    previewBack=btn("",[this]{inspectGuide(-1);});
+    previewForward=btn("",[this]{inspectGuide(1);});
+    previewLive=btn("",[this]{inspectGuide(0);});
+    ui::adorn(previewBack,ar?ui::Next:ui::Previous,teal(),15);
+    ui::adorn(previewForward,ar?ui::Previous:ui::Next,teal(),15);
+    previewBack->setToolTip(L("Preview previous movement","اعرض الحركة اللي فاتت"));
+    previewForward->setToolTip(L("Preview next movement","اعرض الحركة الجاية"));
+    previewLive->setToolTip(L("Follow live readings. Preview never changes your score.",
+        "تابع القراءات المباشرة. تجربة الشرح مش بتغير نتيجة الفحص."));
+    for(auto b:{previewBack,previewLive,previewForward}){
+        b->setAccessibleName(b->toolTip());
+        b->setStyleSheet("font-size:11px;padding:0 1px;border-radius:7px");
+        b->setFixedHeight(26);
+        if(b!=previewLive)b->setFixedWidth(27);
+        else b->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
+        previewRow->addWidget(b,b==previewLive?1:0);
+    }
+    directions=label("",12);fix(directions);directions->setTextFormat(Qt::RichText);
+    directions->setWordWrap(true);
+    tryPen=btn(L("Test pen switches","اختبر أزرار القلم"),[this]{selectTask(PenKeys);});
+    tracePen=btn(L("Check pen dropouts","اختبار تقطيع القلم"),[this]{
+        selectTask(Dropouts);tasks->scrollToItem(tasks->item(Dropouts));
+    });
+    shortRow=btn(L("Mark missing edge","سجّل طرف ناقص"),[this]{
+        auto &s=now();
+        if(s.running&&s.task==Dropouts&&s.continuity.finishRow(true)){
+            s.dirty=true;canvas->invalidate();refreshMetrics();
+        }
+    });
+    shortRow->setToolTip(L("Only if the pen cannot reach the arrow. Missing cells stay marked for review.",
+                           "لو القلم مش قادر يوصل للسهم. الخلايا الناقصة هتفضل ظاهرة للمراجعة."));
+    comparePen=btn(L("Start with pen B","ابدأ بالقلم التاني"),[this]{
+        auto &s=now();
+        if(s.running && s.task==Dropouts && s.continuity.compare()){
+            s.endStroke();s.dirty=true;canvas->invalidate();refreshMetrics();
+        }
+    });
+    comparePen->setToolTip(L("Swap to a known-good compatible pen on this same tablet first.",
+                             "بدّل لقلم متوافق وسليم على نفس التابلت قبل الضغط."));
+    helpDriver=btn(L("Driver && signals","التعريف والإشارات"),[this]{go(4);});
+    for(auto b:{comparePen,tracePen,helpDriver,shortRow}){
+        b->setStyleSheet("font-size:12px;padding:2px 3px");b->setMinimumHeight(30);
+        sc->insertWidget(sc->indexOf(instruction),b);
+    }
+    tryPen->setStyleSheet("font-size:12px;padding:0 3px");
+    for(QWidget *w:{static_cast<QWidget*>(density),static_cast<QWidget*>(coachVisual),previewTools,
+                    static_cast<QWidget*>(directions),static_cast<QWidget*>(tryPen)})
+        sc->insertWidget(sc->indexOf(instruction),w);
+    // Extra height belongs below the panel, never between live readings.
+    sc->addStretch(1);
+}
+void updateCoach(const Session &a,const Model &m){
+    syncGuard(a,m);
+    const bool show=howTo->isChecked() && !detailsOpen;
+    const bool relevant=Session::applicable(a.task,m);
+    const bool noKeys=a.task==Controls && !relevant;
+    if(lessonTask!=a.task||lessonDevice!=active||!show){
+        previewIndex=-1;lessonTask=a.task;lessonDevice=active;
+    }
+    penLayoutChoice->setVisible(a.task==PenKeys&&relevant&&!detailsOpen);
+    if(penLayoutChoice->currentIndex()!=a.penOverride+1){
+        QSignalBlocker block(penLayoutChoice);penLayoutChoice->setCurrentIndex(a.penOverride+1);
+    }
+    const bool illustrated=show && relevant && !(a.task==Dropouts&&a.continuity.done());
+    if(!illustrated)previewIndex=-1;
+    const bool checkingRow=a.task==Dropouts&&a.running&&!detailsOpen&&!a.continuity.done();
+    shortRow->setVisible(checkingRow);
+    shortRow->setEnabled(checkingRow&&a.continuity.canFinishShort()&&(a.continuity.lift||a.continuity.stale()));
+    tracePen->setVisible((a.task==Draw||a.task==Rate||a.task==Coverage)&&!detailsOpen&&!m.remote()&&!active.isEmpty());
+    comparePen->setVisible(a.task==Dropouts&&a.running&&a.continuity.done()&&!a.continuity.comparing&&!detailsOpen);
+    helpDriver->setVisible(!detailsOpen&&!active.isEmpty()&&relevant&&
+        (a.task==Controls || (!m.remote()&&(a.identity.driverProblem||(!a.identity.ink&&!a.identity.direct)))));
+    const bool showText=(show||(!detailsOpen&&!relevant)) && !(a.task==Dropouts&&a.continuity.done());
+    directions->setVisible(showText);
+    instruction->setVisible(!detailsOpen && !show && relevant);
+    tryPen->setVisible(noKeys && !m.remote() && Session::applicable(PenKeys,m));
+    for(auto *label:{source,pressure,delta,summary})label->setVisible(!noKeys);
+    pressureNote->setVisible(!detailsOpen&&!noKeys);
+    if(!show&&relevant&&a.task==PenKeys)instruction->setText(m.thirdSwitch()?
+        L("Tap the nib, then try each of the three switches.","المس بالسن وجرّب الأزرار الثلاثة."):
+        L("Tap the nib, then test the available switches.","المس بالسن وجرّب الأزرار الموجودة."));
+    if(!directions->isHidden()){
+        auto lesson=instructionsFor(a,m);
+        QStringList rows;
+        lessonCount=lesson.size();
+        int target=0;
+        while(target<lessonCount&&lesson[target].recorded)++target;
+        if(target==lessonCount)target=qMax(0,lessonCount-1);
+        if(lessonCurrent!=target || previewIndex>=lessonCount)previewIndex=-1;
+        lessonCurrent=target;
+        if(previewIndex>=0)target=previewIndex;
+        const S count=n(target+1)+"/"+n(lessonCount);
+        const S tracking=previewIndex<0?L("Live ","مباشر ")+count:L("Resume ","متابعة ")+count;
+        if(previewLive->text()!=tracking)previewLive->setText(tracking);
+        if(previewIndex>=0)rows.append("<div style='color:"+teal()+"'><b>"+L("Example only","شرح الحركة فقط")+"</b></div>");
+        for(int j=0;j<lesson.size();j++){
+            bool done=lesson[j].recorded;
+            bool current=target==j && (previewIndex>=0||!done);
+            auto color=current?ink():done?successInk():muted();
+            S marker=done?S("✓"):n(j+1);
+            rows.append("<div style='margin-bottom:4px;color:"+color+"'>"+
+                (current?"<b>":"")+marker+"&nbsp; "+escape(lesson[j].text)+(current?"</b>":"")+"</div>");
+        }
+        auto text="<div dir='"+S(ar?"rtl":"ltr")+"'>"+rows.join("")+"</div>";
+        if(directions->text()!=text)directions->setText(text);
+        if(a.task==PenKeys){
+            int buttons=qMax(0,m.penSides());
+            example->setProperty("buttons",buttons);
+            example->setProperty("tail",m.hasTail());
+            if(target>buttons&&m.hasTail())target=4;
+        }
+        example->setProperty("penTap",m.penTap());
+        example->follow(a.task,target);
+    }
+    previewTools->setVisible(illustrated&&lessonCount>1);
+    const bool drawExample=illustrated && (!a.complete(a.task,m)||previewIndex>=0||a.task==Photo||a.task==Palm);
+    const bool plot=pref.value("showGraph",true).toBool()&&!detailsOpen&&relevant&&a.task!=Dropouts&&a.task!=Photo&&a.task!=Palm;
+    coachVisual->setVisible(drawExample||plot);
+    if(drawExample)coachVisual->setCurrentWidget(example);
+    else if(plot){
+        coachVisual->setCurrentWidget(graph);
+        graph->trace=a.task==Curve?a.curveTrace:a.curve;
+        graph->update();
     }
 }

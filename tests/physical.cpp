@@ -46,6 +46,11 @@ int main(int argc, char **argv) {
     match(L"VEIKK VK1060PRO", L"2FEB:0007", -1);
     match(L"BOSTO T1060K", L"0000:0000", 15);
     match(L"BOSTO", L"0ED1:7821", -1, true);
+    match(L"BOSTO 16HD ? T0640 V14 00 1225 ?", L"0ED1:7821", -1,true);
+    match(L"BOSTO T0640K V14", L"0ED1:7821",20);
+    match(L"BOSTO T640KD", L"0ED1:7821",-1,true);
+    match(L"BOSTO T-640KD", L"0ED1:7821",-1,true);
+    match(L"BOSTO T430K", L"0ED1:7821",18);
     match(L"BOSTO BT-X7", L"", 227);
     match(L"VEIKK VK640 V2", L"2FEB:0005", 11);
     match(L"BOSTO BT-101C blue", L"", 228);

@@ -1,0 +1,6 @@
+This private Windows test package includes the unmodified Windows x64 libSign.dll
+from the XPPen SDK V1.1.1.25. This third-party component remains the property
+of its respective rights holders. PenLab does not supply a redistribution license.
+Obtain the applicable vendor terms before any external distribution.
+https://www.xp-pen.com/developer
+SHA-256 748bbf518ab2929f479386316d145b617cc15f6198f78ddedabf287681e6f9e6

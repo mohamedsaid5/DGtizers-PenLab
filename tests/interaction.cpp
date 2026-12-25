@@ -141,7 +141,14 @@ int main(int argc,char**argv){
     l.go(0);l.selectTask(Draw);
     l.resize(970,600);flush();
     assert(l.canvas->height()>110&&l.canvas->width()>190);
-    l.devices.clear();l.populate();flush();assert(!a.running && !l.start->isEnabled() && l.saveBtn->isEnabled());
+    const auto interruptedId=a.id;
+    l.devices.clear();l.populate();flush();
+    assert(l.active.isEmpty() && !l.now().running && !l.start->isEnabled() && !l.saveBtn->isEnabled());
+    assert(l.deviceList->count()==0 && l.lastInterrupted==interruptedId);
+    assert(l.canvas->model.id<0 && l.canvas->s==&l.now());
+    snap("interactive-unplugged");
+    l.interruptionAction->click();
+    assert(l.page==3 && l.past->count()==1 && l.selectedReport()["interrupted"].toBool());
     qDebug()<<"PASS native guide controls, skip, retry isolation, Palm + Photo, 9 patterns, timer, full-screen, RTL, unplug";
     return 0;
 }

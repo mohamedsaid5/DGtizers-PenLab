@@ -1,4 +1,5 @@
 #pragma once
+#include "pen_layouts.h"
 #include <QtCore>
 #include <QPrinter>
 #include <QPrintDialog>
@@ -50,6 +51,9 @@
 #include <QPdfWriter>
 #include <cmath>
 #include "sensor_packets.h"
+#include "huion_extra.h"
+#include "xp_sdk.h"
+#include "wacom_panel.h"
 #include "original/catalog18.h"
 #include "original/identification.h"
 #include "gui/penlab18_text.h"
@@ -86,25 +90,26 @@ static S answer(bool value) {
     return value ? L("Observed", "تم الرصد") : L("Not observed", "لم يُرصد");
 }
 static S bg() {
-    return dark ? "#101b24" : "#f1f5f6";
+    return dark ? "#101114" : "#f5f6f8";
 }
 static S card() {
-    return dark ? "#1b2b37" : "#ffffff";
+    return dark ? "#1a1b20" : "#ffffff";
 }
 static S ink() {
-    return dark ? "#eff6fa" : "#162936";
+    return dark ? "#f7f8f8" : "#1c1d24";
 }
 static S muted() {
-    return dark ? "#bbcfd9" : "#607683";
+    return dark ? "#a6a8b5" : "#606373";
 }
 static S edge() {
-    return dark ? "#324551" : "#e0e8eb";
+    return dark ? "#303138" : "#e3e4e9";
 }
 static S teal() {
-    return dark ? "#67dcc7" : "#08796f";
+    return dark ? "#aeb5ff" : "#5059b9";
 }
+static S successInk(){return dark?"#64d6ac":"#087956";}
 static S wash() {
-    return dark ? "#153f40" : "#e1f6ef";
+    return dark ? "#30324c" : "#ecedff";
 }
 static S alert() {
     return dark ? "#ffc581" : "#a75913";
@@ -156,6 +161,35 @@ struct Model {
                name.contains(QRegularExpression("remote|tourbox|quick keys|keydial|ack05|K30",
                                                 QRegularExpression::CaseInsensitiveOption));
     }
+    int penChoice=penlayout::unknown;
+    bool customPen() const { return penlayout::valid(penChoice); }
+    int penLayout() const {
+        if(customPen())return penChoice;
+        const int supplied=penlayout::bundled(id);
+        if(supplied!=penlayout::unknown)return supplied;
+        // Existing pen photos contain four landmarks. The fourth landmark on
+        // a PW600L is switch 3. Never reinterpret it as a tail eraser.
+        const auto z=map["pen"].toArray();
+        if(z.size()<4)return penlayout::unknown;
+        const bool fourth=z.at(3).toDouble(-1)>=0;
+        if(fourth && (id==51||id==65||id==220))return penlayout::encode(3,false);
+        const bool first=z.at(1).toDouble(-1)>=0,second=z.at(2).toDouble(-1)>=0;
+        if(second&&!first)return penlayout::unknown;
+        return penlayout::encode(int(first)+int(second),fourth);
+    }
+    int penSides() const {return penlayout::sides(penLayout());}
+    bool hasTail() const {return penlayout::rear(penLayout());}
+    bool thirdSwitch() const {return penSides()==3;}
+    bool knownPen() const {return penlayout::valid(penLayout());}
+    // Logical 0 = nib, 1..3 = barrel, 4 = physical tail. These are
+    // independent of any landmark index on the original pen photograph.
+    bool penTarget(int k) const {
+        return k==0 || (k>0&&k<=penSides()) || (k==4&&hasTail());
+    }
+    bool penTap()const {
+        return (id==10 || id==14) && map["soft"].toBool() &&
+            map["band"].toArray().size()==4 && keys==(id==10?16:10) && !dials;
+    }
     bool position() const {
         return id != 232 && !layout.isEmpty() && !map["geometryOnly"].toBool() &&
                !map["experimental"].toBool() && map["pts"].toArray().size() == keys + dials;
@@ -184,6 +218,11 @@ struct Catalog {
             m.name = o["name"].toString(a.at(0).toString());
             m.code = o["code"].toString(a.at(1).toString());
             m.usb = i < models.size() ? a.at(2).toString() : o["usb"].toString();
+            if (i==130 && m.usb.isEmpty())m.usb="28BD:2901";
+            if (i==187 && m.usb.isEmpty()) m.usb="28BD:520A 28BD:520D";
+            if (m.usb.isEmpty())
+                for (auto &c:sensor::packet::xpPanels)
+                    if (c.index==i) m.usb=S::fromWCharArray(c.id);
             m.photo = assets + "/data/" + n(i) + ".jpg";
             S pic = o["image"].toString();
             if (pic.contains(QRegularExpression("^[0-9a-f]{32}\\.png$")) && QFile::exists(path(pic)))
@@ -194,6 +233,31 @@ struct Catalog {
                 m.pen = assets + "/pen" + n(i) + ".jpg";
             m.keys = m.map["n"].toInt(a.at(3).toString().section(' ', 0, 0).toInt());
             m.dials = m.map["d"].toInt(a.at(4).toString().toInt());
+            // Last pre-strip point in these two v18 maps is the display
+            // function key. It has no independent programmable switch bit.
+            if((i==62 || i==202) && m.dials==1 && m.keys==(i==62?5:7) && m.map["strip"].toBool()){
+                auto pts=m.map["pts"].toArray();
+                if(pts.size()==m.keys+1){
+                    pts.removeAt(m.keys-1);m.map["pts"]=pts;m.map["n"]=--m.keys;
+                }
+            }
+            // The v18 map double-counts each Inspiroy 2 scroller as a key.
+            // Drop only the duplicate center point, retaining the actual wheel.
+            if(sensor::packet::inspiroy2(i) && m.dials==1 && m.keys==(i==26?7:12)){
+                auto pts=m.map["pts"].toArray();
+                if(pts.size()==m.keys+1){
+                    pts.removeAt(m.keys-1);m.map["pts"]=pts;m.map["n"]=--m.keys;
+                }
+            }
+            // DigiDraw lists 11 shortcuts and two dials. The archived 12th
+            // target is the first dial center. Keep this map reference-only.
+            if(i==232 && m.keys==12 && m.dials==2){
+                auto points=m.map["pts"].toArray();
+                if(points.size()==14 && m.map["dialPush"].toArray()==Arr{12}){
+                    points.removeAt(11);m.keys=11;m.map["n"]=11;
+                    m.map["pts"]=points;m.map.remove("dialPush");
+                }
+            }
             m.deleted = o["deleted"].toBool();
             m.rated = o["levels"].toInt(spec["levels"].toInt());
             m.url = spec["source"].toString();
@@ -207,10 +271,26 @@ struct Catalog {
         const S label = norm(str(d.name)), hardware = norm(str(d.hardware)), profile = norm(str(d.profileName));
         const S desc = label + " " + hardware + " " + profile;
         const S fw = norm(str(d.firmware));
+        // Xencelabs Pen Display 24 firmware variants. Never infer controls
+        // from a pen packet, product ID alone or a manually assigned profile.
+        if (id=="28BD:520D" || id=="28BD:520A") {
+            static const QRegularExpression model(
+                R"((?:^|[^A-Z0-9])(?:LPH[-_ ]?2412(?:U(?:[-_ ]?A)?)?|XENCELABS[ _-]*PEN[ _-]*DISPLAY[ _-]*24)(?![A-Z0-9]|[ _-]*(?:[+]|PLUS)))");
+            const bool match=str(d.name).toUpper().contains(model) || str(d.hardware).toUpper().contains(model)
+                             || str(d.firmware).toUpper().contains(model);
+            ambiguous=!match || list.size()<=187 || list.at(187).deleted;
+            return ambiguous?-1:187;
+        }
+        // T0640 alone does not distinguish plain, K and KD revisions.
+        const auto bosto=sensor::packet::bostoCode(d);
+        if(!bosto.empty()){
+            const int row=bosto==L"T640K"?20:bosto==L"T430K"?18:bosto==L"T1060K"?15:-1;
+            ambiguous=row<0 || row>=list.size() || list.at(row).deleted;
+            return ambiguous?-1:row;
+        }
         // Only disambiguate shared identifiers with actual model/revision evidence.
         // A USB-only BOSTO 16HD is not one of the catalogued T-series devices.
-        if (id == "0ED1:7821" && !desc.contains("BTX7") && !desc.contains("BT101C") &&
-            !desc.contains("T1060K") && !desc.contains("T430K") && !desc.contains("T640K")) {
+        if (id == "0ED1:7821" && !desc.contains("BTX7") && !desc.contains("BT101C")) {
             ambiguous = true;
             return -1;
         }
@@ -222,8 +302,19 @@ struct Catalog {
                 if (id == "256C:" + hx(row.product) &&
                     tag == S::fromLatin1(row.firmware.data(), int(row.firmware.size())).toUpper())
                     hardwareRow = row.modelIndex;
+            for(const auto &c:sensor::packet::huionPanels)
+                if(id==S::fromWCharArray(c.id) && tag==S::fromWCharArray(c.firmware))hardwareRow=c.index;
             if (id == "256C:2008" && tag == "M22C") hardwareRow = 65;
+            if (id == "256C:2009" && tag == "M22D") hardwareRow = 51;
             if ((id == "256C:0069" || id == "256C:8251") && tag == "T21H") hardwareRow = 233;
+        }
+        if(const int extra=sensor::huion_extra::model(d);extra>=0)hardwareRow=extra;
+        if(id.startsWith("256C:") && (desc.contains("FREGOM") || desc.contains("L610")))hardwareRow=29;
+        if(id.startsWith("256C:") && (desc.contains("FREGOS") || desc.contains("L310")))hardwareRow=28;
+        if (id == "28BD:0935") {
+            // Same VID/PID for Deco L and LW. Require actual variant evidence.
+            if (desc.contains("DECOLW") || desc.contains("IT1060B")) hardwareRow=103;
+            else if (desc.contains("DECOL") || desc.contains("IT1060")) hardwareRow=104;
         }
         if (id == "28BD:5202" || id == "28BD:5203") hardwareRow = 237;
         if (id == "2FEB:0008") hardwareRow = 17;
@@ -234,6 +325,7 @@ struct Catalog {
         ambiguous = false;
         for (const Model &m : list) {
             if (m.deleted) continue;
+            if(m.id==15||m.id==18||m.id==20)continue; // T-series variants are matched above
             if (id.startsWith("2FEB:") && m.id != hardwareRow && m.id < int(std::size(penlab18::devices))) continue;
             if ((desc.contains("BOSTO") || id == "0ED1:7821") && !m.name.contains("BOSTO", Qt::CaseInsensitive)) continue;
             S code = norm(m.code), sig = norm(m.map["code"].toString());
@@ -251,7 +343,8 @@ struct Catalog {
                 score += 100;
             if (desc.contains("KAMVAS13GEN3") && name.contains("KAMVAS13GEN3"))
                 score += 95;
-            if (desc.contains("KEYDIALK30") && m.id == 232)
+            if ((desc.contains("KEYDIALK30") || desc.contains("KDIALK30") ||
+                 desc.contains("DIGIDRAWTURINGK30")) && m.id == 232)
                 score += 95;
             if (m.id == 74 && desc.contains("BOSTO") && desc.contains("P70"))
                 score += 80;
@@ -282,17 +375,21 @@ struct Catalog {
 // Task identifiers are also the persisted v18 lastTask row indices.
 enum Task {
     Pressure, Tilt, PenKeys, Jitter, Draw, Coverage, Horizontal, Diagonal,
-    Rate, Photo, Controls, Parallax, Touch, Palm, Stress, Curve, Count
+    Rate, Photo, Controls, Parallax, Touch, Palm, Stress, Curve, Dropouts, Count
 };
-static_assert(Count == penlab18::tasks.size(), "Original task count");
+static_assert(Dropouts == penlab18::tasks.size(), "Original task count");
 static S taskText(penlab18::Text value) {
     auto text = value.get(ar);
     return S::fromUtf8(text.data(), int(text.size()));
 }
+#include "continuity.h"
 static S taskName(int i) {
+    if(i==Dropouts)return L("Pen dropouts","تقطيع القلم");
     return i >= 0 && i < Count ? taskText(penlab18::tasks[i].label) : S();
 }
 static S taskHint(int i) {
+    if(i==Dropouts)return L("Trace six rows twice in opposite directions. Lift between rows.",
+                            "اتبع الصفوف الستة مرتين في اتجاهين عكس بعض. ارفع السن بين الصفوف.");
     return i >= 0 && i < Count ? taskText(penlab18::tasks[i].hint) : S();
 }
 static bool basicTask(int i) {
@@ -305,10 +402,18 @@ static int reportModel(const Event &e) {
     const auto &id = e.reportId;
     const auto &tag = e.reportTag;
     const auto length = e.reportLength;
+    if(const auto *h=sensor::huion_extra::layout(id,length,tag))
+        return e.key<=h->keys && e.dial<=h->dials ? h->index : -1;
+    if(tag==sensor::wacom_panel::descriptorTag && sensor::wacom_panel::descriptorControls(id,length))
+        return e.key>=1 && e.key<=8 && !e.dial ? 193 : -1;
+    if(const auto *wc=sensor::wacom_panel::layout(id,length))
+        return e.key<=wc->keys && e.dial<=wc->dials ? wc->index : -1;
     if (id == L"056A:0331" && length >= 13) return 234;
     if ((id == L"28BD:5202" || id == L"28BD:5203") && length >= 8) return 237;
     if (id == L"28BD:0202" && length >= 8) return 79;
     if ((id == L"256C:0069" || id == L"256C:8251") && tag == L"T21H" && length >= 7) return 233;
+    if (id == L"256C:2008" && tag == L"M22C" && (length==7 || length==14)) return 65;
+    if (id == L"256C:2009" && tag == L"M22D" && (length==7 || length==14)) return 51;
     const auto *c = sensor::packet::controlLayout(id, length, tag);
     if (c) {
         if (e.key > c->keys || e.dial > c->dials) return -1;
@@ -318,10 +423,19 @@ static int reportModel(const Event &e) {
     if (!profile || (e.key && e.key > profile->buttons)) return -1;
     if (id == L"256C:2008" && tag == L"M22C") return 65;
     if (id == L"2FEB:0008") return 17;
-    if (id == L"2FEB:0005") return 125;
+    if (id == L"2FEB:0005" && length==13 && e.key>=1 && e.key<=6 && !e.dial) return 125;
     if (id == L"2FEB:0009") return 21;
-    if (id == L"2FEB:000B") return 124;
+    if (id == L"2FEB:000B" && length==13 && e.key<=4 && e.dial<=1) return 124;
     return -1;
+}
+// The V2 uses the same six photo coordinates. A manual choice of photo
+// does not supply the hardware revision. Never use this for pen scaling.
+static int selectedReportModel(const Event &e, const Device &d) {
+    const int row=reportModel(e);
+    if(row==125 && d.vidpid==L"2FEB:0005" &&
+        (norm(str(d.hardware)).contains("VK640V2") ||
+         norm(str(d.name)).contains("VK640V2")))return 11;
+    return row;
 }
 struct Point {
     double x, y, p;
@@ -330,11 +444,88 @@ struct Point {
 struct Session {
     Device identity;
     int model = -1, task = Pressure;
+    int penOverride=penlayout::unknown;
+    Model penModel(Model m) const {
+        if(!m.remote()&&penlayout::valid(penOverride)){
+            if(m.penLayout()!=penOverride)m.pen.clear();
+            m.penChoice=penOverride;
+        }
+        return m;
+    }
     bool manual = false, ambig = false, running = false, dirty = false, direct = false;
     S id, source, note, serial, lastSignal;
     bool lastSignalMapped = false;
+    bool sdkReady=false, sdkOwn=false, hidOwn=false;
+    int sdkTransitions=0;
+    xpsdk::Decoder sdkDecoder;
+    void sdkConnected(bool ready) {
+        if(sdkOwn)down.clear();
+        sdkDecoder={};sdkOwn=false;sdkReady=ready;
+    }
+    // A soft-key zone is location evidence only. Never synthesize electronics,
+    // shortcut delivery or a hardware switch pass from the coordinates.
+    int tapHeld=0,tapPointer=-1,tapRecent=0;
+    qint64 tapAt=0;
+    QSet<int> tapped;
+    void cancelTap(){tapHeld=0;tapPointer=-1;}
+    void penTap(const Model &m,const Event &e){
+        if(!running || task!=Controls || !e.pen || e.penButtonsOnly ||
+           !m.penTap() || !m.position() || ambig || model!=m.id)return;
+        const auto fw=str(identity.firmware).toUpper();
+        const auto desc=norm(str(identity.hardware)+str(identity.name));
+        const bool fwMatches=fw==m.map["code"].toString() || fw.startsWith(m.map["code"].toString()+"_");
+        if(fw.startsWith("TURING_")&&!fwMatches)return;
+        if(!fwMatches && !desc.contains(m.id==10?"TW610":"TW410") &&
+           !desc.contains(m.id==10?"TURINGSMARTM":"TURINGSMARTS"))return;
+        if(e.cancelled){cancelTap();return;}
+        if(!e.contact){
+            if(e.pointerId==tapPointer){
+                if(tapHeld && !e.eraser){tapped.insert(tapHeld);dirty=true;}
+                cancelTap();
+            }
+            return;
+        }
+        int zone=0;
+        if(!e.eraser && e.x>=0 && e.y>=0 && e.x<=1 && e.y<=1){
+            const auto band=m.map["band"].toArray();
+            const double x0=band.at(0).toDouble(),x1=band.at(1).toDouble();
+            if(x1>x0 && e.x>=x0 && e.x<x1 && e.y>=band.at(2).toDouble() && e.y<=band.at(3).toDouble()){
+                const double cell=m.keys*(e.x-x0)/(x1-x0);
+                // Ignore ambiguous margins between zones.
+                if(cell-int(cell)>.1 && cell-int(cell)<.9)zone=1+int(cell);
+            }
+        }
+        if(tapPointer>=0){
+            if(tapPointer==e.pointerId && zone!=tapHeld)tapHeld=0;
+            return;
+        }
+        tapPointer=e.pointerId;tapHeld=zone;
+        if(zone){tapAt=QDateTime::currentMSecsSinceEpoch();tapRecent=zone;}
+    }
+    int hardwareTransitions=0, shortcutTransitions=0;
+    S lastHardware;
+    bool shortcutOnly()const{
+        return !lastSignalMapped && (lastSignal.startsWith("Tablet shortcut") ||
+            lastSignal.startsWith("Tablet combo") || lastSignal.startsWith("Consumer control"));
+    }
+    S hardwareLabel()const{
+        if(lastHardware.isEmpty() || verifiedLayout!=model || ambig)return {};
+        return L("Last hardware ID   ","آخر إشارة مؤكدة   ")+lastHardware;
+    }
+    S signalText() const {
+        if(shortcutOnly() && !hardwareLabel().isEmpty())return hardwareLabel();
+        if(!ar)return lastSignal;
+        S text=lastSignal;
+        return text.replace("GT-221 Pro paired keys","GT-221 Pro · زوج الأزرار").replace("BOSTO · signal","BOSTO · إشارة")
+            .replace("BOSTO · scroll","BOSTO · تمرير").replace("Tablet shortcut","اختصار التابلت").replace("Tablet combo","اختصار مركّب")
+            .replace("Consumer control","تحكّم وسائط").replace("Tablet wheel","تمرير رأسي")
+            .replace("Tablet pan","تمرير أفقي");
+    }
     S signalSource() const {
         if (lastSignal.isEmpty()) return {};
+        if(shortcutOnly())return lastHardware.isEmpty()?
+            L("Shortcut only. No physical button ID.","وصل اختصار بس. رقم الزر الفعلي مش ظاهر."):
+            L("Separate shortcut. Last hardware ID kept.","اختصار منفصل. آخر رقم مؤكد محفوظ.");
         return lastSignalMapped ? L("Matched report · verify position", "التقرير مطابق · راجع مكان الزر")
                                 : L("Signal received · position unconfirmed", "وصلت الإشارة · المكان غير مؤكّد");
     }
@@ -343,7 +534,69 @@ struct Session {
     // from free drawing must not discard the operator's drawing or mix devices.
     QVector<Point> savedDrawing;
     QVector<double> curve;
-    QSet<int> cells, edges, oldMissing, fine, seen, up, down, touches;
+    QSet<int> cells, edges, oldMissing, fine, medium, seen, up, down, touches;
+    int gridMode=0;
+    int priorSource=-1;
+    quint64 usbRevisionAtReset=0;
+    int gridCols() const {return 8<<qBound(0,gridMode,2);}
+    int gridRows() const {return 6<<qBound(0,gridMode,2);}
+    int gridSize() const {return gridCols()*gridRows();}
+    const QSet<int> &gridHits() const {return gridMode==2?fine:gridMode==1?medium:cells;}
+    // Count the window and the hardware independently. A complete small
+    // window never proves that every corner of the physical pad was reached.
+    QSet<int> physicalCells[3],physicalEdges;
+    int physicalHits() const { return physicalCells[qBound(0,gridMode,2)].size(); }
+    bool physicalCoverage() const {return physicalHits()==gridSize()&&physicalEdges.size()==4;}
+    void resetPhysical(){
+        for(auto &grid:physicalCells)grid.clear();
+        physicalEdges.clear();
+    }
+    void samplePhysical(double px,double py){
+        if(!(px>=0 && px<=1 && py>=0 && py<=1))return;
+        for(int i=0;i<3;++i){
+            const int cols=8<<i,rows=6<<i;
+            physicalCells[i].insert(qMin(cols-1,int(px*cols))+cols*qMin(rows-1,int(py*rows)));
+        }
+        if(px<=.02)physicalEdges<<0;
+        if(px>=.98)physicalEdges<<1;
+        if(py<=.02)physicalEdges<<2;
+        if(py>=.98)physicalEdges<<3;
+    }
+    S coverageHint()const {
+        if(coverageSource<0)return L("Trace the grid with your pen.","مرّر القلم على الشبكة.");
+        if(!physicalHits())return L("Canvas only. Tablet axes unavailable.","لوحة الرسم فقط. محاور التابلت مش متاحة.");
+        return L("Tablet   ","سطح التابلت   ")+n(physicalHits())+"/"+n(gridSize())+
+               L("   ·   edges   ","   ·   الحواف   ")+n(physicalEdges.size())+"/4";
+    }
+    QSet<int> priorMedium, priorFine;
+    const QSet<int> &misses() const {return gridMode==2?priorFine:gridMode==1?priorMedium:oldMissing;}
+    bool side3=false, b3=false, eraseModeSeen=false, tipSeen=false;
+    bool rawB1=false,rawB2=false,rawB3=false,rawRub=false;
+    bool pointB1=false,pointB2=false,pointB3=false,pointRub=false;
+    bool liveSide(int i) const {return i==1?b1:i==2?b2:i==3&&b3;}
+    bool switchSeen(int i) const {return i==1?side:i==2?side2:i==3&&side3;}
+    bool penDone(const Model &,int k) const {
+        return k==0?tipSeen:k==4?eraser:switchSeen(k);
+    }
+    bool penMismatch(const Model &m) const {
+        return m.knownPen()&&((side&&!m.penTarget(1))||(side2&&!m.penTarget(2))||
+                              (side3&&!m.penTarget(3))||(eraser&&!m.hasTail()));
+    }
+    // Independent switch and pointer streams. A pressure sample must never
+    // release a held raw button, or vice versa.
+    void switches(const Event &e) {
+        bool &s1=e.penButtonsOnly?rawB1:pointB1, &s2=e.penButtonsOnly?rawB2:pointB2;
+        bool &s3=e.penButtonsOnly?rawB3:pointB3, &end=e.penButtonsOnly?rawRub:pointRub;
+        s1=e.side; s2=e.side2; s3=e.side3; end=e.eraser && !e.eraseModeOnly;
+        b1=pointB1||rawB1; b2=pointB2||rawB2; b3=pointB3||rawB3;
+        rub=(rawRub||pointRub) && !(b1||b2||b3);
+        side|=b1; side2|=b2; side3|=b3;
+        eraseModeSeen |= e.eraser && e.eraseModeOnly;
+        if(!e.penButtonsOnly && e.contact) {
+            if(rub) eraser=true;
+            else if(!e.eraser) tipSeen=true;
+        }
+    }
     QHash<int, int> dir, spin;
     QHash<int, uint> pressed;
     int battery = -1;
@@ -354,6 +607,7 @@ struct Session {
     QHash<int, qint64> keyFlash, dialFlash;
     QHash<int, int> dialDelta;
     bool rawPressure = false;
+    Continuity continuity;
     int coverageSource = -1;
     int current = -1, low = 0, max = -1, peak = -1, first = -1, samples = 0, tilt = -1, tiltX = 0, tiltY = 0,
         gaps = 0, delay = 0, maxTouches = 0, pulses = 0;
@@ -365,6 +619,13 @@ struct Session {
     bool contact = false, hover = false, side = false, side2 = false, eraser = false, b1 = false, b2 = false,
          rub = false, light = false, rose = false, lifted = false, zero = false, overlap = false;
     bool lineActive = false, rawArea = false, havePoint = false;
+    int activePointer=0;
+    bool pointerLeft(int id){
+        if(id<=0)return false;
+        if(touches.remove(id)){touchPoints.remove(id);return true;}
+        if(id!=activePointer)return false;
+        endPenStroke();return true;
+    }
     int jitterN = 0;
     double jx = 0, jy = 0, jm = 0;
     double error[2] = {};
@@ -376,6 +637,9 @@ struct Session {
     static constexpr double lineTolerance = .055;
     QSet<int> lineSteps[2], pressureValues, curveValues;
     int lineHits[2] = {}, drawSamples = 0;
+    int strokeSamples=0, longestSamples=0, strokesStarted=0;
+    double strokeTravel=0, longestStroke=0;
+    bool drawComplete=false;
     QVector<double> curveTrace;
     QHash<int,QPointF> touchPoints;
     int rateIntervals = 0, rateGaps = 0, stepDelay = 0, stressSamples = 0;
@@ -385,23 +649,30 @@ struct Session {
     bool jitterMoved = false;
     int stepRate() const { return rateElapsed ? int(qint64(rateIntervals) * 1000 / rateElapsed) : 0; }
     qint64 lastFlash = 0;
-    void endStroke() {
+    void endPenStroke() {
+        activePointer=0;
+        if(task==Dropouts)continuity.interrupt();
         if (!zero) {
             light = rose = lifted = false;
             pressureValues.clear();
         }
-        lineActive = contact = havePoint = b1 = b2 = rub = false;
+        lineActive = contact = havePoint = b1 = b2 = b3 = rub = false;
+        rawB1=rawB2=rawB3=rawRub=pointB1=pointB2=pointB3=pointRub=false;
         hasChange = false;
         change = 0;
         current = -1;
         pressure = -1;
         prev = 0;
+    }
+    void endStroke(){
+        endPenStroke();
         touches.clear();
         touchPoints.clear();
     }
     void changeTask(int i) {
         if (task == Controls && i != Controls) {
             // A release on a different screen cannot finish a pending switch check.
+            cancelTap();
             down.clear();
             pressed.clear();
         }
@@ -456,9 +727,10 @@ struct Session {
             tilt = -1;
             tiltX = tiltY = 0;
             break;
-        case PenKeys: side = side2 = eraser = false; break;
+        case PenKeys: side = side2 = side3 = eraser = tipSeen = eraseModeSeen = false; break;
         case Jitter: clearJitter(); break;
-        case Draw: travel = 0.; drawSamples = 0; break;
+        case Dropouts: continuity=Continuity{}; break;
+        case Draw: drawComplete=false; travel=strokeTravel=longestStroke=0.; drawSamples=strokeSamples=longestSamples=strokesStarted=0; break;
         case Horizontal: case Diagonal: clearLine(task == Diagonal); break;
         case Rate:
             rateIntervals = rateGaps = stepDelay = 0;
@@ -466,11 +738,13 @@ struct Session {
             break;
         case Photo: photoReviewed = false; break;
         case Controls:
+            sdkDecoder={};sdkOwn=hidOwn=false;sdkTransitions=0;
             verifiedLayout = -1;
+            cancelTap();tapped.clear();tapAt=0;tapRecent=0;
             lastKey = lastDial = unplaced = signalDelta = pulses = 0;
             lastFlash = 0;
             lastSignalMapped = false;
-            lastSignal.clear();
+            lastSignal.clear();lastHardware.clear();hardwareTransitions=shortcutTransitions=0;
             seen.clear(); up.clear(); down.clear(); pressed.clear();
             dir.clear(); spin.clear(); keyFlash.clear(); dialFlash.clear(); dialDelta.clear();
             break;
@@ -485,14 +759,39 @@ struct Session {
         default: break;
         }
     }
-    void control(const Event &e) {
+    bool sdkAllowed()const{
+        return running && task==Controls && !manual && !direct && !ambig &&
+               xpsdk::eligible(identity.vidpid,model);
+    }
+    void sdkPacket(int type,int status,unsigned mask,unsigned vk,int wheel){
+        if(!sdkReady||!sdkAllowed()||hidOwn)return;
+        using D=xpsdk::Decoder;
+        int value=0;
+        auto action=sdkDecoder.consume(type,status,mask,vk,wheel,penlab18::devices[model].nKeys,value);
+        if(action==D::Ignore)return;
+        Event e;
+        e.reportId=identity.vidpid;
+        e.time=uint32_t(QDateTime::currentMSecsSinceEpoch());
+        if(action==D::Press||action==D::Release){
+            e.signalName=L"XPPen SDK";e.key=value;e.mapped=true;e.pressed=action==D::Press;
+        }else{
+            if(action==D::Cancel&&sdkOwn)down.clear();
+            e.signalName=action==D::Turn?L"Tablet wheel · SDK":action==D::Virtual?L"Tablet shortcut · SDK":L"XPPen SDK · ?";
+            e.delta=action==D::Turn?value:0;
+        }
+        control(e,true);
+    }
+    void control(const Event &e, bool sdk=false) {
+        if(e.key>0 && ((sdk && hidOwn)||(!sdk && sdkOwn)))return;
         if (!e.key && !e.dial && !e.signalName.size())
             return;
         dirty = true;
         lastFlash = QDateTime::currentMSecsSinceEpoch();
         lastSignal = str(e.signalName);
         signalDelta = e.delta;
-        int actual = reportModel(e);
+        int actual = sdk ? (sdkReady && sdkAllowed() && e.key>0 && !e.dial ? model:-1)
+                         : selectedReportModel(e,identity);
+        if(sensor::packet::samePanel(actual,model))actual=model;
         bool hasReport = e.reportLength > 0 || !e.reportId.empty();
         bool allow = e.mapped && !ambig && ((e.key > 0) != (e.dial > 0)) && e.key >= 0 && e.dial >= 0 &&
                      e.key <= 64 && e.dial <= 16 && (!e.dial || e.delta);
@@ -515,10 +814,20 @@ struct Session {
             verifiedLayout = actual;
         }
         lastSignalMapped = allow && hasReport;
-        if (!lastSignalMapped)
+        if (!lastSignalMapped){
             ++unplaced;
+            if(shortcutOnly())++shortcutTransitions;
+        }else{
+            if(e.key>0){
+                if(sdk){sdkOwn=true;++sdkTransitions;}
+                else hidOwn=true;
+            }
+            ++hardwareTransitions;
+            lastHardware=e.key ? S("K")+n(e.key)+(e.pressed?" ↓":" ↑"):
+                                   S("D")+n(e.dial)+(e.delta>0?" ↻":" ↺");
+        }
         if (e.key) {
-            lastSignal += "  K" + n(e.key) + (e.pressed ? " ↓" : " ↑");
+            if(lastSignalMapped)lastSignal += "  K" + n(e.key) + (e.pressed ? " ↓" : " ↑");
             if (allow && (hasReport || verifiedLayout < 0)) {
                 keyFlash[e.key] = lastFlash;
                 lastKey = e.key;
@@ -533,7 +842,8 @@ struct Session {
             }
         }
         if (e.dial && e.delta) {
-            lastSignal += "  D" + n(e.dial) + (e.delta > 0 ? " ↻ " : " ↺ ") + n(e.delta);
+            // A system scroll axis is not a physical wheel number.
+            lastSignal += (lastSignalMapped ? "  D"+n(e.dial) : S()) + (e.delta > 0 ? " ↻ " : " ↺ ") + n(e.delta);
             if (allow && (hasReport || verifiedLayout < 0)) {
                 dialFlash[e.dial] = lastFlash;
                 dialDelta[e.dial] = e.delta;
@@ -560,9 +870,14 @@ struct Session {
             }
             return;
         }
+        if(e.pen && task==Touch)return;
         if (e.cancelled) {
             down.clear();
-            endStroke();
+            endPenStroke();
+            return;
+        }
+        if (e.penButtonsOnly) {
+            if(task==PenKeys){switches(e);dirty=true;}
             return;
         }
         if (!e.pen) {
@@ -570,12 +885,20 @@ struct Session {
             return;
         }
         dirty = true;
+        activePointer=e.pointerId;
+        if(task==Dropouts)continuity.feed(e,u,v,raw);
         if (task == Coverage && e.contact && validPoint) {
+            if(coverageSource<0 && priorSource>=0 && priorSource!=int(raw)){
+                oldMissing.clear();priorFine.clear();priorMedium.clear();
+            }
             if (coverageSource >= 0 && rawArea != raw) {
-                cells.clear(); fine.clear(); edges.clear(); oldMissing.clear();
+                resetPhysical();
+                cells.clear(); fine.clear(); medium.clear(); edges.clear(); oldMissing.clear();
+                priorFine.clear(); priorMedium.clear();
                 strokes.clear(); ++strokeRevision;
                 lineActive = false;
             }
+            samplePhysical(raw?u:e.x,raw?v:e.y);
             rawArea = raw;
             coverageSource = int(raw);
         }
@@ -593,12 +916,8 @@ struct Session {
             }
         }
         if (task == Tilt) hover |= !e.contact && !contact && validPoint;
-        b1 = e.side; b2 = e.side2; rub = e.eraser;
-        if (task == PenKeys) {
-            side |= b1;
-            side2 |= b2;
-            eraser |= rub;
-        }
+        if (task == PenKeys) switches(e);
+        else { b1=e.side; b2=e.side2; b3=e.side3; rub=e.eraser; }
         if (e.value >= 0 && sensor::packet::plausible(e.value, e.minimum, e.maximum)) {
             S type = e.signalName == L"WinTab" ? "WinTab" : e.raw ? "HID" : "Windows Ink";
             if (type != source || e.maximum != max || e.minimum != low || rawPressure != e.raw) {
@@ -743,6 +1062,7 @@ struct Session {
             {
                 double a = u, b = v;
                 cells.insert(qBound(0, int(a * 8), 7) + 8 * qBound(0, int(b * 6), 5));
+                medium.insert(qBound(0, int(a * 16), 15) + 16 * qBound(0, int(b * 12), 11));
                 fine.insert(qBound(0, int(a * 32), 31) + 32 * qBound(0, int(b * 24), 23));
                 if (a <= .02)
                     edges << 0;
@@ -756,7 +1076,20 @@ struct Session {
         }
         if (task == Draw) {
             ++drawSamples;
-            if (lineActive) travel += hypot(u - ox, v - oy);
+            if(!lineActive || dt>250 || (!strokes.isEmpty() && strokes.last().erase!=e.eraser)){
+                ++strokesStarted; strokeSamples=0; strokeTravel=0.; lineActive=false;
+            }
+            if(lineActive && !e.eraser){
+                double distance=hypot(u-ox,v-oy);
+                travel+=distance; strokeTravel+=distance;
+            }
+            if(!e.eraser){
+                ++strokeSamples;
+                longestStroke=qMax(longestStroke,strokeTravel);
+                longestSamples=qMax(longestSamples,strokeSamples);
+                // Both targets must have been reached on the same stroke.
+                if(strokeSamples>=12 && strokeTravel>=1.) drawComplete=true;
+            }
         }
         if (task == Palm && lineActive) {
             palmTravel += hypot(u - ox, v - oy);
@@ -767,7 +1100,7 @@ struct Session {
             ++strokeRevision;
             lineActive = false;
         }
-        if (task != Photo && task != Controls && task != Curve)
+        if (task != Dropouts && task != Photo && task != Controls && task != Curve && task != PenKeys)
             strokes.append(
                 {u, v, pressure, !lineActive || strokes.isEmpty() || strokes.last().erase != e.eraser, e.eraser});
         lineActive = true;
@@ -777,18 +1110,22 @@ struct Session {
     }
     int repeat() const {
         int cnt = 0;
-        for (int c : oldMissing)
-            if (!cells.contains(c))
+        for (int c : misses())
+            if (!gridHits().contains(c))
                 cnt++;
         return cnt;
     }
     void retry() {
-        oldMissing.clear();
-        for (int i = 0; i < 48; i++)
-            if (!cells.contains(i))
-                oldMissing << i;
-        cells.clear();
-        fine.clear();
+        auto previous=[](QSet<int>&hit,QSet<int>&missing,int count){
+            missing.clear();
+            if(!hit.isEmpty())for(int i=0;i<count;++i)if(!hit.contains(i))missing.insert(i);
+            hit.clear();
+        };
+        resetPhysical();
+        priorSource=coverageSource;
+        previous(cells,oldMissing,48);
+        previous(medium,priorMedium,192);
+        previous(fine,priorFine,768);
         edges.clear();
         coverageSource = -1;
         rawArea = false;
@@ -820,14 +1157,7 @@ struct Session {
                 if (!m.keys && !m.dials && row.keyText == "0" && row.dialText == "0") return false;
             }
         }
-        if (i == PenKeys) {
-            auto markers = m.map["pen"].toArray();
-            if (markers.size() >= 3) {
-                for (int j = 1; j < qMin(4,markers.size()); ++j)
-                    if (markers[j].toDouble(-1) >= 0) return true;
-                return false;
-            }
-        }
+        // A stylus with no barrel buttons can still be checked for tip contact.
         // Unknown or missing capabilities are never counted as successfully tested.
         return true;
     }
@@ -840,7 +1170,7 @@ struct Session {
         case Pressure:
             return zero ? 100 : lifted ? 90 : rose ? 67 : light ? 33 : 0;
         case Draw:
-            return qMin(int(qMin(1., travel) * 100), percent(drawSamples,12));
+            return drawComplete?100:qMin(99,qMin(int(qMin(1.,longestStroke)*100),percent(longestSamples,12)));
         case Controls: {
             if (ambig || verifiedLayout != m.id || !m.position()) return 0;
             int actions = 0;
@@ -850,19 +1180,20 @@ struct Session {
                 actions += int(bool(dir.value(j) & 1)) + int(bool(dir.value(j) & 2));
             return percent(actions, 2LL * (m.keys + m.dials));
         }
-        case Coverage: return percent(cells.size() + edges.size(), 52);
+        case Coverage: return percent(gridHits().size() + edges.size(), gridSize()+4);
         case Tilt: return percent(int(tiltLeft) + int(tiltRight) + int(hover), 3);
         case PenKeys: {
-            auto markers = m.map["pen"].toArray();
-            int targets = 0, observed = 0;
-            for (int k = 1; k < 4; ++k) {
-                if (markers.size() >= 3 && (k >= markers.size() || markers[k].toDouble(-1) < 0)) continue;
+            int targets=0,observed=0;
+            for(int k=0;k<=4;++k) if(m.penTarget(k)) {
                 ++targets;
-                observed += k == 1 ? side : k == 2 ? side2 : eraser;
+                observed+=int(penDone(m,k));
             }
-            return percent(observed,targets);
+            // One pending step for an unconfirmed or contradictory layout.
+            // A missing signal is not proof a switch does not exist.
+            return percent(observed,targets+int(!m.knownPen()||penMismatch(m)));
         }
         case Rate: return percent(rateIntervals,100);
+        case Dropouts: return percent(continuity.lines,continuity.goal());
         case Parallax: return percent(parallax,5);
         case Stress: return percent(stress,60000);
         case Horizontal:
@@ -880,17 +1211,20 @@ struct Session {
         }
     }
     bool complete(int i, const Model &m) const { return progress(i,m) == 100; }
-    S result(const Model &m) const {
+    S result(const Model &m, bool usbReview=false) const {
         if (!note.isEmpty())
             return "FAIL";
         if (palmReviewed && palmStray) return "REVIEW";
-        if (!samples && seen.isEmpty() && dir.isEmpty() && lastSignal.isEmpty() &&
+        if(continuity.hasData()&&(!continuity.done()||continuity.flagged()))return "REVIEW";
+        if (!samples && !side3 && !eraseModeSeen && seen.isEmpty() && dir.isEmpty() && lastSignal.isEmpty() &&
             !maxTouches && !photoReviewed && !hover && !side && !side2 && !eraser)
             return "NOT TESTED";
         const bool builtInControls = applicable(Controls,m) && m.keys + m.dials > 0;
-        if (m.id < 0 || ambig || !down.isEmpty() || unplaced ||
+        if (m.id < 0 || ambig || usbReview || !down.isEmpty() || unplaced ||
+            (applicable(Tilt,m) && !complete(Tilt,m)) ||
+            (!m.remote() && applicable(PenKeys,m) && (!complete(PenKeys,m) || !m.knownPen())) ||
             (builtInControls && !m.fieldVerified()) ||
-            (!m.remote() && (!rawPressure || !rawArea)) ||
+            (!m.remote() && (!rawPressure || !physicalCoverage() || !drawComplete)) ||
             (!m.remote() && m.rated > 0 && rawPressure && max > 0 && qint64(max) - low + 1 != m.rated) ||
             (builtInControls && !complete(Controls, m)))
             return "REVIEW";
@@ -898,8 +1232,28 @@ struct Session {
                                                                                                      : "REVIEW";
     }
     S hint(const Model &m) const {
+        if(task==Dropouts&&!m.remote())return continuity.assessment();
         if (m.remote() && task != Controls && task != Photo)
             return L("Select Keys & dials for this controller.", "اختار الأزرار والبكرات لاختبار الريموت.");
+        if(task==Controls && m.penTap() && !ambig)
+            return tapped.size()==m.keys ? L("All zones touched. Confirm the actions in DigiDraw.",
+                "لمست كل المناطق. راجع تنفيذ الاختصارات في تعريف DigiDraw."):
+                L("Tap the top strip with the nib. Lift after each zone.","المس الشريط العلوي بسن القلم وارفعه بعد كل منطقة.");
+        if(task==Controls && m.id==130 && identity.vidpid==L"28BD:2901")
+            return L("Q6 detected. The signal order of the six keys is unverified.",
+                     "اتعرفنا على Q6. ترتيب إشارات الأزرار الستة لسه غير مؤكد.");
+        if(task==Controls && m.id==187 && !ambig)
+            return L("The three display keys need separate evidence. Test Quick Keys as a separate device.",
+                     "أماكن إشارات أزرار الشاشة الثلاثة لسه غير مؤكدة. اختبر Quick Keys كجهاز منفصل.");
+        if(task==Controls && m.id==205 && sensor::huion_extra::tagFor(identity)==L"M167")
+            return L("Both sides share key IDs. Test each side separately. The signal cannot identify the side.",
+                     "الناحيتين بيبعتوا نفس رقم الزر. جرّب كل ناحية لوحدها. الإشارة مش بتحدد الناحية.");
+        if(task==Controls && (m.id==136 || m.id==150) && !ambig && verifiedLayout==m.id)
+            return L("Only physical keys are mapped. The 16 pen zones need a separate check.",
+                     "البرنامج بيحدد الأزرار الفعلية بس. مناطق القلم الـ 16 محتاجة فحص منفصل.");
+        if(task==Controls && (m.id==199 || m.id==200) && !ambig && verifiedLayout==m.id)
+            return L("Check each touch strip separately. Its side is unconfirmed.",
+                     "جرّب كل شريط لمس لوحده. الإشارة مش بتأكد ناحية الشريط.");
         if (task == Controls && m.map.contains("companion"))
             return L("Choose the separate ACK05 in the device list.", "اختار ريموت ACK05 من قائمة الأجهزة.");
         if (task == Controls && !applicable(task,m))
@@ -908,14 +1262,20 @@ struct Session {
             return L("This check needs a pen display.", "الاختبار ده محتاج شاشة رسم بالقلم.");
         if (task == PenKeys && !applicable(task,m))
             return L("No pen switches listed. Check the pen model.", "مفيش أزرار مسجلة للقلم ده. راجع الموديل.");
+        if (task==PenKeys && !m.knownPen())
+            return L("Select the pen's side buttons and rear eraser, then tap the nib.",
+                     "اختار عدد أزرار القلم ووجود استيكة خلفية، وبعدها المس بالسن.");
+        if (task==PenKeys && penMismatch(m))
+            return L("Extra signal. Check the pen layout and retry with one pen.",
+                     "وصلت إشارة زيادة. راجع نوع القلم وأعد الاختبار بقلم واحد.");
         if (task == Controls && !lastSignalMapped && unplaced && !lastSignal.isEmpty())
-            return lastSignal + "   ·   " + signalSource();
+            return signalText() + "   ·   " + signalSource();
         if (task == Controls && complete(task, m) && !m.fieldVerified())
             return L("All signals recorded. Check each position against the tablet.",
                      "تم رصد كل الإشارات. راجع مواضعها على الجهاز.");
-        if (task == Coverage && complete(task, m) && !rawArea)
-            return L("Drawing area covered. Native tablet coordinates unavailable.",
-                     "اتغطت مساحة الرسم. إحداثيات التابلت الأصلية غير متاحة.");
+        if (task == Coverage && complete(task, m) && !physicalCoverage())
+            return physicalHits()?L("Canvas complete. Use F11 and trace the tablet edges.",
+                                    "لوحة الرسم اكتملت. افتح F11 ومرّر على أطراف التابلت."):coverageHint();
         if (task == Pressure && complete(task, m) && !rawPressure)
             return L("Pressure recorded on the Windows scale. Native levels unavailable.",
                      "اتسجّل الضغط بمقياس ويندوز. مستويات الجهاز الفعلية غير متاحة.");
@@ -946,9 +1306,9 @@ struct Session {
             if (!rose) return L("Increase pressure gradually to 60%.", "زوّد الضغط تدريجيًا لـ٦٠٪.");
             return L("Lift the pen to finish.", "ارفع القلم عشان تكمّل.");
         case Coverage:
-            if (cells.size() < 48)
-                return n(cells.size()) + L("/48   ·   Move through the unfilled squares.",
-                                            "/48   ·   مرّر القلم على المربعات الفاضية.");
+            if (gridHits().size() < gridSize())
+                return n(gridHits().size()) + "/" + n(gridSize()) +
+                    L("   ·   Trace the empty cells.","   ·   مرّر القلم على الخانات الفاضية.");
             return !edges.contains(0) ? L("Trace the left edge.", "مرّر السن على الحافة الشمال.")
                  : !edges.contains(1) ? L("Trace the right edge.", "مرّر السن على الحافة اليمين.")
                  : !edges.contains(2) ? L("Trace the top edge.", "مرّر السن على الحافة العلوية.")
@@ -958,20 +1318,29 @@ struct Session {
                  : !tiltLeft ? L("Tilt left", "ميّل القلم للشمال")
                              : L("Tilt right", "ميّل القلم لليمين");
         case PenKeys: {
-            auto markers = m.map["pen"].toArray();
-            if (markers.size() < 3)
-                return L("Try each available pen button and eraser.", "جرّب أزرار القلم والاستيكة لو موجودة.");
-            if (!side && markers[1].toDouble(-1) >= 0)
-                return L("Press side button 1 on the pen.", "اضغط زر القلم الجانبي الأول.");
-            if (!side2 && markers[2].toDouble(-1) >= 0)
-                return L("Press side button 2 on the pen.", "اضغط زر القلم الجانبي التاني.");
-            return L("Use the eraser end.", "جرّب طرف الاستيكة.");
+            if(!tipSeen)return L("Tap once with the nib, then lift it.","المس السطح بالسن مرة وارفعه.");
+            if(!side && m.penTarget(1))return L("Hover and press the first side button.","قرّب السن من غير لمس واضغط الزر الأول.");
+            if(!side2 && m.penTarget(2))return eraseModeSeen?
+                L("Erase mode only. Try Direct HID in Metrics.","وصل وضع المسح فقط. جرّب HID مباشر من القياسات."):
+                L("Release the first button. Press the second.","سيب الزر الأول واضغط التاني.");
+            if(m.thirdSwitch()&&!side3)return L("Press the third side button.","اضغط الزر الجانبي الثالث.");
+            if(m.hasTail() && eraseModeSeen&&!eraser)
+                return L("Erase mode detected. Try Direct HID to verify the tail.",
+                         "وصل وضع المسح. جرّب HID مباشر للتأكد من الاستيكة الخلفية.");
+            return L("Flip the pen and tap with the eraser.","اقلب القلم والمس بالممحاة.");
         }
+        case Draw:
+            if(strokesStarted>=3 && longestSamples<12)
+                return L("Short marks only. Draw one loop or check USB.","نقط متفرقة. ارسم دايرة متصلة أو افحص USB.");
+            return L("Draw a large loop without lifting the nib.","ارسم دايرة كبيرة من غير ما ترفع السن.");
         case Jitter:
             return (jitterMoved && jitterN < 12
                         ? L("Tip moved. Hold still again. ", "السن اتحرّك. ثبّته تاني. ")
                         : L("Hold the tip still on one point. ", "ثبّت السن على نقطة واحدة. ")) + n(jitterN) + "/50";
         case Controls: {
+            if (ambig && (identity.vidpid==L"0ED1:7821"||str(identity.name).contains("BOSTO",Qt::CaseInsensitive)))
+                return L("Read the model suffix on the back. Check the BOSTO driver in Device status.",
+                         "طابق الموديل على الضهر وراجع التعريف في حالة الأجهزة.");
             if (ambig) return L("Confirm the model before checking the control positions.",
                                 "أكّد الموديل قبل ما تراجع أماكن الأزرار.");
             if (!m.position()) return L("Watch signal numbers. Positions are unconfirmed.",

@@ -4,6 +4,7 @@
 #include <QWindow>
 #include "surface.h"
 #include "wintab.h"
+#include "xp_session.h"
 #include "qt-original/v18_test_page.h"
 #include "gui/penlab18_text.h"
 #include "original/identification.h"
@@ -95,6 +96,12 @@ static QIcon symbol(int i, S c) {
         line(16, 16, 20, 12);
         p.drawEllipse(15, 7, 3, 3);
         break;
+    case 11:
+        line(13,22,13,4);line(10,7,13,4);line(16,7,13,4);
+        line(13,17,6,11);line(6,11,6,8);p.drawEllipse(4,5,4,4);
+        line(13,15,20,10);line(20,10,20,7);box(18,4,4,4);
+        p.setBrush(QColor(c));p.drawEllipse(11,20,4,4);
+        break;
     case 10:
         line(6, 6, 20, 20);
         line(6, 20, 20, 6);
@@ -150,30 +157,8 @@ static S escape(S s) {
 static S legacy() {
     return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/DGtizers/PenLab12";
 }
-static S theme() {
-    return penlab18::visuals::applicationQss({!ar,dark})+
-        S("QScrollArea{border:none;background:transparent} QScrollArea>QWidget>QWidget{background:transparent}"
-          "QComboBox QAbstractItemView{outline:0;selection-background-color:#08796f;selection-color:white}"
-          "QLineEdit{min-height:32px;selection-background-color:#08796f;selection-color:white;}"
-          "QToolTip{padding:5px} QHeaderView::section{background:%1;color:%2;padding:7px;border:none}"
-          "QTableView{gridline-color:%3;selection-background-color:%4;selection-color:%2}"
-          "QPushButton#scope{padding:0px 3px;font-size:12px;font-weight:600;border:0;border-radius:7px;background:transparent;color:%5}"
-          "QPushButton#scope:hover{background:%1;color:%2}QPushButton#scope:checked,QPushButton#accept:checked{background:%4;color:%6}"
-          "QPushButton#dispute:checked{border-color:%7;color:%7}QPushButton#dispute,QPushButton#accept{font-size:12px;padding:0 4px;}"
-          "QPushButton:focus,QComboBox:focus{border-color:%6}QPushButton:pressed{background:%4;color:%2}"
-          "QPushButton#nav,QPushButton#chosen{min-height:38px;border-radius:9px;}"
-          "QComboBox{combobox-popup:0;}QComboBox::drop-down{border:none;width:1px}QComboBox::down-arrow{image:none;width:0;height:0;}"
-          "QComboBox QAbstractItemView{border:1px solid %3;border-radius:10px;padding:5px; background:%8;}"
-          "QFrame#pickerPopup{border:0;background:transparent;}"
-          "QPushButton#chosen{background:#14574f;color:white;font-weight:600;}"
-          "QPushButton#nav:hover{background:#23414b;color:white;}"
-          "QScrollBar:vertical{width:11px;margin:3px 2px;} QScrollBar::handle:vertical{background:%9;border-radius:3px;min-height:36px;}"
-          "QScrollBar::handle:vertical:hover{background:%6;}QTextBrowser{border:1px solid %3;border-radius:10px;background:%8;}"
-          "QMenu{background:%8;color:%2;border-radius:9px;padding:5px;border:1px solid %3;}"
-          "QMenu::item{padding:8px 14px;border-radius:6px;}QMenu::item:selected{background:%4;color:%6;}"
-          "QFrame#card{border-radius:14px}QToolTip{border:1px solid %3;border-radius:4px;background:%1;color:%2}")
-             .arg(bg(),ink(),edge(),wash(),muted(),teal(),alert(),card(),dark?"#476271":"#aec1c8");
-}
+#include "studio.h"
+static S theme() {return studioTheme();}
 static bool ask(QWidget *w, S s) {
     QMessageBox box(QMessageBox::Question,"PenLab",s,QMessageBox::Yes|QMessageBox::No,w);
     box.setStyleSheet(theme());box.setTextFormat(Qt::PlainText);
@@ -189,7 +174,44 @@ static void info(QWidget *w, S s) {
     box.button(QMessageBox::Ok)->setText(L("OK","موافق"));
     box.exec();
 }
+#include "usb_check.h"
+#include "display_guide.h"
+#include "coach.h"
+#include "driver_hints.h"
+#include "shortcut_guard.h"
+#include "readouts.h"
 struct Lab : QWidget, QAbstractNativeEventFilter {
+    UsbCheckState usb;
+    UsbCheckPage *usbPage=nullptr;
+    bool needsUsbReview(const Session &a) const {return needsUsbReview(a,active);}
+    bool needsUsbReview(const Session &a,const S &key) const {
+        if(!usb.belongsTo(key) || usb.revision<=a.usbRevisionAtReset)return false;
+        for(const auto &trial:usb.runs)
+            if(trial.result!=usbcheck::Result::stable)return true;
+        return false;
+    }
+    xpsdk::Channel sdk;
+    S sdkKey;
+    bool controlsActive(){
+        return prepared && page==0 && now().running && now().task==Controls &&
+            devices.contains(active) && Session::applicable(Controls,model()) &&
+            !qobject_cast<QLineEdit *>(focusWidget()) && QApplication::activeWindow()==this;
+    }
+    void syncPad() {
+        const bool on=controlsActive();
+        engine.monitorPad(on);
+#ifdef Q_OS_WIN
+        S target;
+        if(on && !demo && !wt && !rescan.isActive() && now().sdkAllowed() && !now().hidOwn &&
+           model().position() && now().identity.vidpid==devices[active].vidpid &&
+           std::count_if(devices.cbegin(),devices.cend(),xpsdk::potential)==1){
+            target=active+"/"+n(now().model);
+        }
+        if(target!=sdk.attempted)sdk.stop();
+        sdkKey=active;
+        sdk.sync(target);
+#endif
+    }
     sensor::Engine engine;
     sensor::WinTab wintab;
     bool wt = false;
@@ -198,8 +220,12 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
     QMap<S, Device> devices;
     QMap<S, Session> sessions;
     S active;
+    bool awaitingChoice=false;
+    QVector<Obj> pendingReports;
+    S lastInterrupted;
+    QPushButton *interruptionAction=nullptr;
     Session &now() { return sessions[active]; }
-    Model model() { return cat.get(now().model); }
+    Model model() { auto &a=now();return a.penModel(cat.get(a.model)); }
     QWidget *side = nullptr, *stage = nullptr, *testBody = nullptr, *tools = nullptr, *metrics = nullptr,
             *focusBar = nullptr, *normal = nullptr;
     QVBoxLayout *body = nullptr, *mainCol = nullptr;
@@ -219,6 +245,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
     Surface *canvas = nullptr;
     QVector<Obj> records;
     int page = 0;
+    LiveReadout *meter=nullptr;
     bool showOther = false, extra = false, fold = false, focusMode = false, maximized = false, refreshSoon = false,
          prepared = false;
     QTimer updateUi, rescan;
@@ -233,25 +260,44 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
     bool detailsOpen=false;
 #include "guided.inc"
     Lab() {
-        setWindowTitle("PenLab 1 Beta   •   DGtizers");
-        setWindowIcon(QIcon(assets + "/app.ico"));
+        installStudioFonts();
+        sdk.state=[this](bool up){
+            if(sessions.contains(sdkKey))sessions[sdkKey].sdkConnected(up);
+        };
+        sdk.packet=[this](int type,int status,unsigned mask,unsigned vk,int wheel){
+            if(sdkKey==active && sdk.attempted==active+"/"+n(now().model) &&
+               controlsActive() && !rescan.isActive() && !wt){
+                now().sdkPacket(type,status,mask,vk,wheel);
+                canvas->update();
+            }
+        };
+        setWindowTitle("PenLab 1.1.0 Beta   •   DGtizers");
+        setWindowIcon(QIcon(assets + "/studio.ico"));
         setObjectName("desk");
         setMinimumSize(820, 568);
         resize(1280, 788);
         clock.start();
         restoreLegacyPreferences();
+        usb.watch.open=pref.value("usbMode",0).toInt()==1;
+        usb.watch.minutes=QVector<int>{5,15,30,60}.value(pref.value("watchDuration",1).toInt(),15);
         cat.load();
         auto root = new QVBoxLayout(this);
         root->setContentsMargins(0, 0, 0, 0);
         rebuild();
-        restoreGeometry(pref.value("window").toByteArray());
+        if(pref.value("rememberWindow",true).toBool())restoreGeometry(pref.value("window").toByteArray());
+        go(qBound(0,pref.value("startPage",0).toInt(),6));
         engine.attach((void *)winId());
         qApp->installNativeEventFilter(this);
+        qApp->installEventFilter(this);
         connect(&updateUi, &QTimer::timeout, this, [this] {
-            if (page == 0 && now().running)
+            if (page == 0 && now().running) {
                 refreshMetrics();
+                if(now().task==Dropouts&&now().continuity.stale())canvas->update();
+            }
         });
-        updateUi.start(70);
+        connect(qApp,&QApplication::focusChanged,this,[this](QWidget*,QWidget*){if(prepared)syncPad();});
+        // Throttle numeric readouts only. Packet processing and canvas updates remain immediate.
+        updateUi.start(readoutPeriod());
         rescan.setSingleShot(true);
         connect(&rescan, &QTimer::timeout, this, [this] { scan(); });
         rescan.start(5);
@@ -266,19 +312,32 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             if (focusMode)
                 full(false);
         });
+        for(int i=0;i<3;++i){
+            auto action=new QShortcut(QKeySequence(Qt::Key_1+i),canvas,[this,i]{
+                if(focusMode && now().task==Coverage)density->setCurrentIndex(i);
+            });
+            action->setContext(Qt::WidgetShortcut);
+        }
         new QShortcut(QKeySequence(Qt::Key_N), this, [this] {
             if (!page && now().task == Coverage && now().running && !qobject_cast<QLineEdit *>(focusWidget())) {
                 redoStep();
             }
         });
     }
-    ~Lab() { qApp->removeNativeEventFilter(this); }
+    ~Lab() {prepared=false; sdk.stop(); qApp->removeEventFilter(this); qApp->removeNativeEventFilter(this); }
     void paintEvent(QPaintEvent *) override {
         // On a cold start a newly applied style can leave the top-level palette unchanged.
         QPainter painter(this);
         painter.fillRect(rect(),QColor(bg()));
     }
     void closeEvent(QCloseEvent *e) override {
+        flushInterrupted();
+        if(!pendingReports.isEmpty() && !demo &&
+           !ask(this,L("Some disconnected tests could not be saved. Close and discard them?",
+                       "في فحوصات لأجهزة اتفصلت ولسه ما اتحفظتش. تقفل وتتجاهلها؟"))){
+            e->ignore();
+            return;
+        }
         for (auto &a : sessions)
             if (a.dirty && !demo) {
                 if (!ask(this, L("Discard unsaved tests?", "تجاهل الفحوصات غير المحفوظة؟"))) {
@@ -289,7 +348,8 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             }
         if (focusMode)
             full(false);
-        pref.setValue("window", saveGeometry());
+        if(pref.value("rememberWindow",true).toBool())pref.setValue("window", saveGeometry());
+        else pref.remove("window");
         pref.sync();
         e->accept();
     }
@@ -298,12 +358,12 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
     QPushButton *foldButton=nullptr;
     QLabel *brand=nullptr,*foot=nullptr;
     QCheckBox *settingsFold=nullptr;
-    bool loaded[6]={};
+    bool loaded[7]={};
     // Keep the live canvas, packet stream, all child pages and their focus intact.
     void foldSidebar(bool value) {
         fold=value;
         pref.setValue("fold",fold);
-        side->setFixedWidth(fold?62:172);
+        side->setFixedWidth(fold?62:182);
         brand->setVisible(!fold);foot->setVisible(!fold);
         foldButton->setText(fold?S():L("  Collapse","  طي القائمة"));
         const S caption=fold?L("Expand sidebar","فتح القائمة"):L("Collapse sidebar","طي القائمة");
@@ -324,6 +384,9 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         case 3:historyPage();break;
         case 4:statePage();break;
         case 5:optionsPage();break;
+        case 6:
+            usbPage=new UsbCheckPage(usb,[this]{return devices;},[this]{return active;},[this]{scan();});
+            stack->addWidget(usbPage);break;
         default:return;
         }
         auto *w=stack->widget(stack->count()-1);
@@ -346,6 +409,8 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             normal->hide();
             normal->deleteLater();
         }
+        usbPage=nullptr;
+        syncPreferences={};preferencesBook=nullptr;
         nav.clear();
         settingsAll=settingsFold=nullptr;
         allTestsAction=nullptr;
@@ -368,32 +433,36 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         side->setObjectName("side");
         shell->addWidget(side);
         auto panelCol=col(side,10);
-        panelCol->setSpacing(6);
-        side->setFixedWidth(fold?62:172);
+        panelCol->setSpacing(4);
+        side->setFixedWidth(fold?62:182);
         auto logo=new QLabel;
-        logo->setPixmap(windowIcon().pixmap(38,38));
+        logo->setPixmap(windowIcon().pixmap(34,34));
         logo->setAlignment(Qt::AlignCenter);
         panelCol->addSpacing(6);
-        panelCol->addWidget(logo);
-        brand=label("PenLab",21,"white",700);
+        auto wordmark=row(panelCol); wordmark->setSpacing(9);wordmark->addWidget(logo);
+        brand=label("PenLab",19,"white",600);
         brand->setAlignment(Qt::AlignCenter);
-        panelCol->addWidget(brand);
+        wordmark->addWidget(brand);brand->setAlignment(Qt::AlignVCenter|(ar?Qt::AlignRight:Qt::AlignLeft));wordmark->setStretchFactor(brand,1);
         panelCol->addSpacing(10);
         foldButton=btn("",[this]{foldSidebar(!fold);},"nav");
         foldButton->setIconSize({20,20});
-        panelCol->addWidget(foldButton);
+        auto divide=[&]{panelCol->addSpacing(6);auto sep=new QFrame;sep->setObjectName("divider");panelCol->addWidget(sep);panelCol->addSpacing(6);};
+        divide();
         S names[]={L("Test","الفحص"),L("Display test","اختبار الشاشة"),L("Catalog","الكتالوج"),
-                   L("History","السجل"),L("Device status","حالة الأجهزة"),L("Settings","الإعدادات")};
-        for(int i=0;i<6;++i){
+                   L("History","السجل"),L("Device status","حالة الأجهزة"),L("Settings","الإعدادات"),L("USB check","فحص USB")};
+        for(int i=0;i<7;++i){
             auto b=btn(fold?"":"  "+names[i],[this,i]{go(i);},"nav");
-            b->setIcon(symbol(i+1,"#d9eeef"));
-            b->setIconSize({21,21});
+            b->setIcon(symbol(i==6?11:i+1,"#b4b5c3"));
+            b->setIconSize({20,20});
             b->setToolTip(names[i]);b->setAccessibleName(names[i]);
             nav<<b;
         }
-        for(int i:{0,1,4,2,3,5})panelCol->addWidget(nav[i]);
+        for(int i:{0,6,1,4})panelCol->addWidget(nav[i]);
+        divide();
+        for(int i:{2,3})panelCol->addWidget(nav[i]);
         panelCol->addStretch();
-        foot=label("DGtizers    /    1 Beta",12,"#a2b4c3");
+        panelCol->addWidget(nav[5]);panelCol->addWidget(foldButton);
+        divide();foot=label("DGtizers    ·    1.1.0 Beta",11,"#aaaab8");
         foot->setAlignment(Qt::AlignCenter);
         panelCol->addWidget(foot);
         foldSidebar(fold);
@@ -404,8 +473,8 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         otherHead=new QWidget;
         mainCol->addWidget(otherHead);
         auto head=new QHBoxLayout(otherHead);
-        head->setContentsMargins(17,12,17,7);
-        title = label("", 23, ink(), 700);
+        head->setContentsMargins(5,15,5,11);
+        title = label("", 22, ink(), 600);
         head->addWidget(title);
         head->addStretch();
         status = label("", 13, muted());
@@ -414,8 +483,24 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         stack = new QStackedWidget;
         mainCol->addWidget(stack, 1);
         testsPage();
+        interruptionAction=btn("",[this]{
+            flushInterrupted();
+            const S id=lastInterrupted;
+            go(3);
+            historyPeriod->setCurrentIndex(0);historyStatus->setCurrentIndex(0);
+            historySearch->clear();
+            for(int i=0;i<past->count();++i){
+                const int row=past->item(i)->data(Qt::UserRole).toInt();
+                if(records.at(row)["id"].toString()==id){past->setCurrentRow(i);break;}
+            }
+        });
+        interruptionAction->setMinimumHeight(34);
+        interruptionAction->setStyleSheet("font-size:12px;padding:2px 4px");
+        auto panelActions=static_cast<QVBoxLayout *>(state->parentWidget()->layout());
+        panelActions->insertWidget(0,interruptionAction);
+        updateInterruptionAction();
         loaded[0]=true;
-        for(int i=1;i<6;++i)stack->addWidget(new QWidget);
+        for(int i=1;i<7;++i)stack->addWidget(new QWidget);
         prepared=true;
         fitPanels();
         populate(replacing);
@@ -424,10 +509,12 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
     }
     void go(int i) {
         if(focusMode && i!=0)full(false);
+        if(page!=i)canvas->retirePointer();
         if (page != i)
             now().endStroke();
         ensurePage(i);
         page = i;
+        if(i!=0)resetGuard();
         otherHead->setVisible(i!=0);
         mainCol->setContentsMargins(i?12:0,0,i?12:0,i?12:0);
         stack->setCurrentIndex(i);
@@ -436,6 +523,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             const S style=i==j?"chosen":"nav";
             if(b->objectName()==style)continue;
             b->setObjectName(style);
+            b->setIcon(symbol(j==6?11:j+1,i==j?"#c5cbff":"#b4b5c3"));
             b->style()->unpolish(b);
             b->style()->polish(b);
         }
@@ -446,12 +534,20 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             displayInfo();
         if (i == 2)
             filter();
-        if (i == 3)
+        if (i == 3){
             history();
+            if(!openingReview && pendingReports.isEmpty()){
+                lastInterrupted.clear();updateInterruptionAction();
+            }
+        }
         if (i == 4)
             deviceInfo();
+        if(i==6)usbPage->sync();
+        if(i==5&&syncPreferences)syncPreferences();
+        syncPad();
     }
     void scan() {
+        sdk.stop();
         if (wt) {
             wintab.close();
             wt = false;
@@ -464,13 +560,62 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             if (!d.key.empty())
                 devices[str(d.key)] = d;
         populate();
+        if(usbPage)usbPage->sync();
         if (page == 4)
             deviceInfo();
         if (page == 1)
             displayInfo();
     }
+    void updateInterruptionAction(){
+        if(!interruptionAction)return;
+        const bool pending=!pendingReports.isEmpty();
+        interruptionAction->setVisible(pending || !lastInterrupted.isEmpty());
+        auto caption=pending ? L("Retry saving","أعد محاولة الحفظ")
+                            : L("View interrupted test","افتح الفحص المتوقف");
+        interruptionAction->setText(caption);
+        interruptionAction->setToolTip(pending ?
+            L("History is unavailable. Keep PenLab open and retry saving.",
+              "تعذر الحفظ في السجل. سيب البرنامج مفتوح وأعد المحاولة."):
+            L("Disconnected. Saved in History  #","الجهاز اتفصل. اتحفظ في السجل  #")+lastInterrupted);
+    }
+    void flushInterrupted(){
+        while(!pendingReports.isEmpty() && appendReport(pendingReports.first(),true))
+            pendingReports.removeFirst();
+        if(!pendingReports.isEmpty())lastInterrupted=pendingReports.first()["id"].toString();
+        updateInterruptionAction();
+    }
+    static S pickerName(const Device &d){
+        S title=str(d.name);
+        // Keep the original USB descriptor available in the tooltip and report.
+        title.replace(QRegularExpression("[?\\x{fffd}]+")," · ");
+        return title.simplified().remove(QRegularExpression("^(?:· *)+|(?: *·)+$"));
+    }
     void populate(bool restyle=false) {
         QSignalBlocker b(deviceList);
+        const bool lost=!active.isEmpty() && !devices.contains(active);
+        QStringList removedKeys;
+        bool interrupted=false;
+        for(auto it=sessions.begin();it!=sessions.end();++it){
+            if(it.key().isEmpty() || devices.contains(it.key()))continue;
+            removedKeys.append(it.key());
+            // Capture each unit separately, before clearing pressure or held keys.
+            if(it->dirty && !it->id.isEmpty()){
+                auto o=snapshotFor(it.key());
+                o["interrupted"]=true;
+                if(o["result"].toString()!="FAIL")o["result"]="REVIEW";
+                pendingReports<<o;
+                if(!interrupted || it.key()==active)lastInterrupted=it->id;
+                interrupted=true;
+            }
+            it->running=false;
+            it->endStroke();
+        }
+        flushInterrupted();
+        if(lost){
+            sessions[S()]=Session{};
+            detailsOpen=false;
+        }
+        if(deviceList->view()->isVisible())deviceList->hidePopup();
         deviceList->clear();
         QMap<S,QVector<int>> matchingRows;
         tabletCount=0;
@@ -485,7 +630,9 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             bool fresh=!sessions.contains(it.key());
             auto &s = sessions[it.key()];
             if(fresh){
-                int last=qBound(0,pref.value("lastTask",0).toInt(),int(Count)-1);
+                s.usbRevisionAtReset=usb.revision;
+                s.gridMode=qBound(0,pref.value("gridStart",0).toInt(),2);
+                int last=pref.value("resumeLastTask",true).toBool()?qBound(0,pref.value("lastTask",0).toInt(),int(Count)-1):Pressure;
                 s.task=extra||basicTask(last)?last:Pressure;
                 if(i>=0 && cat.get(i).remote())s.task=Controls;
             }
@@ -495,11 +642,12 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
                 s.manual=saved>=0;
                 s.ambig = amb;
             }
-            S title = s.model < 0 ? str(d.name) : cat.get(s.model).name;
+            S title = s.model < 0 ? pickerName(d) : cat.get(s.model).name;
+            if(title.isEmpty())title=str(d.vidpid);
             const bool drawing=d.candidate || i>=0 || (s.manual && s.model>=0);
             if(drawing)++tabletCount;
             else title=L("Other USB  ·  ","USB آخر  ·  ")+title;
-            const auto name=title+(s.ambig?"   ?":"");
+            const auto name=title+(s.ambig?L("   ·   Check model","   ·   راجع الموديل"):"");
             const int row=deviceList->count();
             matchingRows[name].append(row);
             deviceList->addItem(symbol(2,drawing?teal():muted()),name,it.key());
@@ -514,51 +662,62 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
                 for(int j=0;j<rows.size();++j)
                     deviceList->setItemText(rows[j],it.key()+L("    ·    Unit ","    ·    جهاز ")+n(j+1));
         }
-        for (auto it = sessions.begin(); it != sessions.end(); ++it)
-            if (!devices.contains(it.key()) && !it.key().isEmpty() && it.key() != active && it->dirty) {
-                it->running = false;
-                it->endStroke();
-                deviceList->addItem(cat.get(it->model).name + L(" · disconnected", " · مفصول"), it.key());
-            }
-        if (!devices.contains(active) && !active.isEmpty() && now().dirty) {
-            deviceList->addItem(L("Disconnected · save results", "تم الفصل · احفظ النتائج"), active);
-            now().running = false;
-            now().endStroke();
-        }
+        // Never choose another tablet on an operator's behalf after a loss.
+        // With an empty list the next arrival can be selected, but never started.
+        awaitingChoice=(lost || awaitingChoice) && deviceList->count()>0;
+        deviceList->setPlaceholderText(awaitingChoice?
+            L("Select a connected device","اختار جهاز متصل"):
+            L("Waiting for a tablet", "في انتظار توصيل جهاز"));
+        deviceList->setEnabled(deviceList->count()>0);
         int i = deviceList->findData(active);
-        if (i < 0){
+        if (i < 0 && !awaitingChoice && deviceList->count()){
             i=0;
             for(int j=0;j<deviceList->count();++j){
                 S key=deviceList->itemData(j).toString();
                 if(devices.contains(key) && (devices[key].candidate || sessions[key].model>=0)){i=j;break;}
             }
         }
-        if (!deviceList->count())
-            deviceList->addItem(L("Waiting for a tablet", "في انتظار توصيل جهاز"), "");
         deviceList->setCurrentIndex(i);
         status->setText(n(tabletCount)+"  "+L("connected","متصل"));
-        connection->setText(status->text());
+        connection->setText((tabletCount ? "●  " : "")+status->text());
+        connection->setStyleSheet("background:transparent;font-size:12px;font-weight:600;color:"+(tabletCount?successInk():muted()));
         const S selected=deviceList->currentData().toString();
         if(restyle && selected==active){
             QSignalBlocker block(route);
             route->setCurrentIndex(wt ? 2 : now().direct ? 1 : 0);
             serial->setText(now().serial);
         }else selectDevice(selected);
+        if(!removedKeys.isEmpty()){
+            // Even on another page the hidden canvas must not point at an
+            // erased session. A later reconnect at this path starts clean.
+            canvas->s=&now();canvas->model=model();canvas->invalidate();
+        }
+        for(const auto &key:removedKeys)sessions.remove(key);
+        if(page==3 && !restyle && (lost || (interrupted && reviewStack->currentIndex()==0)))
+            history();
     }
     void selectDevice(S key) {
+        if(!key.isEmpty() && (!devices.contains(key)||deviceList->findData(key)<0))return;
+        if(!key.isEmpty())awaitingChoice=false;
+        if(deviceList->currentData().toString()!=key){
+            QSignalBlocker b(deviceList);
+            deviceList->setCurrentIndex(deviceList->findData(key));
+        }
         if(focusMode && (!devices.contains(key)||key!=active)) full(false);
         if (wt && active!=key) {
             wintab.close();
             wt = false;
             now().running = false;
         }
-        now().endStroke();
+        // An unrelated arrival/removal also triggers a rescan. Preserve the
+        // current stroke when its own unit and input source are unchanged.
         if(active!=key){
-            now().running=false;now().down.clear();
+            now().endStroke();
+            now().running=false;now().down.clear();now().cancelTap();
+            active=key;
+            now().endStroke();
         }
-        active = key;
         auto &s = now();
-        s.endStroke();
         if(!extra && !basicTask(s.task))s.changeTask(model().remote()?Controls:Pressure);
         engine.select(key.toStdWString(), s.direct);
         QSignalBlocker b(route);
@@ -567,11 +726,14 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         serial->setText(s.serial);
         if (!page)
             refresh();
+        else syncPad();
     }
 #include "classic-page.inc"
     void full(bool on) {
         if (focusMode == on)
             return;
+        canvas->forgetMapping();
+        now().endStroke();
         if (on) {
             if (!now().running) {
                 if (active.isEmpty() || !devices.contains(active))
@@ -628,10 +790,16 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             }
         }
         canvas->invalidate();
+        refreshMetrics();
     }
     void selectTask(int i) {
+        previewIndex=-1;
         if(i<0 || i>=Count)return;
-        if(now().task!=i)now().changeTask(i);
+        if(now().task!=i){
+            now().changeTask(i);
+            panelScroll->verticalScrollBar()->setValue(0);
+            detailsOpen=false;
+        }
         pref.setValue("lastTask",i);
         if(!extra&&!basicTask(i)){
             pref.setValue("showAll",true);
@@ -670,7 +838,9 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         a.running = true;
         a.endStroke();
         if (a.id.isEmpty())
-            a.id = QDateTime::currentDateTime().toString("yyMMddHHmmss") +
+            // Fast reconnects can create several records in one second.
+            // Keep numeric label codes while reducing collisions in History.
+            a.id = QDateTime::currentDateTime().toString("yyMMddHHmmsszzz") +
                    n(QRandomGenerator::global()->bounded(100, 999));
         refresh();
         if (allowFull && a.task!=Palm && a.task!=Photo && pref.value("wide", false).toBool())
@@ -682,14 +852,18 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         bool live = devices.contains(active);
         savedClock.invalidate();
         canvas->s = &a;
+        canvas->waitingForSelection=awaitingChoice;
         canvas->model = m;
+        if(!a.running || !a.havePoint)canvas->retirePointer();
         canvas->invalidate();
         QSignalBlocker block(tasks);
         tasks->setCurrentRow(a.task);
-        subtitle->setText(m.id < 0 ? (live ? str(devices.value(active).name)
-                                           : L("Select a model from the catalog", "اختار موديل من الكتالوج"))
+        subtitle->setText(m.id < 0 ? (live ? pickerName(devices.value(active))
+                                           : (awaitingChoice||!lastInterrupted.isEmpty())?L("Device disconnected","الجهاز اتفصل")
+                                           : L("No device selected", "لسه ما اخترتش جهاز"))
                                    : m.name);
         subtitle->setToolTip(subtitle->text());
+        mode->setVisible(live || m.id>=0);
         mode->setText((a.manual  ? L("Manual", "يدوي")
                        : a.ambig ? L("Possible match", "تطابق محتمل")
                        : live    ? L("Automatic", "تلقائي")
@@ -716,11 +890,23 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
                     !candidate.value.isEmpty()?candidate.value+L("  •  Unverified","  •  غير مؤكد"):L("Serial unavailable","السيريال غير متاح"));
         serial->setToolTip(L("Verify this serial on the device label. Type the printed value to correct it.",
                 "الرقم غير مؤكد. راجعه على ملصق الجهاز واكتب الرقم المطبوع للتصحيح."));
-        taskTitle->setText(taskName(a.task));
-        pressure->setStyleSheet("font-size:"+n(a.task==Photo?19:32)+"px;font-weight:700;color:"+ink()+";background:transparent");
+        taskTitle->setText(a.task==PenKeys ? L("Pen switches","أزرار القلم") : taskName(a.task));
+        syncPad();
+        {QSignalBlocker b(density); density->setCurrentIndex(a.gridMode);}
+        density->setVisible(a.task==Coverage);
+        if(a.task==Controls && !Session::applicable(Controls,m))
+            taskTitle->setText(L("No built-in keys","بدون أزرار مدمجة"));
+        if(live && m.id>=0 && a.running && !a.manual && !a.ambig && Session::applicable(a.task,m)) {
+            subtitle->setText(taskTitle->text());
+            taskTitle->setText(L("Test guide","خطوات الفحص"));
+        }
+        fitReadout(a.task);
         taskTitle->setWordWrap(true);
         instruction->setText(taskHint(a.task));
-        state->setText(!live        ? L("Connect a tablet with a data cable.", "وصّل التابلت بكابل بيانات.")
+        state->setText(awaitingChoice ? L("Select a connected tablet above.","اختار تابلت متصل من القائمة فوق.")
+                       : !live        ? L("Connect a tablet with a data cable.", "وصّل التابلت بكابل بيانات.")
+                       : devices.value(active).driverProblem ? L("Device setup incomplete. Open Device status.",
+                                                              "تثبيت الجهاز ناقص. افتح حالة الأجهزة.")
                        : a.ambig    ? L("Confirm the model in Catalog before judging the result.",
                                         "أكّد الموديل من الكتالوج قبل اعتماد النتيجة.")
                        : !a.running ? L("Ready. Choose Start test.", "جاهز. اضغط بدء الفحص.")
@@ -730,62 +916,58 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
     void refreshMetrics() {
         auto &a = now();
         auto m = model();
-        auto d = devices.value(active, now().identity);
-        S val = a.current < 0 ? na() : n(a.current);
-        if (pressure->text() != val)
-            pressure->setText(val);
-        pressure->setToolTip(val);
-        auto deltaValue=a.hasChange?QString("Δ  %1%2").arg(a.change>0?"+":"").arg(qlonglong(a.change)):QString("Δ  —");
-        delta->setText(deltaValue+"     "+L("Peak ","أقصى ")+(a.peak<0?na():n(a.peak)));
-        graph->trace=a.curve;graph->update();
-        bool scale=a.source=="Windows Ink";
-        summary->setText(L("Model levels   ","مستويات الموديل   ")+m.levels());
-        S note=scale?L("Windows Ink • normalized reading","Windows Ink • قراءة مُطبّعة"):
-                  (a.max>0?L("Reported range   ","مدى الإشارة   ")+QChar(0x2066)+n(a.low)+" – "+n(a.max)+QChar(0x2069):L("Waiting for pen","في انتظار القلم"));
-        if(!scale && a.max>0 && m.rated && a.max-a.low+1!=m.rated)note+=L(" • Check revision"," • راجع الإصدار");
-        if(a.task==Controls)
-            note=(a.lastSignal.isEmpty()?L("Press any key or turn a dial.","اضغط زر أو لف بكرة."):a.lastSignal+"  "+a.signalSource());
-        else if(a.task==Coverage)note=n(a.cells.size())+"/48   •   "+n(a.edges.size())+"/4 "+L("edges","حواف");
-        pressureNote->setText(note+"\n"+n(a.rate())+L(" Hz   •   "," هرتز   •   ")+n(a.samples)+L(" samples"," عينة"));
-        bool done=a.complete(a.task,m);
-        verdict->setText(done ? L("Recorded","تم الرصد") : a.running ? L("In progress","جاري الفحص") : L("Not tested","لم يُفحص"));
-
         detailsArea->setVisible(detailsOpen);
         route->setVisible(detailsOpen);
-        graph->setVisible(!detailsOpen);
-        pressureNote->setVisible(!detailsOpen);
-        instruction->setVisible(!detailsOpen);
         metricsButton->setText(gridTools[0]->text().isEmpty()?S():detailsOpen?L("Pressure","الضغط"):L("Metrics","القياسات"));
         state->setVisible(!a.running || detailsOpen || (savedClock.isValid() && savedClock.elapsed()<3300));
         if(detailsOpen){
             QBitArray bits(48);
             for(int cell:a.cells)if(cell>=0&&cell<48)bits.setBit(cell);
-            thumb->setPixmap(penlab18::visuals::coverageThumbnail(bits,dark));
-            thumb->setAlignment(Qt::AlignCenter);
+            if(!thumb->property("grid").isValid() || thumb->property("grid").toBitArray()!=bits){
+                thumb->setProperty("grid",bits);
+                thumb->setPixmap(penlab18::visuals::coverageThumbnail(bits,dark));
+                thumb->setAlignment(Qt::AlignCenter);
+            }
         }
-        auto src = a.source.isEmpty() ? L("Waiting for pressure", "في انتظار الضغط")
-                                      : a.source + "    " + n(a.low) + " – " + n(a.max);
-        source->setText(a.source.isEmpty()?L("Current pressure","الضغط الحالي"):src);
-        source->setToolTip(src);
-        serial->setEnabled(!active.isEmpty()||a.model>=0);
         S tip = a.running ? a.hint(m) : m.spec["detail"].toString();
         if (!a.running && a.task != Photo && devices.contains(active))
             tip = a.id.isEmpty()?taskHint(a.task):L("Choose Resume to continue.","اضغط استكمال لمواصلة الفحص.");
-        if(!a.running && !a.id.isEmpty())verdict->setText(a.result(m));
         if(a.task==Photo&&!a.running)tip=L("Catalog photo","صورة الكتالوج");
         if (!a.running && tip.isEmpty())
             tip = L("Select a device, then start the test.", "اختار الجهاز واضغط بدء الفحص.");
+        if(focusBar)focusBar->setVisible(a.task!=Coverage&&a.task!=Dropouts);
         if (mini) {
-            auto message=val + "   " + src + "     " + tip;
+            const auto src=a.source.isEmpty()?L("Waiting for pressure","في انتظار الضغط"):
+                a.source+"    "+n(a.low)+" – "+n(a.max);
+            auto message=(a.current<0?na():n(a.current))+"   "+src+"     "+tip;
             mini->setText(mini->fontMetrics().elidedText(message,Qt::ElideRight,qMax(50,canvas->width()-158)));
             mini->adjustSize();
-            mini->setVisible(!a.contact && a.task!=Coverage && a.task!=Parallax);
+            mini->setVisible(!a.contact && a.task!=Coverage && a.task!=Parallax && a.task!=Dropouts);
         }
         updateGuide(m,tip);
+        if(active.isEmpty() && m.id<0 && (awaitingChoice || !lastInterrupted.isEmpty())){
+            const S feedback=!pendingReports.isEmpty()?
+                L("Unsaved test. Retry saving before closing.","الفحص لسه ما اتحفظش. جرّب الحفظ قبل الإغلاق."):
+                !lastInterrupted.isEmpty()?
+                L("Measurements saved in History for review.","القراءات اتحفظت في السجل للمراجعة."):
+                L("No test is running.","مفيش فحص شغال دلوقتي.");
+            tips->setText(feedback);tips->setToolTip(feedback);
+        }
+        bool showMeter=height()>=690&&width()-side->width()>=930&&a.running&&
+            a.task!=Photo&&a.task!=Palm&&a.task!=Controls&&a.task!=PenKeys&&a.task!=Touch&&pref.value("liveStrip",true).toBool();
+        meter->setVisible(showMeter);
+        if(showMeter)meter->setSession(a);
+        updateCoach(a,m);
+        serial->setEnabled((!active.isEmpty()||a.model>=0) && !guarded());
+        if(page==0 && a.task==Controls)syncPad();
+        if(a.task==Controls || a.task==PenKeys)canvas->update();
+        if(!detailsOpen)return;
+        auto d=devices.value(active,a.identity);
         S html;
         auto metric = [&](S k, S val) {
-            html += "<p style='margin-top:6px;margin-bottom:3px;color:" + muted() + "'>" + escape(k) +
-                    "<br><b style='color:" + ink() + "'>" + escape(val) + "</b></p>";
+            html += "<table cellspacing='0' cellpadding='6' width='96%' bgcolor='"+bg()+"'><tr><td>"
+                  "<span style='color:"+muted()+"'>"+escape(k)+"</span><br><b style='font-size:14px;color:"+
+                  ink()+"'>"+measurement(escape(val))+"</b></td></tr></table><p style='font-size:4px;margin:0'>&nbsp;</p>";
         };
         metric(L("Model levels", "مستويات الموديل"), m.levels());
         if (a.source == "Windows Ink")
@@ -800,7 +982,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             metric(L("Keys   /   Released", "ضغط   /   تحرير"), n(a.seen.size()) + "   /   " + n(a.up.size()));
         if (a.task == Coverage)
             metric(L("Fine grid", "الشبكة الدقيقة"),
-                   n(a.fine.size()) + " / 768   ·   " + (a.rawArea ? "HID" : "Screen"));
+                   n(a.fine.size()) + " / 768   ·   " + a.coverageHint());
         if (a.task == Jitter)
             metric(L("Jitter · relative", "اهتزاز نسبي"), num(a.jitter(), 3) + "%");
         metric(L("Tilt   X   /   Y", "الميل   X   /   Y"),
@@ -815,15 +997,33 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             stats->setProperty("last", html);
             stats->setText(html);
         }
-
-        if(a.task==Controls || a.task==PenKeys)canvas->update();
     }
-    bool nativeEventFilter(const QByteArray &type, void *msg, long *) override {
+    bool nativeEventFilter(const QByteArray &type, void *msg, long *result) override {
+        Q_UNUSED(result);
 #ifdef Q_OS_WIN
         if (!prepared || demo || !type.startsWith("windows"))
             return false;
         auto m = (MSG *)msg;
+        if((m->message==WM_APPCOMMAND ||
+            (m->message==WM_SYSKEYDOWN && m->wParam==VK_F4 && (m->lParam & (1L<<29)))) &&
+            guarded() && shortcut_guard::foreground(this) &&
+            (m->hwnd==(HWND)winId() || IsChild((HWND)winId(),m->hwnd))){
+            if(result)*result=1;
+            return true;
+        }
+        if(m->message==WM_DISPLAYCHANGE || m->message==WM_DPICHANGED ||
+           m->message==WM_ENTERSIZEMOVE || m->message==WM_EXITSIZEMOVE){
+            if(!page && now().running){canvas->forgetMapping();now().endStroke();}
+            if(m->message==WM_DISPLAYCHANGE)rescan.start(300);
+        }
+        if((m->message==WM_POINTERLEAVE||m->message==WM_POINTERCAPTURECHANGED) &&
+           !page && now().running && now().pointerLeft(GET_POINTERID_WPARAM(m->wParam))){
+            if(!now().havePoint)canvas->retirePointer();
+            canvas->update();
+            return false;
+        }
         if (m->message == WM_DEVICECHANGE || m->message == WM_INPUT_DEVICE_CHANGE) {
+            sdk.stop();
             rescan.start(650);
             if (wt) {
                 wintab.close();
@@ -835,12 +1035,15 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             }
         }
         if (m->message == WM_KILLFOCUS || m->message == WM_ACTIVATEAPP || m->message == WM_CANCELMODE) {
+            sdk.stop();
             engine.events(msg);
+            canvas->retirePointer();
             now().endStroke();
-            now().down.clear();
+            now().down.clear();now().cancelTap();
             return false;
         }
-        if (page || !now().running || QApplication::activeWindow() != this)
+        if (page || !now().running || QApplication::activeWindow() != this ||
+            (now().task==Controls && qobject_cast<QLineEdit*>(focusWidget())))
             return false;
         if (m->message != WM_INPUT && m->message != WM_POINTERUP && m->message != WM_POINTERUPDATE &&
             m->message != WM_POINTERDOWN && m->message != WM_TIMER && m->message != WM_SETFOCUS && !wt)
@@ -852,32 +1055,35 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             auto packets = wintab.events(msg);
             input.insert(input.end(), packets.begin(), packets.end());
         }
-        for (const auto &e : input) {
-            double u = e.x, v = e.y;
-            bool raw = u >= 0 && v >= 0;
-            if (e.screenX != INT_MIN && e.screenY != INT_MIN) {
-                POINT p{e.screenX, e.screenY};
-                ScreenToClient((HWND)winId(), &p);
-                auto pt =
-                    canvas->mapFrom(this, QPoint(int(p.x / devicePixelRatioF()), int(p.y / devicePixelRatioF())));
-                if (!focusMode && !canvas->rect().contains(pt) && e.contact &&
-                    (!raw || now().task==Parallax || (canvas->model.screen() && now().task!=Coverage))) {
-                    if(e.touch) now().record(e,-1,-1,false);
-                    else now().endStroke();
-                    continue;
-                }
-                if (!raw || now().task == Parallax || (canvas->model.screen() && now().task != Coverage)) {
-                    raw = false;
-                    u = pt.x() / double(qMax(1, canvas->width() - 1));
-                    v = pt.y() / double(qMax(1, canvas->height() - 1));
-                    if(focusMode&&pt.x()>=-1&&pt.y()>=-1&&pt.x()<=canvas->width()&&pt.y()<=canvas->height()){
-                        u=qBound(0.,u,1.);v=qBound(0.,v,1.);
-                    }
-                }
+        if(input.empty())return false;
+        auto &session=now();
+        const auto origin=canvas->mapTo(this,QPoint(0,0));
+        const auto ratio=devicePixelRatioF();
+        canvas->prepareInput(session);
+        POINT topLeft{};
+        const bool haveWindow=ClientToScreen((HWND)winId(),&topLeft);
+        const auto display=wt?wintab.displayMap():session.identity.display;
+        for(const auto &e:input){
+            if(!e.pen && !e.touch){
+                session.record(e,-1.,-1.,false);
+                continue;
             }
-            now().record(e,u,v,raw);
-            canvas->update();
+            if(e.pen && session.task==Controls){
+                if(session.model==10 || session.model==14)session.penTap(canvas->model,e);
+                continue;
+            }
+            if(e.penButtonsOnly || (e.pen && session.task==PenKeys)){
+                session.record(e,e.x,e.y,false);
+                continue;
+            }
+            const auto pt=canvas_input::locate(e,session.task,canvas->size(),origin,ratio,
+                                               display,haveWindow,QPointF(topLeft.x,topLeft.y));
+            canvas_input::apply(session,e,pt);
+            if(e.pen && session.task!=Controls && session.task!=Photo && session.task!=Touch &&
+               session.task!=Curve)
+                canvas->trackPointer(session.havePoint && !e.cancelled);
         }
+        canvas->update();
 #endif
         return false;
     }
