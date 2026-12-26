@@ -1,0 +1,17 @@
+name: Verify PenLab 1.3.0 release source
+on:
+  push:
+    branches: ['publish/penlab-v1.3.0']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b61f4c87744e92d4cebe560466f3bc3e569da115
+          persist-credentials: false
+      - name: Verify files against the source inventory
+        run: sha256sum --check --quiet SOURCE.sha256
