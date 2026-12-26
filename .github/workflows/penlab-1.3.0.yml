@@ -1,161 +1,17 @@
-name: Publish PenLab 1.3.0 Beta
+name: Verify PenLab 1.3.0 release source
 on:
   push:
     branches: ['publish/penlab-v1.3.0']
-    paths: ['.github/workflows/penlab-1.3.0.yml']
-permissions: {}
-concurrency: penlab-release-130
+permissions:
+  contents: read
 jobs:
-  publish:
-    if: github.repository == 'mohamedsaid5/DGtizers-PenLab'
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
-    permissions:
-      contents: write
-    env:
-      SOURCE_COMMIT: b61f4c87744e92d4cebe560466f3bc3e569da115
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@v4
         with:
-          ref: ${{ env.SOURCE_COMMIT }}
+          ref: b61f4c87744e92d4cebe560466f3bc3e569da115
           persist-credentials: false
-      - name: Verify the exact release source and project manifest
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
-          sha256sum --check --quiet SOURCE.sha256
-      - name: Retrieve the staged Windows downloads from this repository
-        env:
-          GH_TOKEN: ${{ github.token }}
-        working-directory: ${{ runner.temp }}
-        run: |
-          set -euo pipefail
-          mkdir -p parts
-          cat > parts.txt <<'OBJECTS'
-          9c7f32a37584efa91e7174ef4068b81a57bffb4e
-          3334301320581a49aea4e1ab010185c1b4b7802b
-          f7adc65cd0f6cf36fee826a42625f1b1b47e821e
-          44bf4daa3a4e2534c188bbc67ab8aca6f4f8cc76
-          afadd8687b78da180f579cd53a98320e04c9400f
-          76949b05c1208771abc6bac98acedfef66b3f37c
-          6dfb2a8d74309e1fd633f06fcb0feca9f4b7f730
-          38e9119e0dd188a0677f78c0520a5b087dd63805
-          dc1490ca5f0acf2ed33b62f06042521f726b25e5
-          0779587c20624f3fedb013523dec15a80a519516
-          233b24ec7a8b20c75aa9dafed44e1498ef5a460b
-          8489a47d14d769b4c191e54e94feec13770e2fa9
-          f6deca2919e3d31a90e0cf9d87f9ee47bfafa021
-          11c8b8c5d0401443d404c35ac724365e55a0c8c6
-          b9c3117f0b580a8d084ec24d69b126e7a1e18339
-          7ed88050c65825ff2bb757c320eaaf63d606ce65
-          e135dc6b9531fc9bbd641a4fb141660aa0a94123
-          f1dd29bc8566b04c9f556980c92a2e54fcaa13fa
-          f6852ad831c320d976072ad0228bb2b954de2bad
-          69799cad9ba35acac51d51be07c1be430f773633
-          075454ea8303e2cd5ec644cb0e95c5d876710dde
-          54064dea743dd1e66c5389c9fa4858529a43296e
-          3fcbe3c478e3d7f22408de6e7f9d925638d00233
-          fc8abe516be78874342e6a99745d07de4d7a9d5e
-          7add6fe03772bdc931474ce82395e66ad177d09b
-          d2583e23576cdc9cce058a29dec876982ddcee84
-          6b60a9786084d9561339da8bd221b518775895b6
-          39dd901fa15c7ddb40ea97db0bf26cd0bc63db24
-          ff6a1a660ff8cfdcd61906749e7e3d56adbe3723
-          383cb1890a7d62064bec0d983ccb925f16b100a3
-          5dfa172357e2f2635e4688374a9dd376a4ad209f
-          3c54e7c6d12ae2a86fcae02c7b7a0efa9d7afa59
-          f511d5721fcb14fc0992a74b3a92973581db51ad
-          92480c98b84a8a0dc08371a05f8b833feb41321a
-          1a96d28d92dec256a34ae07c305872f3187c0b2a
-          1c42e5a8ab0bd3aa0784fb99ca01d6908c7b7723
-          6093fb1a753d83dfc8d131640857ae15e21cb011
-          OBJECTS
-          # These objects transfer the two original EXEs without adding them to the source tree.
-          cat -n parts.txt | xargs -P 3 -n 2 bash -euc '
-            for attempt in 1 2 3; do
-              part=$(printf "parts/%03d" "$1")
-              if gh api -H "Accept: application/vnd.github.raw+json" "repos/$GITHUB_REPOSITORY/git/blobs/$2" > "$part" && [ "$(git hash-object "$part")" = "$2" ]; then
-                exit 0
-              fi
-              sleep 3
-            done
-            echo "Could not verify part $1" >&2
-            exit 1
-          ' fetch
-          cat parts/* > assets.tar.zst
-          echo "0644615edf21a6ade3098f53f341d3dff980165f3670480ad64e537e9ffe669b  assets.tar.zst" | sha256sum -c
-      - name: Verify both original EXEs against the published QA checksums
-        working-directory: ${{ runner.temp }}
-        run: |
-          set -euo pipefail
-          mkdir -p assets
-          tar --zstd -xf assets.tar.zst -C assets -- PenLab-Setup-1.3.0-Beta.exe PenLab-1.3.0-Beta.exe
-          cd assets
-          grep -E '^[0-9a-f]{64}  PenLab-(Setup-)?1\.3\.0-Beta\.exe$' "$GITHUB_WORKSPACE/tests/QA-1.3.0.md" > ../original.sha256
-          test "$(wc -l < ../original.sha256)" = 2
-          sha256sum --check --strict ../original.sha256
-      - name: Publish Windows x64 downloads on the verified source commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        working-directory: ${{ runner.temp }}
-        run: |
-          set -euo pipefail
-          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$SOURCE_COMMIT"
-          if gh release view v1.3.0 -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo 'Release exists already. Leaving it untouched.'
-            exit 1
-          fi
-          test "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v1.3.0" --jq '[.[] | select(.ref == "refs/tags/v1.3.0")] | length')" = 0
-          cat > notes.md <<'NOTES'
-          ## Windows 10 and 11 · x64
-
-          Choose one download. Close PenLab before updating or switching editions.
-
-          * **PenLab-Setup-1.3.0-Beta.exe** updates the current user's installation and keeps settings and reports.
-          * **PenLab-1.3.0-Beta.exe** runs without installing the app.
-
-          Both files are unsigned Beta builds. They include the same app, Qt libraries, catalog and XPPen runtime. Third-party notices are bundled with the application.
-
-          ## Changes in 1.3.0
-
-          * Test key and dial response separately from the two-round position check.
-          * Save verified layouts locally for eligible devices and preview keyboard shortcuts separately.
-          * Open manufacturer support and driver links for all 238 catalog entries.
-
-          [الدليل بالعربي](https://github.com/mohamedsaid5/DGtizers-PenLab/blob/v1.3.0/README-AR.md) · [User guide](https://github.com/mohamedsaid5/DGtizers-PenLab/blob/v1.3.0/README.md) · [QA notes and SHA-256 checksums](https://github.com/mohamedsaid5/DGtizers-PenLab/blob/v1.3.0/tests/QA-1.3.0.md)
-          NOTES
-          gh release create v1.3.0 --repo "$GITHUB_REPOSITORY" --target "$SOURCE_COMMIT" \
-            --title "PenLab 1.3.0 Beta" --prerelease --notes-file notes.md \
-            assets/PenLab-Setup-1.3.0-Beta.exe assets/PenLab-1.3.0-Beta.exe
-      - name: Verify the two public Windows downloads without credentials
-        working-directory: ${{ runner.temp }}
-        run: |
-          set -euo pipefail
-          mkdir -p public
-          cd public
-          for name in PenLab-Setup-1.3.0-Beta.exe PenLab-1.3.0-Beta.exe; do
-            curl -fsSL --retry 5 --retry-delay 4 --retry-all-errors --max-time 120 \
-              "https://github.com/$GITHUB_REPOSITORY/releases/download/v1.3.0/$name" -o "$name"
-          done
-          sha256sum --check <<'DIGESTS'
-          6e4524f9ca32cbd98e99f38325e3a918209bf5973a9e9228ceeb9da29aefbf45  PenLab-Setup-1.3.0-Beta.exe
-          6e9859d3cdf693019d9f0439527eb942bb64d9db3d27e8480184a67fdf10370a  PenLab-1.3.0-Beta.exe
-          DIGESTS
-      - name: Compare the public source ZIP to the release commit
-        working-directory: ${{ runner.temp }}
-        run: |
-          set -euo pipefail
-          curl -fsSL --retry 5 --retry-delay 4 --retry-all-errors --max-time 120 \
-            "https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/v1.3.0.zip" -o public/source.zip
-          python3 - <<'PY'
-          import os, subprocess, zipfile
-          from pathlib import Path
-          root = Path(os.environ['GITHUB_WORKSPACE'])
-          paths = set(subprocess.check_output(['git', 'ls-files', '-z'], cwd=root).decode().strip('\0').split('\0'))
-          with zipfile.ZipFile('public/source.zip') as archive:
-              members = {p.filename.split('/', 1)[1]: p for p in archive.infolist() if not p.is_dir()}
-              assert paths == set(members) and len(paths) == 647
-              for p in paths:
-                  assert archive.read(members[p]) == (root / p).read_bytes(), p
-          print('Verified all', len(paths), 'files in the public source ZIP')
-          PY
+      - name: Verify files against the source inventory
+        run: sha256sum --check --quiet SOURCE.sha256
