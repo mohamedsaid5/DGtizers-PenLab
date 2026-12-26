@@ -194,7 +194,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         return false;
     }
     xpsdk::Channel sdk;
-    S sdkKey;
+    S sdkKey,monitoredPanel;
     bool controlsActive(){
         return prepared && page==0 && now().running && now().task==Controls &&
             devices.contains(active) && Session::applicable(Controls,model()) &&
@@ -202,6 +202,11 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
     }
     void syncPad() {
         const bool on=controlsActive();
+        if(!on && !monitoredPanel.isEmpty()){
+            auto it=sessions.find(monitoredPanel);
+            if(it!=sessions.end())it->leavePanel();
+        }
+        monitoredPanel=on?active:S();
         engine.monitorPad(on);
 #ifdef Q_OS_WIN
         S target;
@@ -275,7 +280,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
                 canvas->update();
             }
         };
-        setWindowTitle("PenLab 1.2.0 Beta   •   DGtizers");
+        setWindowTitle("PenLab 1.3.0 Beta   •   DGtizers");
         setWindowIcon(QIcon(assets + "/studio.ico"));
         setObjectName("desk");
         setMinimumSize(820, 568);
@@ -483,7 +488,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         for(int i:{2,3})panelCol->addWidget(nav[i]);
         panelCol->addStretch();
         panelCol->addWidget(nav[5]);panelCol->addWidget(foldButton);
-        divide();foot=label("DGtizers    ·    1.2.0 Beta",11,"#aaaab8");
+        divide();foot=label("DGtizers    ·    1.3.0 Beta",11,"#aaaab8");
         foot->setAlignment(Qt::AlignCenter);
         panelCol->addWidget(foot);
         foldSidebar(fold);
@@ -662,6 +667,12 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
                 int last=pref.value("resumeLastTask",true).toBool()?qBound(0,pref.value("lastTask",0).toInt(),int(Count)-1):Pressure;
                 s.task=extra||basicTask(last)?last:Pressure;
                 if(i>=0 && cat.get(i).remote())s.task=Controls;
+            }
+            if(!fresh && s.task==Controls)s.leavePanel();
+            if(!fresh&&s.hardwareTransitions&&(s.identity.firmware!=d.firmware||s.identity.vidpid!=d.vidpid||
+                 s.identity.driverVersion!=d.driverVersion || s.identity.driverProvider!=d.driverProvider)){
+                const int oldTask=s.task;
+                s.task=Controls;s.restartTask();s.task=oldTask;
             }
             s.identity = d;
             if (!s.manual && !s.running && !s.dirty) {
@@ -889,6 +900,8 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         canvas->s = &a;
         canvas->waitingForSelection=awaitingChoice;
         canvas->model = m;
+        if(live && a.task==Controls)
+            a.panel.configure(a.identity,m,a.manual,a.ambig,!demo);
         if(!a.running || !a.havePoint)canvas->retirePointer();
         canvas->invalidate();
         QSignalBlocker block(tasks);
@@ -898,6 +911,16 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
                                            : L("No device selected", "لسه ما اخترتش جهاز"))
                                    : m.name);
         subtitle->setToolTip(subtitle->text());
+        if(vendorQuick){
+            const auto h=activeDriverHints();
+            vendorQuick->setVisible(live&&!h.website.isEmpty()&&(!a.running || a.task==Controls || h.needsReview));
+            vendorQuick->setText(vendor_pages::caption(h.destination)+" ↗");
+            vendorQuick->setToolTip(h.status+"\n"+h.code+"\n"+h.website);
+            if(live&&!a.running&&!h.status.isEmpty()){
+                vendorQuick->setText(h.status+" ↗");
+                vendorQuick->setAccessibleName(h.status+" · "+vendor_pages::caption(h.destination));
+            }
+        }
         mode->setVisible(live || m.id>=0);
         mode->setText((a.manual  ? L("Manual", "يدوي")
                        : a.ambig ? L("Possible match", "تطابق محتمل")
@@ -1102,7 +1125,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         const auto display=wt?wintab.displayMap():session.identity.display;
         for(const auto &e:input){
             if(!e.pen && !e.touch){
-                session.record(e,-1.,-1.,false);
+                if(controlsActive())session.record(e,-1.,-1.,false);
                 continue;
             }
             if(e.pen && session.task==Controls){

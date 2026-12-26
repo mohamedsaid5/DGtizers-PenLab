@@ -140,9 +140,32 @@ Text pathOf(HANDLE device) {
     return GetRawInputDeviceInfoW(device, RIDI_DEVICENAME, b.data(), &n) == UINT(-1) ? Text() : Text(b.data());
 }
 using Devices = map<Text, Device>;
+struct DriverData {
+    Text version,date,provider,service;
+    void apply(Device &d)const{
+        d.driverVersion=version;d.driverProvider=provider;d.driverDate=date;d.driverService=service;
+    }
+};
+static DriverData driverData(DEVINST node){
+    DriverData d;
+    d.provider=attribute(node,DEVPKEY_Device_DriverProvider);
+    d.version=attribute(node,DEVPKEY_Device_DriverVersion);
+    d.service=attribute(node,DEVPKEY_Device_Service);
+    FILETIME fileTime{};DEVPROPTYPE type=0;ULONG size=sizeof(fileTime);
+    SYSTEMTIME t{};
+    if(CM_Get_DevNode_PropertyW(node,&DEVPKEY_Device_DriverDate,&type,
+        reinterpret_cast<PBYTE>(&fileTime),&size,0)==CR_SUCCESS && type==DEVPROP_TYPE_FILETIME &&
+        size==sizeof(fileTime) && FileTimeToSystemTime(&fileTime,&t) && t.wYear>1970){
+        wchar_t date[24]{};
+        swprintf(date,24,L"%04u-%02u-%02u",unsigned(t.wYear),unsigned(t.wMonth),unsigned(t.wDay));
+        d.date=date;
+    }
+    return d;
+}
 struct Identity {
     Text key, desc, driver;
     presence::State state = presence::State::unbound;
+    DriverData details;
 };
 
 bool reportedFalse(DEVINST node, const DEVPROPKEY &key) {
@@ -232,7 +255,7 @@ struct Snapshot {
         auto description = attribute(anchor, DEVPKEY_Device_BusReportedDeviceDesc);
         if (description.empty() && node != anchor)
             description = attribute(node, DEVPKEY_Device_BusReportedDeviceDesc);
-        return {route.key, description, attribute(node, DEVPKEY_Device_DriverDesc), route.state};
+        return {route.key, description, attribute(node, DEVPKEY_Device_DriverDesc), route.state, driverData(node)};
     }
 
     const Identity &input(HANDLE h, const Text &path, const Devices &items) {
@@ -270,6 +293,7 @@ void usbInventory(Devices &items, Snapshot &scan) {
         d.driver = attribute(info.DevInst, DEVPKEY_Device_DriverDesc);
         d.hardware = d.name;
         d.candidate = tablet(id, d.name);
+        if(d.candidate)driverData(info.DevInst).apply(d);
         DWORD type = 0, flags = 0;
         if (SetupDiGetDeviceRegistryPropertyW(set, &info, SPDRP_CAPABILITIES, &type,
                                               reinterpret_cast<BYTE *>(&flags), sizeof(flags), nullptr) &&
@@ -539,8 +563,9 @@ void collectHid(Devices &items, Endpoints &endpoints, Snapshot &scan) {
             d.name = loc.desc;
         if (d.hardware.empty())
             d.hardware = d.name;
-        if ((d.driver.empty() || pen) && !loc.driver.empty())
-            d.driver = loc.driver;
+        if ((d.driver.empty() || pen) && !loc.driver.empty()){
+            d.driver = loc.driver;loc.details.apply(d);
+        }
         if (pen || known(id) || d.candidate) {
             // A composite tablet's first collection may not expose its
             // indexed firmware string. Retry on at most two pen/vendor
@@ -618,8 +643,9 @@ void collectPointers(Devices &items, Pointers &pointers, Snapshot &scan, const E
         const auto &bound = loc.key;
         Device &d = items[bound];
         d.key = bound;
-        if (d.driver.empty())
-            d.driver = loc.driver;
+        if (d.driver.empty()){
+            d.driver = loc.driver;loc.details.apply(d);
+        }
         if (d.name.empty())
             d.name = loc.desc;
         if (d.name.empty())

@@ -168,16 +168,28 @@ class Surface : public QWidget {
                 QPointF pt(r.x() + r.width() * xy.at(0).toDouble(), r.y() + r.height() * xy.at(1).toDouble());
                 bool trusted = m.position() && !a.ambig && a.verifiedLayout == m.id;
                 const auto now = QDateTime::currentMSecsSinceEpoch();
-                const auto stamp = dial ? a.dialFlash.value(j) : a.keyFlash.value(i + 1);
+                const int point=dial?100+j:i+1;
+                const int rawId=a.panel.rawAt(point);
+                const int dataId=dial?qAbs(rawId)-100:rawId;
+                const auto stamp = dial ? a.dialFlash.value(dataId) : a.keyFlash.value(dataId);
                 const bool flash = stamp > 0 && now >= stamp && now - stamp < 260;
                 if(m.penTap()&&!a.ambig && a.model==m.id){
                     pulse(pt,a.tapHeld==i+1 || (a.tapRecent==i+1 && now>=a.tapAt && now-a.tapAt<240),
                           a.tapped.contains(i+1),n(i+1),0.,false);
                     continue;
                 }
-                pulse(pt, trusted && (flash || (!dial && a.down.contains(i + 1))),
-                      trusted && (dial ? a.dir.value(j) == 3 : a.up.contains(i + 1)),
-                      m.position() ? n(i + 1) : "·", trusted ? a.spin.value(j) * .35 : 0., dial);
+                const bool prompt=a.panel.testing&&qAbs(a.panel.target())==point;
+                const bool inferred=a.panel.temporary&&a.panel.verified&&!dial&&a.panel.preview==i+1;
+                pulse(pt,!a.panel.testing&&trusted&&(flash||(!dial&&a.down.contains(dataId))),
+                      !a.panel.testing&&trusted&&(dial?a.dir.value(dataId)==3:a.up.contains(dataId)),
+                      m.position()?n(i+1):"·",trusted?a.spin.value(dataId)*.35*(rawId<0?-1:1):0.,dial);
+                if(prompt||inferred){
+                    p.save();p.setBrush(Qt::NoBrush);
+                    const double radius=qBound(4.,r.width()*.012,11.)*(dial?2.2:1)+4;
+                    p.setPen(QPen(QColor("#111827"),5));p.drawEllipse(pt,radius,radius);
+                    p.setPen(QPen(QColor(inferred?"#d6a5ff":a.panel.held?"#ffb345":"#49caff"),3));
+                    p.drawEllipse(pt,radius,radius);p.restore();
+                }
             }
         }
         if(map && !Session::applicable(Controls,m)){
@@ -234,6 +246,14 @@ class Surface : public QWidget {
             }
             // Preserve the last verified ID when the driver also emits a
             // shortcut. Never attribute the shortcut to that physical key.
+            if(a.panel.testing){
+                textAt(p,QRectF(4,height()-73,width()-8,35),a.panel.instruction(),teal(),width()<410?12:15);
+                const S note=a.panel.temporary?
+                    L("Preview only · follow the blue ring twice","معاينة فقط · اتبع الدائرة الزرقاء مرتين"):
+                    L("Follow the blue ring. Release each key.","اتبع الدائرة الزرقاء وسيب كل زر بعد الضغط.");
+                textAt(p,QRectF(5,height()-39,width()-10,38),note,muted(),width()<420?10:12,Qt::AlignCenter|Qt::TextWordWrap);
+                return;
+            }
             S status = a.signalText();
             if (status.isEmpty())
                 status =
@@ -251,11 +271,14 @@ class Surface : public QWidget {
             textAt(p, QRectF(4, height() - 72, width()-8, 34), status,
                    age >= 0 && age < 260 ? alert() : teal(), width()<430?11:14,Qt::AlignCenter|Qt::TextWordWrap);
             S dirText;
-            for (int i = 1; i <= qMin(3, m.dials); ++i)
-                dirText += "  D" + n(i) + "  " + (a.dir.value(i) & 1 ? "↻" : "·") + " " +
-                           (a.dir.value(i) & 2 ? "↺" : "·");
-            const auto label=m.position() && !a.signalSource().isEmpty()
-                ? a.signalSource() : L("Reference only · order unknown", "مرجع فقط · ترتيب غير مؤكد");
+            for(int i=1;i<=qMin(3,m.dials);++i){
+                int raw=a.panel.rawAt(100+i), flags=a.dir.value(qAbs(raw)-100);
+                dirText+="  D"+n(i)+" "+(flags&(raw>0?1:2)?"↻":"·")+(flags&(raw>0?2:1)?"↺":"·");
+            }
+            const auto label=(a.panel.verified||a.panel.failed||a.controlsPassed(m))?a.layoutState(m):
+                m.position()&&!a.signalSource().isEmpty()?a.signalSource():
+                m.position()?L("Choose Check positions to follow the ring","اختار تحقّق من المواضع عشان تتبع الدائرة"):
+                L("Reference only · order unknown", "مرجع فقط · ترتيب غير مؤكد");
             textAt(p, QRectF(4, height()-38, width()-8, 34), label+"   "+dirText,
                    muted(),width()<430?10:12,Qt::AlignCenter|Qt::TextWordWrap);
         }

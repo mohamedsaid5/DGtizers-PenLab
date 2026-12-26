@@ -39,6 +39,7 @@ struct Device {
     std::wstring profileName, hidSerial, usbSerial;
     DisplayMap display;
     bool h420Descriptor = false; // Exact indexed product string #6, not a name match.
+    std::wstring driverVersion,driverDate,driverProvider,driverService;
     bool driverProblem = false; // PnP reports an unconfigured USB root device or a failed driver install.
 };
 

@@ -1,4 +1,4 @@
-# PenLab for Windows · 1.2.0 Beta
+# PenLab for Windows · 1.3.0 Beta
 
 This is the desktop implementation guide for PenLab, a Qt 5 tablet diagnostic tool.
 

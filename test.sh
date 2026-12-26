@@ -42,6 +42,7 @@ wait_for_group
 for test in physical canvas steps photos canvas_input auto_keys catalog_matrix oem sdk_keys evidence export; do
   qtlinux tests/$test.cpp -o "$dir/$test" &
   jobslist+=($!)
+  if (( ${#jobslist[@]} >= 4 )); then wait_for_group; fi
 done
 wait_for_group
 for test in physical canvas steps photos canvas_input auto_keys catalog_matrix oem sdk_keys evidence export;do timeout 90 "$dir/$test";done
@@ -55,7 +56,7 @@ wait_for_group
 timeout 90 "$dir/visuals"
 timeout 90 "$dir/page"
 # These executables exercise the real Qt controls with synthetic sensors in an isolated data directory.
-for test in workflow tests_reports interaction performance usb_check coaching dropouts long_watch shortcut_guard display_guide coach_preview panel_stability; do
+for test in workflow tests_reports interaction performance usb_check coaching dropouts long_watch shortcut_guard display_guide coach_preview release130 panel_stability; do
   qtlinux -DDRIVER_CHECK "tests/$test.cpp" "${objs[@]}" -o "$dir/$test" &
   jobslist+=($!)
   if (( ${#jobslist[@]} >= 3 )); then wait_for_group; fi
@@ -63,6 +64,6 @@ done
 qtlinux -DTEST_LAB -DDRIVER_CHECK main.cpp "${objs[@]}" -o "$dir/uitest" &
 jobslist+=($!)
 wait_for_group
-for test in workflow tests_reports interaction performance usb_check coaching dropouts long_watch shortcut_guard display_guide coach_preview panel_stability uitest; do timeout 90 "$dir/$test";done
+for test in workflow tests_reports interaction performance usb_check coaching dropouts long_watch shortcut_guard display_guide coach_preview release130 panel_stability uitest; do timeout 90 "$dir/$test";done
 
 QT_SCALE_FACTOR=1.5 timeout 90 "$dir/panel_stability"

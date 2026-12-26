@@ -115,7 +115,10 @@ Obj snapshotFor(const S &key) {
           {"verified", false},
           {"model", m.id < 0 ? str(d.name) : m.name},
           {"usb", str(d.vidpid)},
-          {"driver", str(d.driver)},
+          {"driver", str(d.driver)},{"driverProvider",str(d.driverProvider)},{"driverVersion",str(d.driverVersion)},
+          {"driverDate",str(d.driverDate)},{"driverService",str(d.driverService)},
+          {"padFunction",!a.applicable(Controls,m)?"NA":a.controlsPassed(m)?"PASS":"REVIEW"},
+          {"layoutReview",m.position()?a.panel.code():S("unavailable")},{"mirrorEvents",a.echo.suppressed},
           {"firmware", str(d.firmware)},
           {"battery", a.battery},
           {"code", m.code},
@@ -170,13 +173,13 @@ Obj snapshotFor(const S &key) {
           {"sourceURL", m.url},
           {"revisionNote", m.spec["note"]},
           {"parallax", a.parallax},
-          {"signal", a.lastSignal}};
+          {"signal", a.shortcutOnly()||a.lastSignalMapped?a.signalText():a.lastSignal}};
     for (int i = 0; i < 2; i++)
         o["rms" + n(i)] = a.lineN[i] ? num(100 * sqrt(a.error[i] / a.lineN[i]), 3) + "%" : na();
     Arr steps;
     for(int i=0;i<Count;i++){
         bool completed=a.complete(i,m);
-        bool check=(i==Controls && ((completed && !m.fieldVerified()) || a.unplaced>0 || !a.down.isEmpty())) ||
+        bool check=(i==Controls && ((completed && !a.controlsPassed(m)) || a.unplaced>0 || !a.down.isEmpty())) ||
                    (i==PenKeys && (!m.knownPen() || a.penMismatch(m) || (a.eraseModeSeen&&m.penTarget(2)&&!a.side2))) ||
                    (i==Dropouts && a.continuity.hasData() && (!a.continuity.done() || a.continuity.flagged())) ||
                    (i==Palm && a.palmReviewed && a.palmStray) ||
@@ -219,11 +222,18 @@ Obj snapshotFor(const S &key) {
     o["curveSource"]=a.curveTrace.isEmpty()?"session":"curve-test";
     for (double d : (a.curveTrace.isEmpty()?a.curve:a.curveTrace))
         curve << qRound(1000*qBound(0.,d,1.));
-    for(int i=1;i<=3;i++)o["dial"+n(i)]=a.dir.value(i);
-    for (int i = 1; i <= qMin(64, m.keys); i++)
-        buttons << (a.up.contains(i) ? 2 : a.seen.contains(i) ? 1 : 0);
+    auto directions=[&](int i){
+        const int source=a.panel.rawAt(100+i);
+        const int bits=a.dir.value(qAbs(source)-100);
+        return source<0?((bits&1)<<1)|((bits&2)>>1):bits;
+    };
+    for(int i=1;i<=3;i++)o["dial"+n(i)]=directions(i);
+    for (int i = 1; i <= qMin(64, m.keys); i++){
+        const int source=a.panel.rawAt(i);
+        buttons << (a.up.contains(source) ? 2 : a.seen.contains(source) ? 1 : 0);
+    }
     for (int i = 1; i <= qMin(16, m.dials); i++)
-        dials << a.dir.value(i);
+        dials << directions(i);
     o["grid"] = grid;
     if(a.gridMode!=0 && a.coverageSource>=0){
         S bitmap;
@@ -313,6 +323,8 @@ S formatReport(Obj o,bool print=false,bool includeSteps=true) {
     if(o["serialConflict"].toBool())item(L("Serial warning","تنبيه السيريال"),
         L("Different USB and HID readings. Check the label.","اختلاف قراءتي USB وHID. راجع الملصق."));
     item(L("Device · Driver", "الجهاز · التعريف"), pair("usb", "driver") + " " + f("firmware"));
+    if(!o.value("driverProvider").toString().isEmpty()||!o.value("driverVersion").toString().isEmpty())
+        item(L("Provider · Version","المزوّد · الإصدار"),pair("driverProvider","driverVersion"));
     if(includeSteps)b+=stepSummary(o,print);
     if(o.value("scope").toString()!="controller"){
     b+="<h3>"+L("Pen & surface","القلم والسطح")+"</h3>";
@@ -402,6 +414,11 @@ S formatReport(Obj o,bool print=false,bool includeSteps=true) {
                ?L("Stray marks reported","المستخدم لاحظ علامات زائدة"):L("No stray marks reported","المستخدم لم يلاحظ علامات زائدة"));
     }
     b+="<h3>"+L("Controls","الأزرار والبكرات")+"</h3>";
+    if(o.contains("padFunction")&&o["padFunction"].toString()!="NA"){
+        item(L("Functional response","استجابة الأزرار والبكرات"),o["padFunction"].toString());
+        item(L("Position check","مطابقة المواضع"),PanelCheck::describe(o["layoutReview"].toString()));
+        if(o["mirrorEvents"].toInt())item(L("Mirrored shortcut events","أحداث اختصارات مكررة"),f("mirrorEvents"));
+    }
     if(o.value("photoReviewed").toBool())item(L("Device photo","صورة الجهاز"),L("Reviewed by user","راجعها المستخدم"));
     item(L("Keys released   /   Held   /   Repeats", "أزرار تم تحريرها   /   مضغوطة   /   متكررة"),
          pair("buttons", "held") + "   /   " + f("bounce"));

@@ -1,4 +1,6 @@
-PenLab 1 Beta for Windows x64
+PenLab 1.3.0 Beta for Windows x64
+
+In Catalog, select the exact model and open its driver or support page. Copy the model code if the manufacturer asks for it. You can also open the link for the selected device from Test or Device status. Confirm the revision printed on the device before installing anything. After installation, choose Recheck driver and start a new test. A Windows driver can permit pen input even when the vendor software cannot be confirmed.
 
 This installation is for the current Windows account. PenLab does not install drivers automatically or add or remove background services.
 

@@ -276,9 +276,15 @@ void extraDiagnostics(QVBoxLayout *v,bool live){
         state(L("Native pressure","الضغط الأصلي"),same&&a.rawPressure&&a.max>0,a.source+" • "+n(a.max),L("No raw reading","مفيش قراءة خام"));
         state(L("Physical layout","خريطة الأزرار"),m.position(),L("Layout available","الخريطة موجودة"),L("Not verified","غير مؤكدة"));
         state(L("Signal match","مطابقة الإشارات"),same&&a.verifiedLayout>=0&&a.verifiedLayout==m.id,L("Matched report","تمت المطابقة"),L("Not established","مفيش إثبات"));
-        state(L("Hardware verification","تأكيد على جهاز فعلي"),m.fieldVerified(),L("Catalog verified","مؤكّد في الكتالوج"),L("Pending","محتاج تجربة"));
+        if(Session::applicable(Controls,m)){
+            const bool passed=same&&a.controlsPassed(m);
+            pairRow(status,L("Key / dial response","استجابة الأزرار"),passed?S("PASS"):L("Unconfirmed","غير مؤكدة"),passed?successInk():muted());
+            pairRow(status,L("Position check","مطابقة المواضع"),same?a.layoutState(m):L("Reference","مرجع"),
+                same&&a.panel.verified&&!a.panel.temporary?successInk():muted());
+        }
         state(L("Serial","السيريال"),false,"",same&&!a.identity.serial.empty()?L("Check label","راجع الملصق"):na());
-        status->addWidget(copyText(L("A diagram alone cannot identify a button. Only a matching report may light it.","وجود صورة أو خريطة مش كفاية. لازم إشارة مطابقة عشان الزر ينور في مكانه.")));
+        status->addWidget(copyText(L("A functional pass checks actual press, release and dial signals. The two-round position check is separate.",
+            "نجاح الاستجابة بيتطلب إشارات الضغط والرفع واتجاهات البكرات. مطابقة الأماكن على الصورة اختبار منفصل من جولتين.")));
         if(same){
             auto log=panel(c,L("Key and dial evidence","تسجيل إشارات الأزرار والبكرات"));
             auto toggle=new Toggle(L("Record up to 256 control transitions in memory","تسجيل آخر ٢٥٦ تغيّر للأزرار والبكرات في الذاكرة"));

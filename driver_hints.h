@@ -1,12 +1,38 @@
 #pragma once
 #include "core.h"
+#include "driver_pages.h"
 
 // A generic HID/USB driver is not proof of an installed vendor utility.
 // Only the connected device can select an allow-listed help page. Bus strings,
 // catalog edits and stored reports are never treated as URLs or commands.
 struct DriverHints {
     S maker, website, connection, advice;
-    bool needsReview=false;
+    bool needsReview=false, conflict=false;
+    vendor_pages::Page destination=vendor_pages::Centre;
+    S status,code;
+    static S company(const S &raw){
+        const S v=norm(raw);
+        for(const char *brand:{"XPPen","Huion","Wacom","BOSTO","VEIKK","DigiDraw","Xencelabs","ugee","GAOMON","TourBox"})
+            if(v.contains(norm(brand)))return brand;
+        return {};
+    }
+    static S serviceState(const Device &d){
+        if(d.driverService.empty())return {};
+#ifdef Q_OS_WIN
+        SC_HANDLE scm=OpenSCManagerW(nullptr,nullptr,SC_MANAGER_CONNECT);
+        if(scm){
+            SC_HANDLE service=OpenServiceW(scm,d.driverService.c_str(),SERVICE_QUERY_STATUS);
+            CloseServiceHandle(scm);
+            if(service){
+                SERVICE_STATUS state{};const bool ok=QueryServiceStatus(service,&state);
+                CloseServiceHandle(service);
+                if(ok&&state.dwCurrentState==SERVICE_RUNNING)return L("Running","تعمل");
+                if(ok&&state.dwCurrentState==SERVICE_STOPPED)return L("Stopped","متوقفة");
+            }
+        }
+#endif
+        return L("Unknown","غير متاح");
+    }
     static DriverHints describe(const Device &d, const Model &m, const Session *s){
         DriverHints h;
         if(!d.candidate || d.key.empty())return h;
@@ -18,6 +44,33 @@ struct DriverHints {
         }else if(id=="0ED1:7821"||hw.contains("BOSTO")){
             h.maker="BOSTO";
             h.website="https://www.bostotablet.com/driver/";
+        }
+        const auto *r=vendor_pages::get(m.id);
+        const bool uncertain=s&&(s->ambig||s->manual);
+        S physical=id.startsWith("056A:")?S("Wacom"):id.startsWith("2FEB:")?S("VEIKK"):
+                   id=="0ED1:7821"?S("BOSTO"):company(hw);
+        if(physical.isEmpty() && id=="28BD:0918")physical="XPPen";
+        if(r&&!m.deleted && (physical.isEmpty()||physical==r->maker)){
+            h.maker=r->maker;h.website=uncertain?r->centre:r->url;
+            h.destination=uncertain?vendor_pages::Centre:r->page;h.code=r->search;
+        }else if(!physical.isEmpty()){
+            for(auto &entry:vendor_pages::book)if(physical==entry.maker){
+                h.maker=physical;h.website=entry.centre;break;
+            }
+        }
+        const S provider=company(str(d.driverProvider)+ " "+str(d.driver));
+        const bool generic=str(d.driverProvider).contains("Microsoft",Qt::CaseInsensitive)||
+            str(d.driver).contains("HID",Qt::CaseInsensitive);
+        h.conflict=!provider.isEmpty()&&!h.maker.isEmpty()&&provider!=h.maker;
+        h.status=d.driverProblem?L("Setup issue","مشكلة في التعريف"):
+            h.conflict?L("Check provider","راجع مزوّد التعريف"):
+            !provider.isEmpty()&&provider==h.maker?L("Vendor driver","تعريف الشركة"):
+            generic?L("Windows driver","تعريف ويندوز"):
+            L("Vendor driver unconfirmed","تعريف الشركة غير مؤكّد");
+        if(h.conflict){
+            h.needsReview=true;
+            h.advice=L("Provider differs from the brand. Check for shared OEM support before changing drivers. ",
+                       "المزوّد مختلف عن العلامة. راجع توافق التعريف المشترك قبل تغييره. ");
         }
         const bool tested=s && s->samples>0;
         const bool interfaceOnly=!d.ink&&!d.direct&&!m.remote();

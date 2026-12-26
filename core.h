@@ -442,8 +442,14 @@ struct Point {
     bool start, erase;
 };
 #include "evidence.h"
+#include "panel_check.h"
 struct Session {
     inspection::Evidence probe;
+    PanelCheck panel;
+    PadEcho echo;
+    void leavePanel(){
+        panel.interrupt();echo.clear();down.clear();pressed.clear();cancelTap();
+    }
     Obj service;
     int profile=0;
     QVector<Point> undone;
@@ -467,7 +473,7 @@ struct Session {
     int sdkTransitions=0;
     xpsdk::Decoder sdkDecoder;
     void sdkConnected(bool ready) {
-        if(sdkOwn)down.clear();
+        if(sdkOwn){down.clear();echo.clear();if(!ready)panel.interrupt();}
         sdkDecoder={};sdkOwn=false;sdkReady=ready;
     }
     // A soft-key zone is location evidence only. Never synthesize electronics,
@@ -521,7 +527,11 @@ struct Session {
         return L("Last hardware ID   ","آخر إشارة مؤكدة   ")+lastHardware;
     }
     S signalText() const {
+        if(panel.temporary&&panel.verified&&panel.preview)
+            return L("Shortcut preview · K","معاينة الاختصار · K")+n(panel.preview);
         if(shortcutOnly() && !hardwareLabel().isEmpty())return hardwareLabel();
+        if(shortcutOnly())return L("Shortcut received","تم رصد اختصار");
+        if(lastSignalMapped&&!lastHardware.isEmpty())return lastHardware;
         if(!ar)return lastSignal;
         S text=lastSignal;
         return text.replace("GT-221 Pro paired keys","GT-221 Pro · زوج الأزرار").replace("BOSTO · signal","BOSTO · إشارة")
@@ -531,6 +541,8 @@ struct Session {
     }
     S signalSource() const {
         if (lastSignal.isEmpty()) return {};
+        if(panel.testing||panel.verified||panel.failed)return panel.instruction();
+        if(shortcutOnly()&&echo.suppressed>0&&!unplaced)return L("Hardware + shortcut counted once","الإشارة والاختصار اتحسبوا مرة واحدة");
         if(shortcutOnly())return lastHardware.isEmpty()?
             L("Shortcut only. No physical button ID.","وصل اختصار بس. رقم الزر الفعلي مش ظاهر."):
             L("Separate shortcut. Last hardware ID kept.","اختصار منفصل. آخر رقم مؤكد محفوظ.");
@@ -683,9 +695,7 @@ struct Session {
         if(task==Draw)undone.clear();
         if (task == Controls && i != Controls) {
             // A release on a different screen cannot finish a pending switch check.
-            cancelTap();
-            down.clear();
-            pressed.clear();
+            leavePanel();
         }
         endStroke();
         const int dest=i>=0&&i<Count?i:Pressure;
@@ -750,6 +760,7 @@ struct Session {
             break;
         case Photo: photoReviewed = false; break;
         case Controls:
+            panel.reset();echo={};
             probe.clearButtons();sdkDecoder={};sdkOwn=hidOwn=false;sdkTransitions=0;
             verifiedLayout = -1;
             cancelTap();tapped.clear();tapAt=0;tapRecent=0;
@@ -825,19 +836,36 @@ struct Session {
             lastKey = lastDial = 0;
             verifiedLayout = actual;
         }
+        if(allow && hasReport && !panel.source(e,sdk)){
+            // Do not stitch two different packet formats into a single pass.
+            seen.clear();up.clear();down.clear();dir.clear();pressed.clear();
+            echo.clear();allow=false;
+        }
         lastSignalMapped = allow && hasReport;
         probe.signal(e,lastSignalMapped,down.contains(e.key),sdk);
         if (!lastSignalMapped){
             ++unplaced;
-            if(shortcutOnly())++shortcutTransitions;
+            if(shortcutOnly()){
+                ++shortcutTransitions;
+                const int token=PadEcho::token(lastSignal);
+                if(token){
+                    if(echo.update(false,token,e.pressed))unplaced=qMax(0,unplaced-2);
+                    if(!hardwareTransitions)panel.firstShortcut(token,e.pressed);
+                    panel.shortcut(token,e.pressed);
+                }
+            }
         }else{
             if(e.key>0){
                 if(sdk){sdkOwn=true;++sdkTransitions;}
                 else hidOwn=true;
             }
             ++hardwareTransitions;
-            lastHardware=e.key ? S("K")+n(e.key)+(e.pressed?" ↓":" ↑"):
-                                   S("D")+n(e.dial)+(e.delta>0?" ↻":" ↺");
+            if(e.key&&echo.update(true,e.key,e.pressed))unplaced=qMax(0,unplaced-2);
+            if(panel.testing&&!panel.temporary)
+                panel.feed(e.key?e.key:100+e.dial,e.pressed,e.dial?e.delta:0);
+            const int location=panel.index(e.key?e.key:100+e.dial);
+            lastHardware=e.key ? S("K")+n(location)+(e.pressed?" ↓":" ↑"):
+                                   S("D")+n(qAbs(location)-100)+((e.delta>0)==(location>0)?" ↻":" ↺");
         }
         if (e.key) {
             if(lastSignalMapped)lastSignal += "  K" + n(e.key) + (e.pressed ? " ↓" : " ↑");
@@ -1226,6 +1254,17 @@ struct Session {
         }
     }
     bool complete(int i, const Model &m) const { return progress(i,m) == 100; }
+    bool controlsPassed(const Model &m)const{
+        return !ambig && !identity.key.empty() && !identity.vidpid.empty() && identity.candidate &&
+           !identity.driverProblem && !unplaced && down.isEmpty() && !probe.repeatedKeys &&
+           hardwareTransitions>0 && complete(Controls,m);
+    }
+    S layoutState(const Model &m)const{
+        if(!applicable(Controls,m))return na();
+        if(m.penTap())return L("Pen zones","مناطق قلم");
+        if(!m.position())return L("No reliable layout","الخريطة غير مؤكدة");
+        return m.fieldVerified()?L("Catalog verified","مؤكد بالكتالوج"):panel.state();
+    }
     S result(const Model &m, bool usbReview=false) const {
         if (!note.isEmpty())
             return "FAIL";
@@ -1240,10 +1279,10 @@ struct Session {
         if (m.id < 0 || ambig || usbReview || !down.isEmpty() || unplaced ||
             (applicable(Tilt,m) && !complete(Tilt,m)) ||
             (!m.remote() && applicable(PenKeys,m) && (!complete(PenKeys,m) || !m.knownPen())) ||
-            (builtInControls && !m.fieldVerified()) ||
+            (builtInControls && !controlsPassed(m)) ||
             (!m.remote() && (!rawPressure || !physicalCoverage() || !drawComplete)) ||
             (!m.remote() && m.rated > 0 && rawPressure && max > 0 && qint64(max) - low + 1 != m.rated) ||
-            (builtInControls && !complete(Controls, m)))
+            (m.remote() && !controlsPassed(m)))
             return "REVIEW";
         return (m.remote() ? complete(Controls, m) : complete(Pressure, m) && complete(Coverage, m)) ? "PASS"
                                                                                                      : "REVIEW";
@@ -1285,11 +1324,11 @@ struct Session {
         if (task==PenKeys && penMismatch(m))
             return L("Extra signal. Check the pen layout and retry with one pen.",
                      "وصلت إشارة زيادة. راجع نوع القلم وأعد الاختبار بقلم واحد.");
+        if (task == Controls && (panel.testing||panel.failed))return panel.instruction();
         if (task == Controls && !lastSignalMapped && unplaced && !lastSignal.isEmpty())
             return signalText() + "   ·   " + signalSource();
-        if (task == Controls && complete(task, m) && !m.fieldVerified())
-            return L("All signals recorded. Check each position against the tablet.",
-                     "تم رصد كل الإشارات. راجع مواضعها على الجهاز.");
+        if(task==Controls&&controlsPassed(m))
+            return L("Function passed · ","الاستجابة سليمة · ")+layoutState(m);
         if (task == Coverage && complete(task, m) && !physicalCoverage())
             return physicalHits()?L("Canvas complete. Use F11 and trace the tablet edges.",
                                     "لوحة الرسم اكتملت. افتح F11 ومرّر على أطراف التابلت."):coverageHint();

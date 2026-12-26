@@ -255,6 +255,10 @@ void updateGuide(const Model&m, S tip) {
     else if(working&&!complete)status=(pct?n(pct)+L("% of step","٪ من الخطوة"):L("Ready for input","في انتظار الإشارة"));
     const auto &trial=a.probe.trial;
     if(extended)status=trial.alerts?L("Review observations","راجع الملاحظات"):trial.complete()?L("Recorded","تم الرصد"):L("Exercise in progress","التجربة شغّالة");
+    if(working&&a.task==Controls&&relevant){
+        if(a.panel.testing)status=a.panel.instruction();
+        else if(a.controlsPassed(m))status=L("Function passed","الاستجابة سليمة");
+    }
     verdict->setText(status);
     auto verdictTone=extended?(trial.alerts?alert():trial.complete()?successInk():muted()):issue?alert():complete?successInk():muted();
     if(verdict->property("tone").toString()!=verdictTone){
@@ -428,7 +432,7 @@ void stepReadout(const Session &a,const Model &m,bool activeStep) {
 
 // An inline, reversible coach. It never creates input or changes a measurement.
 QPushButton *howTo=nullptr, *usbShortcut=nullptr, *tryPen=nullptr;
-QPushButton *shortRow=nullptr,*comparePen=nullptr,*tracePen=nullptr,*helpDriver=nullptr;
+QPushButton *shortRow=nullptr,*comparePen=nullptr,*tracePen=nullptr,*helpDriver=nullptr,*vendorQuick=nullptr,*checkLayout=nullptr;
 QComboBox *density=nullptr,*penLayoutChoice=nullptr;
 QWidget *previewTools=nullptr;
 QPushButton *previewBack=nullptr,*previewForward=nullptr,*previewLive=nullptr;
@@ -590,7 +594,9 @@ void initCoach(QVBoxLayout *sc) {
     comparePen->setToolTip(L("Swap to a known-good compatible pen on this same tablet first.",
                              "بدّل لقلم متوافق وسليم على نفس التابلت قبل الضغط."));
     helpDriver=btn(L("Driver && signals","التعريف والإشارات"),[this]{go(4);});
-    for(auto b:{comparePen,tracePen,helpDriver,shortRow}){
+    vendorQuick=btn("",[this]{openDriverPage(activeDriverHints().website);});
+    checkLayout=btn("",[this]{toggleLayoutCheck();});
+    for(auto b:{comparePen,tracePen,checkLayout,vendorQuick,helpDriver,shortRow}){
         b->setStyleSheet("font-size:12px;padding:2px 3px");b->setMinimumHeight(30);
         sc->insertWidget(sc->indexOf(instruction),b);
     }
@@ -600,6 +606,17 @@ void initCoach(QVBoxLayout *sc) {
         sc->insertWidget(sc->indexOf(instruction),w);
     // Extra height belongs below the panel, never between live readings.
     sc->addStretch(1);
+}
+void toggleLayoutCheck(){
+    auto &a=now();const auto m=model();
+    if(!a.running||a.task!=Controls||a.ambig||!a.panel.eligible)return;
+    if(a.panel.testing)a.panel.cancel();
+    else{
+        const bool shortcut=a.shortcutTransitions>0 && !a.hardwareTransitions && m.keys>0;
+        if(!a.down.isEmpty())return;
+        a.panel.start(shortcut);a.dirty=true;
+    }
+    canvas->update();refreshMetrics();
 }
 void updateCoach(const Session &a,const Model &m){
     syncGuard(a,m);
@@ -620,6 +637,18 @@ void updateCoach(const Session &a,const Model &m){
     shortRow->setEnabled(checkingRow&&a.continuity.canFinishShort()&&(a.continuity.lift||a.continuity.stale()));
     tracePen->setVisible((a.task==Draw||a.task==Rate||a.task==Coverage)&&!detailsOpen&&!m.remote()&&!active.isEmpty());
     comparePen->setVisible(a.task==Dropouts&&a.running&&a.continuity.done()&&!a.continuity.comparing&&!detailsOpen);
+    const bool canGuide=a.running && a.task==Controls && relevant && !detailsOpen && a.panel.eligible;
+    checkLayout->setVisible(canGuide);
+    if(canGuide){
+        const auto &g=a.panel;
+        checkLayout->setEnabled(g.testing||a.down.isEmpty());
+        const bool shortcuts=a.shortcutTransitions&&!a.hardwareTransitions&&m.keys;
+        checkLayout->setText(g.testing?L("Stop position check","إيقاف التحقق"):
+            shortcuts?L("Check shortcuts","تجربة الاختصارات"):
+            g.verified||g.failed?L("Recheck positions","إعادة فحص المواضع"):L("Check positions","تحقّق من المواضع"));
+        checkLayout->setToolTip(L("Follow the blue ring twice. Shortcut previews last until focus changes.",
+                                 "اتبع الدائرة الزرقاء في جولتين. معاينة الاختصارات مؤقتة وتنتهي بمغادرة الفحص."));
+    }
     helpDriver->setVisible(!detailsOpen&&!active.isEmpty()&&relevant&&
         (a.task==Controls || (!m.remote()&&(a.identity.driverProblem||(!a.identity.ink&&!a.identity.direct)))));
     const bool showText=(show||(!detailsOpen&&!relevant)) && !(a.task==Dropouts&&a.continuity.done());

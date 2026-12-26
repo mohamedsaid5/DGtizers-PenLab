@@ -96,7 +96,7 @@ int main(int argc,char **argv){
     l.devices["wacom"]=w;l.populate();l.selectDevice("wacom");l.deviceInfo();
     assert(l.activeDriverHints().maker=="Wacom"&&l.vendorHelp->toolTip().startsWith("https://www.wacom.com/"));
     w.candidate=false;assert(DriverHints::describe(w,Model{},nullptr).website.isEmpty());
-    l.selectDevice("mock1");l.deviceInfo();assert(!l.vendorHelp->isVisible());
+    l.selectDevice("mock1");l.deviceInfo();assert(l.vendorHelp->isVisible() && l.vendorHelp->toolTip()=="https://www.huion.com/download");
     qInfo()<<"PASS BOSTO and Wacom selected-device official links, ambiguous variants and setup advice";
     qInfo()<<"PASS pen A/B, opposite passes, no interpolation, gaps, time rollover, lifts, source switch, resets, status and report";
 }

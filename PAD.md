@@ -4,7 +4,9 @@ Choose a connected tablet and start **Keys & dials**. Keep PenLab in the foregro
 
 A matching hardware report can light up a marked location on the drawing. A shortcut, consumer control, scroll step or unmatched packet shows that a signal reached PenLab. Several different switches may have the same shortcut. One combination can generate multiple transitions. For that reason these fallback observations cannot establish which physical key moved or complete a mapped check. Verify the positions and directions against the hardware before accepting a test.
 
-**S1, S2 and similar labels** distinguish signals within this foreground test. Press one button, let go, then repeat it. Check that the same label returns on release. Try a different button next. A combination can briefly show a modifier before its final label. Identical assignments can produce identical labels. If a driver emits only these shortcuts, verify the switch in the vendor panel before judging the hardware. The labels reset on focus loss, a device scan, leaving the test or changing the selected device.
+**Position checks** use two prompted rounds and require unique repeatable signals. The hardware check also covers reverse dial motion. A local result is tied to the catalog layout and input source. The application checks model, firmware or device instance, driver and report metadata before using it again. No check data is sent to other stations. To repeat a check, choose **Recheck positions**.
+
+**Shortcut previews** keep S1 and S2 as internal, session-only identifiers. A distinct shortcut can drive a temporary overlay after two consistent rounds. A duplicate shortcut that coincides with a matching hardware press and release can be counted once. Neither a shortcut nor a cached layout can complete the functional check on its own.
 
 If nothing appears, confirm that the active unit has built-in controls and that a separate remote is paired and selected. Try the vendor's test panel. Check whether an assigned shortcut works outside PenLab. Some drivers convert signals to software events or own the HID stream. A missing or unplaced event alone cannot diagnose a faulty switch.
 

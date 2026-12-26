@@ -188,6 +188,13 @@ void displayInfo() {
             : L("No confirmed pen display. Check the target monitor.",
                 "الجهاز المختار بدون شاشة أو نوعه غير مؤكد. الاختبار هيظهر على الشاشة اللي تختارها."));
 }
+void openDriverPage(const S &url) {
+    if(!vendor_pages::allowed(url))return;
+    if(!QDesktopServices::openUrl(QUrl(url,QUrl::StrictMode))){
+        qApp->clipboard()->setText(url);
+        info(normal,L("Link copied. Open it in a browser. ","تم نسخ الرابط. افتحه في المتصفح. ")+url);
+    }
+}
 void displayDetails() {
     auto it = gallery->currentItem();
     if (!it) {
@@ -198,6 +205,15 @@ void displayDetails() {
     S s = "<b>" + escape(m.name) + "</b>   ·   " + escape(m.code) + "   " + escape(m.usb) + "<br>" +
           L("Model levels  ", "مستويات الموديل  ") + m.levels() + "    ·    " + n(m.keys) + L(" keys", " أزرار") +
           "    ·    " + n(m.dials) + L(" dials", " بكرات") + "   " + escape(m.spec["detail"].toString());
+    if(auto r=vendor_pages::get(m.id);r && !m.deleted){
+        const auto link=[](S action,S text){
+            return " &nbsp; <a style='color:"+teal()+"' href='vendor:"+action+"'><b>"+escape(text)+"</b></a>";
+        };
+        s+="<br>"+link("open",vendor_pages::caption(r->page)+" ↗");
+        if(S(r->url)!=r->centre)s+=link("centre",L("All drivers","كل التعريفات"));
+        s+=link("copy",L("Copy code","نسخ الكود"));
+        s+=" &nbsp; <span style='color:"+muted()+"'>"+escape(QUrl(r->url).host())+"</span>";
+    }
     if (!m.url.isEmpty())
         s += " &nbsp; <a style='color:" + teal() + "' href='" + escape(m.url) + "'>" +
              L("Specification source", "مصدر المواصفات") + "</a>";
@@ -232,10 +248,19 @@ void catalogPage() {
     gallery->setItemDelegate(new Tile(gallery));
     v->addWidget(gallery, 1);
     details = new QTextBrowser;
-    details->setFixedHeight(82);
+    details->setFixedHeight(106);
     details->document()->setDocumentMargin(9);
     details->setOpenLinks(false);
-    connect(details, &QTextBrowser::anchorClicked, this, [](QUrl url) {
+    connect(details, &QTextBrowser::anchorClicked, details, [this](QUrl url) {
+        if(url.scheme()=="vendor"&&gallery->currentItem()){
+            const int idx=gallery->currentItem()->data(Qt::UserRole).toInt();
+            const auto r=vendor_pages::get(idx);
+            if(!r||cat.get(idx).deleted)return;
+            if(url.path()=="copy")qApp->clipboard()->setText(r->search);
+            else if(url.path()=="open")openDriverPage(r->url);
+            else if(url.path()=="centre")openDriverPage(r->centre);
+            return;
+        }
         if (url.scheme() == "https")
             QDesktopServices::openUrl(url);
     });
@@ -491,7 +516,7 @@ void deviceInfo() {
     if(vendorHelp){
         const auto h=activeDriverHints();
         vendorHelp->setVisible(!h.website.isEmpty());
-        vendorHelp->setText(h.maker+L(" drivers","  ·  التعريفات"));
+        vendorHelp->setText(h.maker+" · "+vendor_pages::caption(h.destination)+" ↗");
         vendorHelp->setToolTip(h.website);
     }
     S html;
@@ -527,6 +552,8 @@ void deviceInfo() {
         if(active==key)action+="<b style='color:"+teal()+"'>"+L("●  Selected","●  المحدد")+"</b><br>";
         if(row>=0)action+="<a href='inspect:"+n(listed-1)+"' style='color:"+teal()+"'>"+
             (active==key?L("Open tests","فتح الفحص"):L("Select device","اختيار الجهاز"))+"</a>";
+        const auto hint=DriverHints::describe(d,m,sessions.contains(key)?&sessions[key]:nullptr);
+        if(!hint.website.isEmpty())action+="<br><a style='color:"+teal()+"' href='download:"+n(listed-1)+"'>"+vendor_pages::caption(hint.destination)+" ↗</a>";
         action+="</td>";
         S photo;
         if(pref.value("devicePhotos",true).toBool()&&!m.photo.isEmpty()){
@@ -564,7 +591,14 @@ void deviceInfo() {
         html+="<br>"+field(L("Serial (unverified)","سيريال غير مؤكد"),d.serial.empty()?na():str(d.serial));
         if(m.id>=0&&(m.keys||m.dials))html+=gap+field(L("Keys","الأزرار"),n(m.keys))+gap+field(L("Dials","البكرات"),n(m.dials));
         if(expanded)html+="<br>"+fixed(escape(str(d.name)))+gap+fixed(escape(str(d.vidpid)))+gap+fixed(channels.join(" / "));
-        auto advice=DriverHints::describe(d,m,sessions.contains(key)?&sessions[key]:nullptr);
+        const auto &advice=hint;
+        if(!advice.status.isEmpty())html+="<br>"+field(L("Driver status","حالة التعريف"),advice.status);
+        if(!d.driverVersion.empty())html+=gap+field(L("Version","الإصدار"),str(d.driverVersion));
+        if(!d.driverProvider.empty())html+=gap+field(L("Provider","المزوّد"),str(d.driverProvider));
+        if(expanded){
+            if(!d.driverDate.empty())html+="<br>"+field(L("Driver date","تاريخ التعريف"),str(d.driverDate));
+            if(!d.driverService.empty())html+=gap+field(L("Device service","خدمة الجهاز"),str(d.driverService)+" · "+DriverHints::serviceState(d));
+        }
         if(advice.needsReview||(m.id>=0&&amb)||(!d.usbSerial.empty()&&!d.hidSerial.empty()&&d.hidSerial!=d.usbSerial))++review;
         if(!advice.connection.isEmpty()){
             html+="<br><b style='color:"+(advice.needsReview?alert():(sessions.contains(key)&&sessions[key].samples>0?successInk():teal()))+"'>"+escape(advice.connection)+"</b>";
@@ -663,9 +697,16 @@ void statePage() {
     inventory=new QTextBrowser;
     styleReportView(inventory);inventory->setOpenLinks(false);
     connect(inventory,&QTextBrowser::anchorClicked,w,[this](QUrl url){
-        if(url.scheme()!="inspect")return;
-        const auto key=inventoryKeys.value(url.path().toInt());
-        if(key.isEmpty()||!devices.contains(key))return;
+        if(url.scheme()!="inspect" && url.scheme()!="download")return;
+        bool valid=false;
+        const auto key=inventoryKeys.value(url.path().toInt(&valid));
+        if(!valid||key.isEmpty()||!devices.contains(key))return;
+        if(url.scheme()=="download"){
+            bool amb=false;auto d=devices.value(key);
+            auto s=sessions.contains(key)?&sessions[key]:nullptr;
+            auto m=cat.get(s?s->model:cat.identify(d,amb));
+            openDriverPage(DriverHints::describe(d,m,s).website);return;
+        }
         if(key!=active&&now().running&&!ask(this,L("Pause this test and switch devices?","توقف الفحص الحالي وتنتقل للجهاز التاني؟")))return;
         if(active!=key)selectDevice(key);
         go(0);
@@ -673,12 +714,8 @@ void statePage() {
     v->addWidget(inventory,1);
     auto usbLine=row(v);
     usbLine->addWidget(btn(L("USB check","فحص USB"),[this]{go(6);}));
-    vendorHelp=btn("",[this]{
-        auto h=activeDriverHints();
-        if(h.website.isEmpty())return;
-        if(!QDesktopServices::openUrl(QUrl(h.website)))
-            info(normal,L("Open the official support page manually. ","افتح صفحة الدعم الرسمية يدويًا. ")+h.website);
-    });
+    vendorHelp=btn("",[this]{openDriverPage(activeDriverHints().website);});
+    usbLine->addWidget(btn(L("Recheck driver","إعادة فحص التعريف"),[this]{scan();deviceInfo();}));
     vendorHelp->hide();
     usbLine->addWidget(vendorHelp);
     auto usbHint=label(L("Quick check or longer monitoring for dropouts.","فحص سريع أو متابعة طويلة للفصل المتكرر."),12,muted());
