@@ -28,9 +28,16 @@ int main(int argc,char **argv){
     Event pen;pen.pen=pen.contact=true;pen.time=100;pen.value=300;pen.maximum=8191;
     s.record(pen,.01,.5,true);l.refreshMetrics();
     assert(s.probe.trial.value==1&&s.gridHits().isEmpty()&&!s.physicalHits());
+    assert(l.meter->values.at(0)=="1/4"&&l.pressureNote->text().contains("separately"));
     snap("edge");
+    l.full(true);flush();assert(l.mini->text().contains("Edge response"));l.full(false);flush();
+    for(auto xy:{QPointF(.99,.5),QPointF(.5,.01),QPointF(.5,.99)}){
+        pen.time+=10;s.record(pen,xy.x(),xy.y(),true);
+    }
+    l.refreshMetrics();assert(s.probe.trial.complete()&&l.trialNext->isVisible()&&s.gridHits().isEmpty()&&!s.physicalHits());
+    l.trialNext->click();flush();assert(s.probe.trial.id==inspection::Slow);
     l.advancedList->setCurrentRow(inspection::Fast);flush();
-    assert(s.probe.runs.value(inspection::Edge)["value"].toInt()==1);
+    assert(s.probe.runs.value(inspection::Edge)["value"].toInt()==4);
     assert(l.advancedList->currentRow()==inspection::Fast);
     l.allSwitch->click();l.selectTask(Controls);flush();
     assert(s.probe.trial.id<0&&l.tasks->isVisible()&&l.manualBox->isVisible());
@@ -49,6 +56,8 @@ int main(int argc,char **argv){
     assert(l.advancedList->isVisible()&&l.advancedList->currentRow()==inspection::Edge);
     l.pref.setValue("ar",true);l.pref.setValue("dark",true);l.rebuild();l.foldSidebar(false);flush();
     assert(l.advancedList->currentRow()==inspection::Edge&&l.profilePicker->currentText().contains("الحواف"));
+    pen.time+=100;s.record(pen,.01,.5,true);pen.time+=20;s.record(pen,.5,.99,true);
+    l.refreshMetrics();assert(s.probe.trial.value==2&&l.meter->values.at(0)=="2/4");
     snap("edge-ar");
     l.selectTask(Controls);l.manualControl->setCurrentIndex(1);l.manualGood->click();snap("manual-ar");
     l.go(6);auto p=l.usbPage;
@@ -83,6 +92,12 @@ int main(int argc,char **argv){
     assert(quick.running()&&quick.last().drops==1&&quick.selected=="tablet-b");
     l.devices["tablet-b"]=b;l.populate();p->sync();quick.sampleAt(500,first);
     assert(quick.last().returns==1&&quick.running());start->click();
+    // A deliberate switch between two connected units also starts a clean case.
+    l.devices["tablet-a"]=a;l.populate();l.selectDevice("tablet-b");p->sync();
+    assert(quick.selected=="tablet-b");
+    l.selectDevice("tablet-a");p->sync();
+    assert(quick.selected=="tablet-a"&&quick.runs.empty());
+    l.devices.remove("tablet-a");l.populate();l.selectDevice("tablet-b");p->sync();
     auto &watch=quick.watch;
     watch.readUsb=[&]{return first;};
     watch.readScreens=[](){return longwatch::Screens{true,{{"screen1","DISPLAY 1"}}};};

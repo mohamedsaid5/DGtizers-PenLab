@@ -311,6 +311,7 @@ void stepReadout(const Session &a,const Model &m,bool activeStep) {
         (a.max>0?L("Reported range   ","مدى الإشارة   ")+QChar(0x2066)+n(a.low)+" – "+n(a.max)+QChar(0x2069):L("Waiting for pen","في انتظار القلم"));
     if(!scale&&a.max>0&&m.rated&&a.max-a.low+1!=m.rated)notes+=L(" • Check revision"," • راجع الإصدار");
     if(a.task==Controls)notes=a.lastSignal.isEmpty()?L("Press any key or turn a dial.","اضغط زر أو لف بكرة."):a.signalText()+"  "+a.signalSource();
+    else if(a.probe.trial.id==inspection::Edge)notes=L("Tablet edges   ","حواف التابلت   ")+fraction(a.probe.trial.value,4);
     else if(a.task==Coverage)notes=n(a.gridHits().size())+"/"+n(a.gridSize())+"   •   "+n(a.edges.size())+"/4 "+L("edges","حواف");
     if(!meter||meter->isHidden())notes+="\n"+n(a.rate())+L(" Hz   •   "," هرتز   •   ")+n(a.samples)+L(" samples"," عينة");
     auto info=[&](const S &title,const S &value,const S &detail,const S &summaryText,const S &note){
@@ -318,6 +319,11 @@ void stepReadout(const Session &a,const Model &m,bool activeStep) {
     };
     const auto &trial=a.probe.trial;
     if(activeStep&&!detailsOpen&&trial.id>=0){
+        if(trial.id==inspection::Edge)
+            info(L("Edges reached","الحواف المرصودة"),fraction(trial.value,4),
+                 L("Tablet coordinates","إحداثيات التابلت"),
+                 L("Check all four sides","جرّب الجوانب الأربعة"),
+                 trial.missingCoords?trial.feedback():L("Grid coverage is measured separately.","تغطية الشبكة ليها اختبار منفصل."));
         if(trial.id==inspection::Freeze||trial.id==inspection::Fast||trial.id==inspection::Ghost)
             notes=L("Gap threshold   ","حد الفجوة   ")+n(a.probe.gap)+" ms";
         if(trial.id==inspection::Hover)

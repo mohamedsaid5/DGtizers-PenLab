@@ -50,7 +50,7 @@ void syncExercises(bool reset=false){
     QSignalBlocker list(advancedList),picker(profilePicker);
     advancedSwitch->setChecked(on);allSwitch->setChecked(!on&&extra);basicSwitch->setChecked(!on&&!extra);
     advancedList->setVisible(on);tasks->setVisible(!on);
-    const auto title=on?L("Advanced · ","متقدم · ")+inspection::name(id):L("Advanced tests","اختبارات متقدمة");
+    const auto title=on?inspection::name(id):L("Advanced tests","اختبارات متقدمة");
     if(profilePicker->itemText(9)!=title)profilePicker->setItemText(9,title);
     profilePicker->setCurrentIndex(on?9:s.profile);
     profilePicker->setToolTip(profilePicker->currentText());

@@ -199,7 +199,8 @@ struct UsbCheckState {
         for(const auto &t:runs)for(const auto &c:t.changes)if(!c.present){
             nearTab+=usbcheck::phase(c.ms)==1;nearPc+=usbcheck::phase(c.ms)==2;
         }
-        if(nearTab||nearPc)line+=L("  Drops during prompts · tablet / PC  ","  فصل وقت خطوة التابلت / الكمبيوتر  ")+n(nearTab)+" / "+n(nearPc);
+        if(nearTab||nearPc)line+=L("  Drops near tablet  ","  فصل عند التابلت  ")+n(nearTab)+
+            L("  ·  Near PC  ","  ·  عند الكمبيوتر  ")+n(nearPc)+".";
         if(r.stream.pendingGap(r.elapsed)>0)line+=L("  No further reports after contact. Repeat while moving.","  العينات وقفت قبل نهاية الوقت. كرّر مع الحركة.");
         if(!r.blind()&&!r.stream.enough())line+=L("  Pen stream not fully tested.","  رصد القلم غير مكتمل.");
         if(priorLoss&&r.result==Result::stable&&r.stream.gapCount)line+=L("  Pen pauses still need review.","  راجع فجوات القلم كمان.");
@@ -481,7 +482,7 @@ class UsbCheckPage final : public QWidget {
         showNote({});
         paintState();
     }
-    S fractionStep(int i)const{return n(i+1)+L(" of 3"," من ٣");}
+    S fractionStep(int i)const{return L("Guide ","شرح ")+n(i+1)+L(" of 3"," من ٣");}
     S task() const {
         if(trace->lesson==1)
             return L("Refresh the list and select the tablet. If it stays missing, choose Device missing and confirm it is plugged in.",
@@ -729,7 +730,7 @@ public:
         showMode(s.watch.open);
     }
     void sync() {
-        if(s.watch.open)watchPage->sync();
+        if(s.watch.open||s.watch.running)watchPage->sync();
         const auto list=inventory();
         const S owner=active(),candidate=nextUsbDevice(list,owner,s.selected);
         const bool changed=!owner.isEmpty()&&owner!=s.previousActive;
@@ -744,7 +745,7 @@ public:
             bool comparing=s.configuring&&s.stage>0;
             if(comparing&&!s.differentModel(str(list.value(candidate).vidpid))){
                 if(gone&&!s.presentAtStart.contains(candidate)){s.selected=candidate;QSignalBlocker guard(confirm);confirm->setChecked(false);}
-            }else if((gone&&!s.presentAtStart.contains(candidate)) || (changed&&!s.selected.isEmpty()&&!s.presentAtStart.contains(candidate)) ||
+            }else if((gone&&!s.presentAtStart.contains(candidate)) || (changed&&!gone&&!s.selected.isEmpty()) ||
                     (s.runs.empty()&&!s.manuallyChosen&&!confirm->isChecked())){
                 beginDevice(candidate,false);
             }

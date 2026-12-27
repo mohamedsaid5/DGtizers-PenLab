@@ -6,6 +6,7 @@ QPushButton *manualGood=nullptr,*manualBad=nullptr,*manualUndo=nullptr;
 QLabel *manualHint=nullptr,*manualCount=nullptr;
 S manualOwner;
 int manualLayout=-2;
+QMap<int,int> displayedMarks;
 static S controlCaption(int id){
     if(id>200)return L("Dial ","بكرة ")+n(id-200)+"  ↺";
     if(id>100)return L("Dial ","بكرة ")+n(id-100)+"  ↻";
@@ -54,7 +55,8 @@ void updateManual(const Session &s,const Model &m){
     manualBox->setVisible(visible);
     if(!visible)return;
     QSignalBlocker block(manualControl);
-    if(manualOwner!=active||manualLayout!=m.id||!manualControl->count()){
+    const bool repopulate=manualOwner!=active||manualLayout!=m.id||!manualControl->count();
+    if(repopulate){
         manualControl->clear();manualOwner=active;manualLayout=m.id;
         auto add=[&](int id){manualControl->addItem(controlCaption(id),id);};
         bool unknown=m.keys<=0&&m.dials<=0;
@@ -62,16 +64,19 @@ void updateManual(const Session &s,const Model &m){
         for(int i=1;i<=(unknown?16:qMin(16,m.dials));i++){add(i+100);add(i+200);}
     }
     manualControl->setCurrentIndex(qMax(0,manualControl->findData(s.operatorFocus)));
-    int good=0,bad=0;
-    for(int i=0;i<manualControl->count();++i){
-        int code=manualControl->itemData(i).toInt(), mark=s.operatorMarks.value(code);
-        good+=mark>0;bad+=mark<0;
-        auto caption=controlCaption(code)+(mark>0?L("  ✓ Works","  ✓ سليم"):mark<0?L("  × Fault","  × عطل"):S());
-        if(manualControl->itemText(i)!=caption)manualControl->setItemText(i,caption);
+    if(repopulate||displayedMarks!=s.operatorMarks){
+        displayedMarks=s.operatorMarks;
+        int good=0,bad=0;
+        for(int i=0;i<manualControl->count();++i){
+            int code=manualControl->itemData(i).toInt(),mark=displayedMarks.value(code);
+            good+=mark>0;bad+=mark<0;
+            auto caption=controlCaption(code)+(mark>0?L("  ✓ Works","  ✓ سليم"):mark<0?L("  × Fault","  × عطل"):S());
+            if(manualControl->itemText(i)!=caption)manualControl->setItemText(i,caption);
+        }
+        manualCount->setText(L("Manual check","تأكيد يدوي")+"    ✓ "+n(good)+"   × "+n(bad));
     }
     const int id=manualControl->currentData().toInt(),state=s.operatorMarks.value(id);
     manualGood->setChecked(state>0);manualBad->setChecked(state<0);manualUndo->setEnabled(state!=0);
-    manualCount->setText(L("Manual check","تأكيد يدوي")+"    ✓ "+n(good)+"   × "+n(bad));
     manualHint->setText(state?L("Saved as your observation. Choose another control or undo.","اتسجّل كتأكيد منك. اختار عنصر تاني أو تراجع."):
         !s.lastSignalMapped&&s.unplaced?L("Signal without a position. Choose the key you tested and confirm its action.","الإشارة من غير مكان. اختار الزر اللي جرّبته وأكّد استجابته."):
         L("Test the selected control. Mark only what you verified. Manual marks stay separate.","جرّب العنصر المختار وسجّل اللي اتأكدت منه. التأكيد اليدوي منفصل."));

@@ -53,7 +53,7 @@ void launch(int task,int trial=-1,bool startNow=true){
     if(startNow&&!now().running)beginEnd(false);
     if(startNow&&!now().running)return;
     if(trial>=0){
-        auto &s=now();s.probe.finish();s.probe.trial.begin(trial);if(s.running)s.dirty=true;
+        meter->release();auto &s=now();s.probe.finish();s.probe.trial.begin(trial);if(s.running)s.dirty=true;
         if(s.panel.testing)s.panel.cancel();
         s.endPenStroke();s.strokes.clear();++s.strokeRevision;canvas->invalidate();canvas->update();
     }

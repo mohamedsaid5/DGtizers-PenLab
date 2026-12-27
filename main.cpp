@@ -321,7 +321,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         });
         for(int i=0;i<3;++i){
             auto action=new QShortcut(QKeySequence(Qt::Key_1+i),canvas,[this,i]{
-                if(focusMode && now().task==Coverage)density->setCurrentIndex(i);
+                if(focusMode && now().task==Coverage && now().probe.trial.id<0)density->setCurrentIndex(i);
             });
             action->setContext(Qt::WidgetShortcut);
         }
@@ -1013,9 +1013,13 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             const auto src=a.source.isEmpty()?L("Waiting for pressure","في انتظار الضغط"):
                 a.source+"    "+n(a.low)+" – "+n(a.max);
             auto message=(a.current<0?na():n(a.current))+"   "+src+"     "+tip;
+            if(a.probe.trial.id>=0){
+                const auto &t=a.probe.trial;
+                message=inspection::name(t.id)+"   "+inspection::progressText(t)+"    "+t.feedback()+L("    Esc to return","    رجوع Esc");
+            }
             mini->setText(mini->fontMetrics().elidedText(message,Qt::ElideRight,qMax(50,canvas->width()-158)));
             mini->adjustSize();
-            mini->setVisible(!a.contact && a.task!=Coverage && a.task!=Parallax && a.task!=Dropouts);
+            mini->setVisible(!a.contact && (a.probe.trial.id>=0 || (a.task!=Coverage && a.task!=Parallax && a.task!=Dropouts)));
         }
         updateGuide(m,tip);
         if(active.isEmpty() && m.id<0 && (awaitingChoice || !lastInterrupted.isEmpty())){

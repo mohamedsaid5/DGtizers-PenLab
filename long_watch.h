@@ -388,8 +388,8 @@ class WatchPage final:public QScrollArea {
         const QStringList help={
             L("Choose USB for the tablet. Add the drawing display for picture problems, or track the display alone.",
               "اختار USB لمتابعة التابلت. لو المشكلة في الصورة اختار شاشة الرسم كمان أو راقب الشاشة لوحدها."),
-            L("Start with 5 minutes. Choose a longer period if the fault takes time. Start the watch and use your tablet normally.",
-              "ابدأ بخمس دقايق أو اختار مدة أطول لو المشكلة بتتأخر. اضغط ابدأ المتابعة واستخدم التابلت عادي."),
+            L("Choose 5 minutes for a short trial or 15 minutes for an intermittent fault. Press Start watch and use your tablet normally.",
+              "اختار ٥ دقايق للتجربة أو ١٥ دقيقة لو العطل بيظهر كل شوية. اضغط ابدأ المتابعة واستخدم التابلت عادي."),
             setup?L("Use Practice mark below. During the watch, choose what stopped and mark it as soon as you notice it.",
                     "جرّب «تجربة التسجيل» تحت. أثناء المتابعة اختار اللي وقّف وسجّله أول ما يحصل."):
                   L("Keep using your tablet. If it freezes, choose the symptom and click Mark now before changing the cable.",
@@ -398,7 +398,7 @@ class WatchPage final:public QScrollArea {
                          "لما يرجع يشتغل اختار رجوع الاستجابة وسجّله. تقدر تسجّل أي مشكلة تانية لحد نهاية الوقت."):
                       L("Compare your marks with USB and display events. A mark alone does not mean the device disconnected.",
                         "قارن ملاحظاتك بتوقيت فصل USB أو الشاشة. تسجيل العَرَض لوحده ما يثبتش إن الجهاز فصل.")};
-        guideTitle->setText((setup?n(step+1)+" / 4   ":S())+titles.at(step));
+        guideTitle->setText((setup?L("Guide ","شرح ")+n(step+1)+L(" of 4   "," من ٤   "):S())+titles.at(step));
         guideText->setText(help.at(step));
         sketch->change(ConnectionSketch::Scene(int(ConnectionSketch::Pick)+step));
         back->setVisible(setup);forward->setVisible(setup);
@@ -609,7 +609,6 @@ public:
                                "QListWidget::item{padding:5px 8px;}");
         entries->setSelectionMode(QAbstractItemView::NoSelection);
         entries->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-        v->addWidget(entries,1);
         auto actions=row(v);
         primary=btn("",[this]{toggle();},"watchStart");
         primary->setStyleSheet("QPushButton#watchStart{background:#5059b9;color:white;border:0;border-radius:8px;padding:0 14px;}");
@@ -619,6 +618,7 @@ public:
         });actions->addWidget(folder);
         save=btn(L("Save copy","حفظ نسخة"),[this]{saveAs();});actions->addWidget(save);
         feedback=paragraph("");feedback->hide();v->addWidget(feedback);
+        v->addWidget(entries,1);
         journal=paragraph("",12);v->addWidget(journal);
         auto limits=paragraph(L("Once per second we check Windows presence. Brief drops may be missed. Mark a black or frozen screen or an unresponsive pen yourself. The monitor cannot see the image.",
                                 "بنتابع ظهور الجهاز والشاشة في ويندوز كل ثانية. ممكن يفوتنا فصل سريع. سجّل اسوداد الشاشة أو تعليق الصورة أو القلم يدويًا. البرنامج ما بيشوفش الصورة المعروضة."),12);
@@ -645,7 +645,7 @@ public:
         if(s.running){
             pendingDevice=gone&&!candidate.isEmpty()&&candidate!=s.usbKey?candidate:S();
         }else if(!s.usbKey.isEmpty()&&!candidate.isEmpty()&&candidate!=s.usbKey&&
-                 (gone||changed)&&!s.presentAtStart.contains(candidate)){
+                 ((gone&&!s.presentAtStart.contains(candidate))||(changed&&!gone))){
             useNewDevice(candidate);
         }
         QSignalBlocker durationLock(duration);duration->setCurrentIndex(duration->findData(s.minutes));
