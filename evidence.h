@@ -60,9 +60,7 @@ struct Map {
     double x=0,y=0;
     void stop(){last=-1;}
     void feed(double u,double v,uint t,double force,int gap){
-        // A pen switch report may have pressure but no coordinates. Neither
-        // the eraser count nor the pressure statistics require a position.
-        if(task!=PenKeys&&!(u>=0&&u<=1&&v>=0&&v<=1)){stop();return;}
+        if(!(u>=0&&u<=1&&v>=0&&v<=1)){stop();return;}
         int index=qMin(rows-1,int(v*rows))*columns+qMin(columns-1,int(u*columns));
         Cell &c=cells[index];
         if(last<0)++seq;
@@ -233,7 +231,9 @@ struct Evidence {
             }
             source=type;low=e.minimum;high=e.maximum;
         }
-        if(!(u>=0&&u<=1&&v>=0&&v<=1)){stop();return;}
+        // A pen switch report may have pressure but no coordinates. Neither
+        // the eraser count nor the pressure statistics require a position.
+        if(task!=PenKeys&&!(u>=0&&u<=1&&v>=0&&v<=1)){stop();return;}
         if(e.contact&&ok){
             if(e.eraser&&!e.eraseModeOnly&&!e.side&&!e.side2&&!e.side3)rubber.add(e.value);
             else if(!e.eraser){
