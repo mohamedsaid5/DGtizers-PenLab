@@ -1,0 +1,35 @@
+name: PenLab 1.5 Windows and Qt checks
+on:
+  push:
+    branches: ['build/penlab-1.5.0']
+permissions:
+  contents: read
+concurrency:
+  group: penlab-150-build
+  cancel-in-progress: true
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    container: debian:13
+    timeout-minutes: 24
+    steps:
+      - name: Install Qt testing tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends git ca-certificates build-essential qtbase5-dev qtbase5-dev-tools python3 python3-pil fonts-dejavu-core
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Replay the guided workflow and capture example screens
+        shell: bash
+        run: |
+          mkdir -p /tmp/shots
+          source linuxenv.sh
+          qtlinux -DDRIVER_CHECK tests/release140.cpp sensor.cpp driver.cpp qt-original/v18_visuals.cpp qt-original/v18_test_page.cpp -o /tmp/proof
+          LAB_SHOTS=/tmp/shots timeout 90 /tmp/proof
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Guide-images
+          path: /tmp/shots/v140-*.png
+          retention-days: 2

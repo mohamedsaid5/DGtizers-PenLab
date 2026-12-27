@@ -9,7 +9,7 @@ void fillTasks() {
         tasks->item(i)->setHidden(!showTask(i));
         tasks->item(i)->setToolTip(taskName(i)+"   •   "+taskHint(i));
     }
-    if(!extra && !basicTask(now().task)) now().changeTask(Pressure);
+    if(now().probe.trial.id<0 && !extra && !basicTask(now().task)) now().changeTask(Pressure);
     if(now().profile&&!showTask(now().task)){int first=visibleIndex(0,1);if(first>=0)now().changeTask(first);}
     tasks->setCurrentRow(now().task);
 }
@@ -171,7 +171,7 @@ void testsPage() {
     initCoach(sideCol);
     initSketch();
     trialTools();
-    profilePicker=combo();profilePicker->addItems(profileNames());profilePicker->setAccessibleName(L("Test profiles","أنظمة الفحص"));
+    profilePicker=combo();profilePicker->addItems(profileNames());profilePicker->addItem(L("Advanced tests","اختبارات متقدمة"));profilePicker->setAccessibleName(L("Test profiles","أنظمة الفحص"));
     profilePicker->setMinimumWidth(1);profilePicker->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
     static_cast<QVBoxLayout*>(rail->layout())->insertWidget(0,profilePicker);
     connect(profilePicker,QOverload<int>::of(&QComboBox::activated),profilePicker,[this](int index){chooseProfile(index);});
@@ -212,7 +212,7 @@ void fitPanels() {
     int panelW=usable>=1050?194:usable>=940?175:usable>=800?158:146;
     rail->setFixedWidth(panelW);
     auto rows=extra?Count:6;
-    railFoot->setVisible(!extra&&height()>=674);
+    railFoot->setVisible(now().probe.trial.id<0&&!extra&&height()>=674);
     int h=qBound(29,(height()-225)/rows,extra?38:43);
     if(tasks->item(0)->sizeHint().height()!=h)
         for(int i=0;i<Count;++i) tasks->item(i)->setSizeHint({110,h});

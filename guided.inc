@@ -53,6 +53,7 @@ void validateObservation(bool ok) {
     refreshMetrics();
 }
 void switchSet(bool all) {
+    now().probe.finish();
     now().profile=0;
     pref.setValue("showAll",all);
     if(settingsAll){QSignalBlocker b(settingsAll);settingsAll->setChecked(all);}
@@ -81,6 +82,7 @@ void initGuide(QPushButton *clear,QPushButton *result,QPushButton *fullButton) {
     };
     basicSwitch=addSwitch(false);allSwitch=addSwitch(true);
     railCol->addLayout(modes);
+    makeAdvanced(railCol);
     tasks->setItemDelegate(new TestRows(tasks));
     tasks->setMouseTracking(true);
     tasks->setStyleSheet("QListWidget#tasks{background:transparent;border:none;padding:0;}QScrollBar:vertical{width:7px;margin:0;}");
@@ -204,7 +206,7 @@ void updateGuide(const Model&m, S tip) {
             item->setData(Qt::AccessibleDescriptionRole,taskHint(i)+"  "+n(value)+"%");
         }
     }
-    railFoot->setVisible(!extra && height()>=674);
+    railFoot->setVisible(a.probe.trial.id<0&&!extra && height()>=674);
     if(!extra){
         railTitle->setText(L("Basics   ","الأساسيات   ")+fraction(recorded,total));
         railBar->setRange(0,qMax(1,total));railBar->setValue(recorded);
@@ -213,6 +215,7 @@ void updateGuide(const Model&m, S tip) {
     }
     counter->setText(!a.id.isEmpty()?fraction(recorded,total)+"  "+L("recorded","تم تسجيلها"):"");
     const bool extended=working&&a.probe.trial.id>=0;
+    if(a.probe.trial.id>=0)syncExercises();
     bar->setValue(extended?a.probe.trial.pct():pct);
     bar->setVisible(working&&relevant);bar->setAccessibleName(taskName(a.task));
     guidance.tryAgain->setVisible(working && relevant);
@@ -255,10 +258,14 @@ void updateGuide(const Model&m, S tip) {
     else if(working&&!complete)status=(pct?n(pct)+L("% of step","٪ من الخطوة"):L("Ready for input","في انتظار الإشارة"));
     const auto &trial=a.probe.trial;
     if(extended)status=trial.alerts?L("Review observations","راجع الملاحظات"):trial.complete()?L("Recorded","تم الرصد"):L("Exercise in progress","التجربة شغّالة");
-    if(working&&a.task==Controls&&relevant){
+    if(!extended&&working&&a.task==Controls&&relevant){
         if(a.panel.testing)status=a.panel.instruction();
         else if(a.controlsPassed(m))status=L("Function passed","الاستجابة سليمة");
     }
+    if(!extended&&a.task==Controls&&!a.operatorMarks.isEmpty())
+        status=a.operatorMarks.values().contains(-1)?L("Manual fault recorded","عطل مسجّل يدويًا"):
+               a.controlsPassed(m)?L("Hardware passed · manual notes","استجابة مؤكدة وتأكيد يدوي"):
+                                  L("Manual only · review signals","تأكيد يدوي · راجع الإشارات");
     verdict->setText(status);
     auto verdictTone=extended?(trial.alerts?alert():trial.complete()?successInk():muted()):issue?alert():complete?successInk():muted();
     if(verdict->property("tone").toString()!=verdictTone){
@@ -607,6 +614,7 @@ void initCoach(QVBoxLayout *sc) {
     for(QWidget *w:{static_cast<QWidget*>(density),static_cast<QWidget*>(coachVisual),previewTools,
                     static_cast<QWidget*>(directions),static_cast<QWidget*>(tryPen)})
         sc->insertWidget(sc->indexOf(instruction),w);
+    createManual(sc);
     // Extra height belongs below the panel, never between live readings.
     sc->addStretch(1);
 }
@@ -640,6 +648,7 @@ void updateCoach(const Session &a,const Model &m){
     guideStatus();
     const bool trialActive=a.probe.trial.id>=0;
     const bool drawing=a.task==Draw&&!trialActive;
+    updateManual(a,m);
     gridTools[0]->setVisible(drawing);
     gridTools[0]->setEnabled(drawing&&a.running&&!a.strokes.isEmpty());
     gridTools[1]->setVisible(!trialActive&&(drawing||a.task==Coverage));

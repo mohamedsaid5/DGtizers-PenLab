@@ -5,7 +5,7 @@ from tempfile import NamedTemporaryFile
 from zipfile import ZipFile, ZIP_DEFLATED
 import sys
 root=Path(__file__).resolve().parents[1]
-dest=Path(sys.argv[1]) if len(sys.argv)>1 else root/'dist'/'PenLab-1.4.0-Beta-Source.zip'
+dest=Path(sys.argv[1]) if len(sys.argv)>1 else root/'dist'/'PenLab-1.5.0-Beta-Source.zip'
 dest.parent.mkdir(exist_ok=True,parents=True)
 # Use the checked-in source inventory even when rebuilding from an extracted
 # source ZIP without Git. Exclude private notes and scratch files by default.
