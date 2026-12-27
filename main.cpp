@@ -177,6 +177,7 @@ static void info(QWidget *w, S s) {
 #include "usb_check.h"
 #include "display_guide.h"
 #include "coach.h"
+#include "guided_steps.h"
 #include "driver_hints.h"
 #include "shortcut_guard.h"
 #include "readouts.h"
@@ -190,7 +191,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
     bool needsUsbReview(const Session &a,const S &key) const {
         if(!usb.belongsTo(key) || usb.revision<=a.usbRevisionAtReset)return false;
         for(const auto &trial:usb.runs)
-            if(trial.result!=usbcheck::Result::stable)return true;
+            if(trial.result!=usbcheck::Result::stable||trial.stream.gapCount)return true;
         return false;
     }
     S monitoredPanel,usbInput;
@@ -477,6 +478,11 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         panelCol->addStretch();
         panelCol->addWidget(nav[5]);panelCol->addWidget(foldButton);
         divide();foot=label("DGtizers    ·    1.4.0 Beta",11,"#aaaab8");
+        foot->setTextFormat(Qt::RichText);
+        foot->setText("<a style='color:#c3ccff;text-decoration:none' href='https://github.com/mohamedsaid5'>Developed by Glitch</a>");
+        foot->setOpenExternalLinks(true);
+        foot->setAccessibleName("Developed by Glitch · GitHub");
+        foot->setToolTip("github.com/mohamedsaid5");
         foot->setAlignment(Qt::AlignCenter);
         panelCol->addWidget(foot);
         foldSidebar(fold);
@@ -972,7 +978,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         auto m = model();
         detailsArea->setVisible(detailsOpen);
         route->setVisible(detailsOpen);
-        metricsButton->setText(gridTools[0]->text().isEmpty()?S():detailsOpen?L("Pressure","الضغط"):L("Metrics","القياسات"));
+        metricsButton->setText(gridTools[0]->text().isEmpty()?S():detailsOpen?L("Back","رجوع"):L("Metrics","القياسات"));
         state->setVisible(!a.running || detailsOpen || (savedClock.isValid() && savedClock.elapsed()<3300));
         if(detailsOpen){
             QBitArray bits(48);
@@ -1112,7 +1118,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             return false;
         auto input = engine.events(msg);
         if (wt) {
-            input.erase(std::remove_if(input.begin(), input.end(), [](const Event &e) { return e.pen; }),
+            input.erase(std::remove_if(input.begin(), input.end(), [](const Event &e) { return e.pen&&!e.penButtonsOnly; }),
                         input.end());
             auto packets = wintab.events(msg);
             input.insert(input.end(), packets.begin(), packets.end());

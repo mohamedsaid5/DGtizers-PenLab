@@ -30,5 +30,60 @@ int main(int argc,char **argv){
     side.side2=false;side.eraser=true;a.record(side,-1,-1,false);
     e.side=false;a.record(e,.2,.3,true);
     assert(a.eraser&&!a.tipSeen&&a.probe.rubber.count==1);
+    assert(s.readable().contains("8111 ms")&&s.readable().contains("95 ms"));
+    Lab l;l.rescan.stop();l.resize(1366,812);l.show();l.activateWindow();
+    auto flush=[](){for(int i=0;i<5;i++)qApp->processEvents();};
+    auto snap=[&](S name){
+        flush();auto path=qEnvironmentVariable("LAB_SHOTS");
+        if(!path.isEmpty())assert(l.grab().save(path+"/v140-"+name+".png"));
+    };
+    Device d;d.key=L"XPP";d.name=L"XP-Pen Star G960S Plus";d.vidpid=L"28BD:0918";
+    d.pen=d.usb=d.direct=d.ink=d.candidate=true;
+    l.devices["XPP"]=d;l.populate();flush();
+    l.allSwitch->click();l.selectTask(PenKeys);l.start->click();flush();
+    auto &session=l.now();
+    assert(l.howTo->text().contains("On")&&session.running);
+    l.howTo->click();flush();assert(l.howTo->text().contains("Off")&&session.running);
+    l.howTo->click();flush();assert(l.howTo->isChecked());
+    snap("pen");
+    for(int i=0;i<inspection::Exercises;++i){
+        assert(!inspection::prepare(i).isEmpty());
+        if(!l.exerciseAvailable(i,l.model()))continue;
+        l.launch(inspection::target(i),i);flush();
+        assert(session.probe.trial.id==i&&l.trialRow->isVisible()&&!l.trialAction->text().isEmpty());
+        if(i==inspection::Fast)snap("speed");
+        l.advanceStep();flush();assert(l.page==7&&l.diagnosticTab==3);
+    }
+    l.launch(Draw);flush();
+    Event stroke;stroke.pen=stroke.contact=true;stroke.maximum=8191;
+    for(int i=0;i<601;i++){
+        double t=i/600.;stroke.value=300+int(7500*std::sin(3.14159265*t));stroke.time=i*6+100;
+        session.record(stroke,.07+.86*t,.5-.24*std::sin(18*t),false);
+    }
+    l.refreshMetrics();snap("drawing");
+    l.pref.setValue("ar",true);l.pref.setValue("dark",true);l.rebuild();flush();
+    assert(l.howTo->text().contains("شغّال"));
+    l.go(4);snap("status");
+    l.launch(Coverage);flush();session.gridMode=0;
+    for(int i=0;i<48;++i)session.cells.insert(i);
+    for(int i=0;i<12;++i)session.physicalCells[0].insert(i+16);
+    l.openDiagnostics(0);snap("coverage");
+    auto g=l.diagnosticBody->findChild<QWidget*>("drawing-grid");
+    assert(g&&static_cast<inspection::MapWidget*>(g)->grid.cells.size()==48);
+    assert(l.diagnosticBody->findChild<QWidget*>("physical-grid"));
+    l.openDiagnostics(3);snap("advanced");
+    l.usb.read=[](){return Snapshot{true,{L"XPP"}};};l.go(6);flush();
+    l.usbPage->findChild<QPushButton*>("primary")->click();l.usb.timer.stop();
+    if(l.usb.running()){
+        for(int t=250;t<=11500;t+=250){
+            l.usb.sampleAt(t,Snapshot{true,{L"XPP"}});
+            for(int j=0;j<25;j++)l.usb.runs.back().stream.receive(t+j*10,t+j*10,true);
+        }
+        l.usbPage->sync();snap("usb");l.usb.stop();
+    }
+    l.go(2);flush();
+    if(l.gallery)for(int t=0;t<=16;t++){
+        auto bar=l.gallery->verticalScrollBar();bar->setValue(t*bar->maximum()/16);flush();
+    }
     qInfo()<<"PASS passive control routing, eraser fusion, sub-poll USB and timed data gaps";
 }

@@ -221,6 +221,31 @@ struct UsbCheckState {
                    {"limits",L("Presence and pen timing only. Brief drops may be missed. Pauses can be voluntary. Movement is prompted, not measured.",
                                "الحركة حسب التعليمات. ممكن تفوت انقطاعات قصيرة أو تظهر فجوات لو وقفت الرسم. القياس مش كهربائي.")}};
     }
+    S readable() const {
+        const auto o=report();
+        QStringList lines={"PenLab  •  USB",labelText,conclusion(),"",summary(o)};
+        for(auto v:o["trials"].toArray()){
+            auto t=v.toObject();
+            lines<<""<<stageName(t["stage"].toInt())+"   "+t["date"].toString()+"   "+t["vidPid"].toString();
+            lines<<L("Pen samples   ","عينات القلم   ")+n(t["penSamples"].toInt())+
+                L("   •   Gap threshold   ","   •   حد الفجوة   ")+n(t["gapThresholdMs"].toInt())+" ms";
+            if(!t["penEvidence"].toBool())lines<<L("Incomplete pen data. Draw through all four steps with the test focused.","عيّنات القلم ناقصة. ارسم في كل المراحل وخلي الاختبار مفتوح قدّامك.");
+            if(!t["pnpNotifications"].toBool())lines<<L("Polling only. Short USB interruptions may be missed.","رصد دوري فقط. ممكن تفوت انقطاعات USB سريعة.");
+            for(auto part:t["phases"].toArray()){
+                auto p=part.toObject();int from=p["startMs"].toInt();
+                if(from>=t["elapsedMs"].toInt())break;
+                lines<<n(from/1000)+" – "+n(qMin(from+8000,t["elapsedMs"].toInt())/1000)+" s   "+p["prompt"].toString()+
+                    L("   •   Contact samples ","   •   عينات لمس ")+n(p["contactSamples"].toInt())+
+                    L("   •   Pen gaps ","   •   فجوات القلم ")+n(p["penGaps"].toInt())+
+                    L("   •   USB drops ","   •   فصل USB ")+n(p["usbDrops"].toInt());
+            }
+            for(auto ev:t["events"].toArray()){
+                auto c=ev.toObject();lines<<n(c["ms"].toInt())+" ms   "+(c["present"].toBool()?L("USB returned","الـUSB رجع"):L("USB lost","الـUSB فصل"));
+            }
+        }
+        lines<<""<<o["limits"].toString();
+        return lines.join("\r\n");
+    }
     static S summary(const Obj &o) {
         QStringList notes;
         for (auto v:o["trials"].toArray()) {
@@ -377,13 +402,22 @@ class UsbCheckPage final : public QWidget {
         feedback->setText(text);feedback->setVisible(!text.isEmpty());
     }
     void saveReport() {
+        S format;
         auto name=QFileDialog::getSaveFileName(this,L("Save USB observations","حفظ نتيجة اختبار USB"),
-              "PenLab-USB-"+QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss")+".json",
-              "JSON (*.json)");
-        if (name.isEmpty()) return;
-        if (!name.endsWith(".json",Qt::CaseInsensitive)) name+=".json";
-        showNote(put(name,s.report())?L("Report saved","تم حفظ التقرير"):
-                                      L("Could not save. Choose another folder.","تعذر الحفظ. اختار مجلد تاني."));
+              "PenLab-USB-"+QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss"),
+              L("Text report (*.txt);;JSON (*.json)","تقرير نصي (*.txt);;JSON (*.json)"),&format);
+        if(name.isEmpty())return;
+        bool ok=false;
+        if(name.endsWith(".json",Qt::CaseInsensitive)||(!name.endsWith(".txt",Qt::CaseInsensitive)&&format.contains("*.json"))){
+            if(!name.endsWith(".json",Qt::CaseInsensitive))name+=".json";
+            ok=put(name,s.report());
+        }else{
+            if(!name.endsWith(".txt",Qt::CaseInsensitive))name+=".txt";
+            QSaveFile f(name);
+            const auto data=QByteArray::fromHex("efbbbf")+s.readable().toUtf8();
+            ok=f.open(QIODevice::WriteOnly)&&f.write(data)==data.size()&&f.commit();
+        }
+        showNote(ok?L("Report saved","تم حفظ التقرير"):L("Could not save. Choose another folder.","تعذر الحفظ. اختار مجلد تاني."));
     }
     void edit(int index) {
         s.stage=index;s.configuring=true;trace->lesson=0;
@@ -580,7 +614,7 @@ public:
             edit(0);
         });
         actions->addWidget(clear);
-        save=btn(L("Save JSON","حفظ JSON"),[this]{saveReport();});
+        save=btn(L("Save report","حفظ التقرير"),[this]{saveReport();});
         ui::adorn(save,ui::Disk,ink(),16);actions->addWidget(save);
         feedback=para(13,muted(),600);v->addWidget(feedback);feedback->hide();
         auto limits=para(12,muted());

@@ -54,8 +54,8 @@ void testsPage() {
     tips=blank(12,muted());
     auto photo=btn("",[this]{selectTask(Photo);});
     auto clear=btn("",[this]{
-        if(now().task==Draw || now().task==Coverage) now().restartTask();
-        else now().changeTask(now().task);
+        if(now().task!=Draw || !now().running)return;
+        now().restartTask();
         canvas->invalidate();refreshMetrics();
     });
     again=btn("",[this]{
@@ -208,7 +208,7 @@ void fitPanels() {
     // Match the original widths whenever space allows, keep the canvas usable on smaller monitors.
     int usable=width()-side->width();
     usbShortcut->setVisible(usable>=785);
-    howTo->setText(usable>=820?L("How to test","طريقة الفحص"):L("Guide","الشرح"));
+    guideStatus();
     int panelW=usable>=1050?194:usable>=940?175:usable>=800?158:146;
     rail->setFixedWidth(panelW);
     auto rows=extra?Count:6;
@@ -222,7 +222,7 @@ void fitPanels() {
         auto b=gridTools[i];
         if(i!=2)b->setText(compact?"":b->property("caption").toString());
     }
-    metricsButton->setText(compact?S():detailsOpen?L("Pressure","الضغط"):L("Metrics","القياسات"));
+    metricsButton->setText(compact?S():detailsOpen?L("Back","رجوع"):L("Metrics","القياسات"));
     guideWidget->setFixedHeight(mid<370?70:mid<500?60:52);
     const int pad=width()<1110?10:15;
     body->setContentsMargins(pad,14,pad,12);

@@ -169,6 +169,14 @@ void optionsPage(){
     toggle("autoRecovery",L("Recovery drafts","مسودات الاسترجاع"),L("Keep a local checkpoint for unsaved sessions.","حفظ مسودة محلية للفحص غير المحفوظ."),true);
     step("recoverySeconds",L("Autosave interval","تكرار الحفظ"),L("Time between recovery checkpoints.","الوقت بين مسودات الاسترجاع."),15,600,60," s");
     toggle("backupReports",L("Report backups","نسخ احتياطي للتقارير"),L("Save an additional local copy for each numeric report ID.","حفظ نسخة محلية إضافية لكل تقرير برقم فحص."),true);
+    add(4,L("About PenLab","عن البرنامج"),"PenLab 1.4.0 Beta   •   Windows x64");
+    section->addWidget(label("Developed by Glitch",18,ink(),600));
+    section->addWidget(btn("github.com/mohamedsaid5  ↗",[]{
+        QDesktopServices::openUrl(QUrl("https://github.com/mohamedsaid5"));
+    }),0,Qt::AlignLeading);
+    section->addWidget(btn(L("Source & releases  ↗","السورس والإصدارات  ↗"),[]{
+        QDesktopServices::openUrl(QUrl("https://github.com/mohamedsaid5/DGtizers-PenLab"));
+    }),0,Qt::AlignLeading);
     links->addStretch();
     auto note=label(L("Changes take effect after Apply.","اضغط تطبيق لتفعيل التعديلات."),12,muted());fix(note);note->setWordWrap(true);
     auto fields=[=]{

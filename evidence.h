@@ -241,7 +241,7 @@ struct Evidence {
         }
         if(e.contact&&!e.eraser&&(task==Coverage||task==Dropouts||task==Draw)){
             if(tablet){window.stop();surface.feed(u,v,e.time,p,gap);}
-            else if(e.x>=0&&e.x<=1&&e.y>=0&&e.y<=1){window.stop();surface.feed(e.x,e.y,e.time,p,gap);}
+            else if(e.x>=0&&e.x<=1&&e.y>=0&&e.y<=1){window.feed(u,v,e.time,p,gap);surface.feed(e.x,e.y,e.time,p,gap);}
             else{surface.stop();window.feed(u,v,e.time,p,gap);}
         }else {surface.stop();window.stop();}
         if(trial.id>=0&&target(trial.id)==task){

@@ -53,6 +53,19 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - name: Replay the guided workflow and capture example screens
+        shell: bash
+        run: |
+          mkdir -p /tmp/shots
+          source linuxenv.sh
+          qtlinux -DDRIVER_CHECK tests/release140.cpp sensor.cpp driver.cpp qt-original/v18_visuals.cpp qt-original/v18_test_page.cpp -o /tmp/proof
+          LAB_SHOTS=/tmp/shots timeout 90 /tmp/proof
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Guide-images
+          path: /tmp/shots/v140-*.png
+          retention-days: 2
       - name: Run Qt offscreen suite
         shell: bash
         run: |

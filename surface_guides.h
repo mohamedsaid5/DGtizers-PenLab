@@ -319,7 +319,7 @@ struct SurfaceGuides {
         dot(line.currentPosition(),3.5,accent);
     }
     bool penLive(int k) const {
-        return k==0 ? a.contact&&!a.rub : k==4 ? a.rub : a.liveSide(k);
+        return k==0 ? a.nibLive() : k==4 ? a.rub : a.liveSide(k);
     }
     // The shape is deliberately schematic. Never put guessed coordinates on
     // a device photo, or draw a missing switch solely because the driver is quiet.
