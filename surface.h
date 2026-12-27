@@ -183,6 +183,19 @@ class Surface : public QWidget {
                 pulse(pt,!a.panel.testing&&trusted&&(flash||(!dial&&a.down.contains(dataId))),
                       !a.panel.testing&&trusted&&(dial?a.dir.value(dataId)==3:a.up.contains(dataId)),
                       m.position()?n(i+1):"·",trusted?a.spin.value(dataId)*.35*(rawId<0?-1:1):0.,dial);
+                if(!a.panel.testing&&a.task==Controls&&a.probe.trial.id<0&&m.position()&&!a.ambig){
+                    // Segmented outer rings distinguish human observations
+                    // from the filled circles driven by HID events.
+                    const auto manual=[&](int control,int start,int span){
+                        const int mark=a.operatorMarks.value(control);
+                        if(!mark&&a.operatorFocus!=control)return;
+                        auto color=QColor(mark<0?"#f0646b":mark>0?"#25c6a0":"#a59aff");
+                        const double rad=qBound(4.,r.width()*.012,11.)*(dial?2.2:1)+4;
+                        p.save();p.setBrush(Qt::NoBrush);p.setPen(QPen(color,2.3,Qt::DashLine));
+                        p.drawArc(QRectF(pt-QPointF(rad,rad),QSizeF(2*rad,2*rad)),16*start,16*span);p.restore();
+                    };
+                    manual(point,0,dial?176:360);if(dial)manual(point+100,180,176);
+                }
                 if(prompt||inferred){
                     p.save();p.setBrush(Qt::NoBrush);
                     const double radius=qBound(4.,r.width()*.012,11.)*(dial?2.2:1)+4;

@@ -14,7 +14,10 @@ public:
         captions=QStringList{L("Peak","أعلى ضغط"),L("Rate","المعدل"),L("Samples","العينات"),L("Gaps","الفجوات")};
         values=QStringList{s.peak<0?na():n(s.peak),s.rate()>0?n(s.rate())+" Hz":na(),n(s.samples),n(s.gaps)};
         trend=s.task==Curve?s.curveTrace:s.curve;
-        if(s.task==Coverage){
+        if(s.probe.trial.id==inspection::Edge){
+            captions[0]=L("Edges","الحواف");
+            values[0]=n(s.probe.trial.value)+"/4";
+        }else if(s.task==Coverage){
             captions[0]=L("Cells","الخانات");
             values[0]=n(s.gridHits().size())+"/"+n(s.gridCols()*s.gridRows());
         }else if(s.task==Tilt){

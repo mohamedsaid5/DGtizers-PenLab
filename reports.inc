@@ -241,6 +241,10 @@ Obj snapshotFor(const S &key) {
         o["coverageBitmap"]=bitmap;
     }
     o["curve"] = curve;
+    Arr marks;
+    for(auto i=a.operatorMarks.cbegin();i!=a.operatorMarks.cend();++i)
+        marks<<Obj{{"id",i.key()},{"status",i.value()>0?"works":"fault"},{"source","operator"}};
+    o["manualControls"]=marks;
     o["keys"] = buttons;
     o["dials"] = dials;
     return o;
@@ -440,6 +444,17 @@ S formatReport(Obj o,bool print=false,bool includeSteps=true) {
             item(L("Last hardware ID","آخر إشارة مؤكدة"),f("lastHardware"));
     }
     if(o["sdkTransitions"].toInt()>0)item(L("XPPen SDK · transitions","XPPen SDK · ضغط ورفع"),f("sdkTransitions"));
+    if(!o["manualControls"].toArray().isEmpty()){
+        QStringList good,bad;
+        for(auto v:o["manualControls"].toArray()){
+            const auto mark=v.toObject();const int id=mark["id"].toInt();
+            if(id<1||id>216)continue;
+            if(mark["status"]=="fault")bad<<controlCaption(id);
+            else if(mark["status"]=="works")good<<controlCaption(id);
+        }
+        if(!good.isEmpty())item(L("Manual · works","سليم بتأكيد يدوي"),good.join("  ·  "));
+        if(!bad.isEmpty())item(L("Manual · fault","عطل بتأكيد يدوي"),bad.join("  ·  "));
+    }
     if(o["unplaced"].toInt()>0)item(L("Signals without a confirmed location","إشارات بدون مكان مؤكد"),f("unplaced"));
     if(!o["metrics"].toString().isEmpty())b+="<p>"+escape(o["metrics"].toString()).replace("\n","<br>")+"</p>";
 

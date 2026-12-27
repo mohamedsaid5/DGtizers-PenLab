@@ -467,6 +467,8 @@ struct Session {
         }
         return m;
     }
+    QMap<int,int> operatorMarks;
+    int operatorFocus=1;
     bool manual = false, ambig = false, running = false, dirty = false, direct = false;
     S id, source, note, serial, lastSignal;
     bool lastSignalMapped = false;
@@ -775,6 +777,7 @@ struct Session {
             break;
         case Photo: photoReviewed = false; break;
         case Controls:
+            operatorMarks.clear();operatorFocus=1;
             panel.reset();echo={};
             probe.clearButtons();sdkDecoder={};sdkOwn=hidOwn=false;sdkTransitions=0;
             verifiedLayout = -1;
@@ -955,7 +958,7 @@ struct Session {
             probe.input(logical,u,v,raw,task,continuity);
         }else probe.input(e,u,v,raw,task,continuity);
         if(task==Dropouts)continuity.feed(e,u,v,raw);
-        if (task == Coverage && e.contact && validPoint) {
+        if (task == Coverage && probe.trial.id<0 && e.contact && validPoint) {
             if(coverageSource<0 && priorSource>=0 && priorSource!=int(raw)){
                 oldMissing.clear();priorFine.clear();priorMedium.clear();
             }
@@ -1006,7 +1009,7 @@ struct Session {
                 if (first < 0 && current > low)
                     first = current;
             }
-            if (task == Pressure && !zero&&!e.eraser) {
+            if (task == Pressure && probe.trial.id<0 && !zero&&!e.eraser) {
                 if (e.contact) {
                     if (!contact || !validPoint) {
                         light = rose = lifted = false;
@@ -1028,7 +1031,7 @@ struct Session {
                     }
                 }
             }
-            if (task == Curve && !e.eraser && validPoint && (e.contact || contact)) {
+            if (task == Curve && probe.trial.id<0 && !e.eraser && validPoint && (e.contact || contact)) {
                 if (e.contact && current > low) {
                     if (curveValues.size() < 10) curveValues.insert(current);
                     curveLow = qMin(curveLow, pressure);
@@ -1080,7 +1083,7 @@ struct Session {
             delay = qMax(delay, diff);
             elapsed += diff;
             intervals++;
-            if (task == Rate) {
+            if (task == Rate && probe.trial.id<0) {
                 rateElapsed += diff;
                 rateIntervals++;
                 if (diff > 45) ++rateGaps;
@@ -1105,7 +1108,7 @@ struct Session {
             jy += dy / jitterN;
             jm += dx * (u - jx) + dy * (v - jy);
         }
-        if (task == Diagonal || task == Horizontal) {
+        if (probe.trial.id<0 && (task == Diagonal || task == Horizontal)) {
             int i = task == Diagonal;
             if (!lineDone(i)) {
                 if (!lineActive) clearLine(i);
@@ -1124,7 +1127,7 @@ struct Session {
             if (hypot(u - p.x(), v - p.y()) < .04)
                 ++parallax;
         }
-        if (task == Coverage) {
+        if (task == Coverage && probe.trial.id<0) {
             // Only actual samples count. A skipped region stays visible even if the ink segment crosses it.
             {
                 double a = u, b = v;
@@ -1290,8 +1293,9 @@ struct Session {
         return m.fieldVerified()?L("Catalog verified","مؤكد بالكتالوج"):panel.state();
     }
     S result(const Model &m, bool usbReview=false) const {
-        if (!note.isEmpty())
+        if (!note.isEmpty() || operatorMarks.values().contains(-1))
             return "FAIL";
+        if(!operatorMarks.isEmpty()&&!controlsPassed(m))return "REVIEW";
         if (palmReviewed && palmStray) return "REVIEW";
         if(probe.surface.repeated||probe.window.repeated||probe.changes||probe.repeatedKeys||probe.invalid||probe.trial.alerts||penMismatch(m))return "REVIEW";
         for(const auto &t:probe.runs)if(t["alerts"].toInt())return "REVIEW";

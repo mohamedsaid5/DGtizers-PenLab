@@ -35,7 +35,7 @@ inline S meaning(int i,bool flagged){
     }
 }
 inline S progressText(const Trial &t){
-    return t.goal==5000?num(t.value/1000.,1)+" / 5 s":n(qMin(t.value,t.goal))+" / "+n(t.goal);
+    return QChar(0x2066)+(t.goal==5000?num(t.value/1000.,1)+" / 5 s":n(qMin(t.value,t.goal))+" / "+n(t.goal))+QChar(0x2069);
 }
 inline QStringList diagnosticSteps(){
     return {

@@ -9,9 +9,11 @@
 3. If the device sends only keyboard shortcuts, **Check shortcuts** provides a temporary preview for distinct shortcut signals. This does not prove the physical key identity. Leaving the check or changing focus clears the preview. Two controls sending the same shortcut cannot be separated reliably.
 4. Open the driver link from the selected device, **Device status**, or **Catalog**. For the 238 built-in entries, 113 links lead to a product or family page, 115 to the manufacturer's download index, and 10 to a support page. Copy the model code when a search is needed. Check the printed revision before installation. After installing the driver yourself, select **Recheck driver** and repeat the test. The provider shown by Windows may be a generic driver even when manufacturer software is installed.
 
+**Manual check** records a technician's observation in the report. Select the key number or dial direction you tested. Choose **Works** or **Fault**, or use the curved arrow to undo it. A fault flags the result. Successful manual observations leave unresolved hardware checks for review. They do not change signal mapping.
+
 The application opens these pages on request. It does not download or launch vendor installers, use a company file share, or invoke PowerShell.
 
-See the [release checks](../tests/QA-1.3.0.md) and the [replay results for each model](../tests/catalog-1.3.0.csv).
+See the [release checks](../tests/QA-1.5.0.md) and the [replay results for each model](../tests/catalog-1.3.0.csv).
 
 See [device evidence and acceptance tests](../OEM.md) for the new Wacom, XP-Pen, Huion, UGEE, VEIKK and DigiDraw changes. On Turing Smart S/M, tap each marked spot in the top strip and lift. The count measures locations only. Check shortcut execution separately.
 
@@ -59,7 +61,7 @@ To reproduce the review album, set PHOTO_SHOTS to a separate directory when runn
 
 ```bash
 PHOTO_SHOTS=/tmp/penlab-photos bash test.sh
-python3 tools/review.py /tmp/penlab-ui /tmp/penlab-photos dist/PenLab-1.4.0-Beta-UI.zip
+python3 tools/review.py /tmp/penlab-ui /tmp/penlab-photos dist/PenLab-1.5.0-Beta-UI.zip
 ```
 
 The tests run native Qt widgets with synthetic USB identities, pen input and saved reports in isolated test directories. They cover four language/theme combinations, all test modes and open selectors. The optional byte comparison with the old executable needs an original binary. No original executable, private reports, workstation preferences or demo input is shipped in the Windows application.

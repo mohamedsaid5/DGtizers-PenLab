@@ -98,7 +98,8 @@ public:
         p->save();
         p->setRenderHint(QPainter::Antialiasing);
         const bool active=opt.state&QStyle::State_Selected, hover=opt.state&QStyle::State_MouseOver;
-        const int step=index.row(), value=index.data(Amount).toInt();
+        const auto custom=index.data(Qt::UserRole+190).toString();
+        const int step=custom.isEmpty()?index.row():inspection::target(index.row()), value=index.data(Amount).toInt();
         const bool applicable=index.data(Usable).toBool(),problem=index.data(Flag).toBool();
         auto row=QRectF(opt.rect).adjusted(2,1,-2,-1);
         p->setPen(Qt::NoPen);
@@ -142,6 +143,15 @@ public:
             if(step==Horizontal)title=L("Horizontal","أفقي");
             if(step==Diagonal)title=L("Diagonal","قطري");
             if(step==Curve)title=L("Curve","المنحنى");
+        }
+        if(!custom.isEmpty()){
+            title=custom;
+            if(QFontMetrics(f).horizontalAdvance(title)>label.width())f.setPixelSize(ar?12:11);
+            if(QFontMetrics(f).horizontalAdvance(title)>label.width()){
+                p->setFont(f);p->setPen(fg);
+                p->drawText(label,Qt::AlignAbsolute|(ar?Qt::AlignRight:Qt::AlignLeft)|Qt::AlignVCenter|Qt::TextWordWrap,title);
+                p->restore();return;
+            }
         }
         p->setFont(f);p->setPen(fg);
         p->drawText(label,Qt::AlignAbsolute|(ar?Qt::AlignRight:Qt::AlignLeft)|Qt::AlignVCenter,

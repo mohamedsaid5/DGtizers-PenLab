@@ -262,6 +262,8 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
     QWidget *otherHead=nullptr;
     bool detailsOpen=false;
 #include "draw_tools.inc"
+#include "manual.inc"
+#include "advanced.inc"
 #include "guided.inc"
     Lab() {
         installStudioFonts();
@@ -269,7 +271,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             usbInput=key;
             routePen();
         };
-        setWindowTitle("PenLab 1.4.0 Beta   •   DGtizers");
+        setWindowTitle("PenLab 1.5.0 Beta   •   DGtizers");
         setWindowIcon(QIcon(assets + "/studio.ico"));
         setObjectName("desk");
         setMinimumSize(820, 568);
@@ -319,7 +321,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         });
         for(int i=0;i<3;++i){
             auto action=new QShortcut(QKeySequence(Qt::Key_1+i),canvas,[this,i]{
-                if(focusMode && now().task==Coverage)density->setCurrentIndex(i);
+                if(focusMode && now().task==Coverage && now().probe.trial.id<0)density->setCurrentIndex(i);
             });
             action->setContext(Qt::WidgetShortcut);
         }
@@ -365,7 +367,22 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
     int tabletCount=0;
     sensor::Diagnostics diagnostics;
     QPushButton *foldButton=nullptr;
-    QLabel *brand=nullptr,*foot=nullptr;
+    QLabel *brand=nullptr;
+    QPushButton *foot=nullptr;
+    static QPushButton *glitchLink(bool sidebar){
+        auto b=btn("Developed by Glitch   ↗",[]{
+            QDesktopServices::openUrl(QUrl("https://github.com/mohamedsaid5"));
+        },"glitchProfile");
+        b->setAccessibleName("Developed by Glitch · GitHub");
+        b->setToolTip(L("Open Glitch on GitHub","افتح حساب Glitch على GitHub")+"   ↗   github.com/mohamedsaid5");
+        b->setLayoutDirection(Qt::LeftToRight);b->setCursor(Qt::PointingHandCursor);
+        b->setFocusPolicy(Qt::StrongFocus);b->setMinimumHeight(sidebar?27:38);
+        b->setStyleSheet("QPushButton#glitchProfile{font-size:"+n(sidebar?12:16)+"px;font-weight:600;text-decoration:underline;"
+            "color:"+(sidebar?S("#b9d8ff"):teal())+";background:transparent;border:1px solid transparent;border-radius:6px;padding:0 2px;}"
+            "QPushButton#glitchProfile:hover,QPushButton#glitchProfile:focus{background:"+(sidebar?S("#303849"):wash())+
+            ";border:1px solid "+(sidebar?S("#99bbff"):teal())+";}");
+        return b;
+    }
     QCheckBox *settingsFold=nullptr;
     bool loaded[8]={};
     // Keep the live canvas, packet stream, all child pages and their focus intact.
@@ -373,7 +390,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         fold=value;
         pref.setValue("fold",fold);
         side->setFixedWidth(fold?62:182);
-        brand->setVisible(!fold);foot->setVisible(!fold);
+        brand->setVisible(!fold);foot->setText(fold?S("↗"):S("Developed by Glitch   ↗"));
         foldButton->setText(fold?S():L("  Collapse","  طي القائمة"));
         const S caption=fold?L("Expand sidebar","فتح القائمة"):L("Collapse sidebar","طي القائمة");
         foldButton->setToolTip(caption);foldButton->setAccessibleName(caption);
@@ -477,13 +494,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         for(int i:{2,3})panelCol->addWidget(nav[i]);
         panelCol->addStretch();
         panelCol->addWidget(nav[5]);panelCol->addWidget(foldButton);
-        divide();foot=label("DGtizers    ·    1.4.0 Beta",11,"#aaaab8");
-        foot->setTextFormat(Qt::RichText);
-        foot->setText("<a style='color:#c3ccff;text-decoration:none' href='https://github.com/mohamedsaid5'>Developed by Glitch</a>");
-        foot->setOpenExternalLinks(true);
-        foot->setAccessibleName("Developed by Glitch · GitHub");
-        foot->setToolTip("github.com/mohamedsaid5");
-        foot->setAlignment(Qt::AlignCenter);
+        divide();foot=glitchLink(true);
         panelCol->addWidget(foot);
         foldSidebar(fold);
         stage = new QWidget;
@@ -755,7 +766,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             if(profilePicker)fillTasks();
         }
         auto &s = now();
-        if(!extra && !basicTask(s.task))s.changeTask(model().remote()?Controls:Pressure);
+        if(s.probe.trial.id<0 && !extra && !basicTask(s.task))s.changeTask(model().remote()?Controls:Pressure);
         routePen();
         QSignalBlocker b(route);
         route->setCurrentIndex(wt ? 2 : s.direct ? 1 : 0);
@@ -832,6 +843,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
     void selectTask(int i) {
         previewIndex=-1;
         if(i<0 || i>=Count)return;
+        now().probe.finish();
         if(now().profile&&!showTask(i)){now().profile=0;fillTasks();}
         if(now().task!=i){
             if(now().task==Controls){
@@ -952,17 +964,18 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         taskTitle->setText(a.probe.trial.id>=0?inspection::name(a.probe.trial.id):a.task==PenKeys ? L("Pen switches","أزرار القلم") : taskName(a.task));
         syncPad();
         {QSignalBlocker b(density); density->setCurrentIndex(a.gridMode);}
-        density->setVisible(a.task==Coverage);
+        density->setVisible(a.task==Coverage&&a.probe.trial.id<0);
+        syncExercises(true);
         if(a.task==Controls && !Session::applicable(Controls,m))
             taskTitle->setText(L("No built-in keys","بدون أزرار مدمجة"));
-        if(live && m.id>=0 && a.running && !a.manual && !a.ambig && Session::applicable(a.task,m)) {
+        if(a.probe.trial.id<0 && live && m.id>=0 && a.running && !a.manual && !a.ambig && Session::applicable(a.task,m)) {
             subtitle->setText(taskTitle->text());
             taskTitle->setText(L("Test guide","خطوات الفحص"));
         }
         redrawTools();
         fitReadout(a.task);
         taskTitle->setWordWrap(true);
-        instruction->setText(taskHint(a.task));
+        instruction->setText(a.probe.trial.id>=0?inspection::lesson(a.probe.trial.id):taskHint(a.task));
         state->setText(awaitingChoice ? L("Select a connected tablet above.","اختار تابلت متصل من القائمة فوق.")
                        : !live        ? L("Connect a tablet with a data cable.", "وصّل التابلت بكابل بيانات.")
                        : devices.value(active).driverProblem ? L("Device setup incomplete. Open Device status.",
@@ -1000,9 +1013,13 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             const auto src=a.source.isEmpty()?L("Waiting for pressure","في انتظار الضغط"):
                 a.source+"    "+n(a.low)+" – "+n(a.max);
             auto message=(a.current<0?na():n(a.current))+"   "+src+"     "+tip;
+            if(a.probe.trial.id>=0){
+                const auto &t=a.probe.trial;
+                message=inspection::name(t.id)+"   "+inspection::progressText(t)+"    "+t.feedback()+L("    Esc to return","    رجوع Esc");
+            }
             mini->setText(mini->fontMetrics().elidedText(message,Qt::ElideRight,qMax(50,canvas->width()-158)));
             mini->adjustSize();
-            mini->setVisible(!a.contact && a.task!=Coverage && a.task!=Parallax && a.task!=Dropouts);
+            mini->setVisible(!a.contact && (a.probe.trial.id>=0 || (a.task!=Coverage && a.task!=Parallax && a.task!=Dropouts)));
         }
         updateGuide(m,tip);
         if(active.isEmpty() && m.id<0 && (awaitingChoice || !lastInterrupted.isEmpty())){

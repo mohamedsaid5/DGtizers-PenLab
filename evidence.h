@@ -273,6 +273,7 @@ struct Evidence {
     }
     void finish(){
         if(trial.id>=0){
+            if(!trial.started&&!trial.key&&!trial.value&&!trial.alerts){trial.begin(-1);return;}
             auto o=trial.json();o["source"]=source;o["range"]=high;runs[trial.id]=o;trial.begin(-1);
         }
     }

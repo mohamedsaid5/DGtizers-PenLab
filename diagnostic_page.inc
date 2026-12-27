@@ -28,31 +28,33 @@ static bool profileTask(const Session &a,const Model &m,int task,bool all){
     return true;
 }
 void chooseProfile(int index){
+    if(index==9){browseExercises();return;}
     if(index<0||index>8)return;
     if(index>5){
         if(index==6)go(1);
         else{go(6);if(!usb.watch.running&&!usb.running())usbPage->pickMode(index==8);}
         QSignalBlocker b(profilePicker);profilePicker->setCurrentIndex(now().profile);return;
     }
-    now().profile=index;
+    now().probe.finish();now().profile=index;
     fillTasks();
     auto first=visibleIndex(0,1);
     if(first>=0&&index)selectTask(first);
     fitPanels();refresh();
 }
-void launch(int task,int trial=-1){
+void launch(int task,int trial=-1,bool startNow=true){
     if(task==-1){go(6);return;}
     if(task==-2){go(4);return;}
     if(!devices.contains(active)||!Session::applicable(task,model()))return;
-    detailsOpen=false;previewIndex=-1;
+    if(trial>=0&&(!exerciseAvailable(trial,model())||trial>=inspection::Exercises))return;
+    detailsOpen=false;previewIndex=-1;panelScroll->verticalScrollBar()->setValue(0);
     go(0);
     if(tasks->item(task)->isHidden()){now().profile=0;switchSet(true);}
     selectTask(task);
-    if(trial<0&&now().probe.trial.id>=0)now().probe.finish();
-    if(!now().running)beginEnd(false);
-    if(!now().running)return;
+    if(startNow&&!now().running)beginEnd(false);
+    if(startNow&&!now().running)return;
     if(trial>=0){
-        auto &s=now();s.probe.finish();s.probe.trial.begin(trial);s.dirty=true;
+        meter->release();auto &s=now();s.probe.finish();s.probe.trial.begin(trial);if(s.running)s.dirty=true;
+        if(s.panel.testing)s.panel.cancel();
         s.endPenStroke();s.strokes.clear();++s.strokeRevision;canvas->invalidate();canvas->update();
     }
     refresh();
@@ -71,6 +73,10 @@ void trialTools(){
     trialTitle=label("",13,teal(),600);trialAction=label("",13,ink());fix(trialAction);trialAction->setWordWrap(true);
     trialPercent=new QProgressBar;trialPercent->setStyleSheet("QProgressBar{background:"+edge()+";border:0;border-radius:4px;}QProgressBar::chunk{background:"+teal()+";border-radius:4px;}");trialPercent->setFixedSize(85,9);trialPercent->setTextVisible(false);
     layout->addWidget(trialTitle);layout->addWidget(trialAction,1);layout->addWidget(trialPercent);
+    auto back=btn(L("All exercises","قائمة التجارب"),[this]{
+        now().probe.finish();openDiagnostics(3);
+    });
+    back->setObjectName("exerciseOverview");layout->addWidget(back);
     trialNext=btn(L("Next check","التالي"),[this]{
         auto &t=now().probe.trial;
         if(!t.complete()||t.id<0)return;
@@ -82,13 +88,13 @@ void trialTools(){
 }
 void trialTick(){
     auto &t=now().probe.trial;
-    bool on=t.id>=0&&now().running;
+    bool on=t.id>=0;
     trialRow->setVisible(on);
     if(!on)return;
     trialTitle->setText(inspection::name(t.id)+"   "+n(t.pct())+"%");
     trialPercent->setValue(t.pct());
     trialNext->setVisible(t.complete()&&nextExercise(t.id)>=0);
-    trialAction->setText(inspection::progressText(t)+"   ·   "+(t.complete()?inspection::meaning(t.id,t.alerts>0):t.feedback()));
+    trialAction->setText(!now().running?L("Press Start test to record","اضغط بدء الفحص للتسجيل"):inspection::progressText(t)+"   ·   "+(t.complete()?inspection::meaning(t.id,t.alerts>0):t.feedback()));
 }
 void openDiagnostics(int section){
     diagnosticTab=section;if(section!=4)catalogSupport=-1;
