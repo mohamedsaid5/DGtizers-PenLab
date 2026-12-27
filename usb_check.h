@@ -1,6 +1,7 @@
 #pragma once
 #include "usb_monitor.h"
 #include <functional>
+#include "usb_guide.h"
 #include "long_watch.h"
 
 // Kept in Lab rather than a view so a language/theme change cannot retarget a run.
@@ -15,6 +16,18 @@ struct UsbCheckState {
     QVector<S> dates, ids;
     S selected, labelText, displayName;
     bool chosen = false, configuring = true, manuallyChosen = false;
+    bool illustrated=true;
+    S labelArchive,previousActive;
+    QSet<S> presentAtStart;
+    bool archive(){
+        if(runs.empty())return true;
+        if(running())return false;
+        const auto folder=longwatch::State::directory();
+        const auto dest=folder+"/USB-"+QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss")+"-"+fileId().left(8)+".json";
+        if(storeDir.isEmpty()||!QDir().mkpath(folder)||!put(dest,report()))return false;
+        labelArchive=dest;
+        return true;
+    }
     int stage = 0;
     quint64 revision=0;
     OtherPC peer = OtherPC::unknown;
@@ -53,7 +66,7 @@ struct UsbCheckState {
     void reset() {
         timer.stop();
         if(running())releaseInput();
-        runs.clear(); dates.clear(); ids.clear();
+        runs.clear(); dates.clear(); ids.clear();presentAtStart.clear();
         chosen=manuallyChosen=false; selected.clear(); displayName.clear(); labelText.clear();
         peer=OtherPC::unknown; stage=0; configuring=true;
     }
@@ -379,7 +392,11 @@ class UsbCheckPage final : public QWidget {
     QLineEdit *reference=nullptr;
     QCheckBox *confirm=nullptr;
     QLabel *flow=nullptr;
-    QLabel *stages[3]={}, *heading=nullptr,*message=nullptr,*stats=nullptr,*feedback=nullptr;
+    QPushButton *guide=nullptr,*archives=nullptr,*switchTarget=nullptr;
+    ConnectionSketch *sketch=nullptr;
+    QProgressBar *progress=nullptr;
+    S pendingDevice;
+    QLabel *roundTitle=nullptr,*stages[4]={}, *heading=nullptr,*message=nullptr,*stats=nullptr,*feedback=nullptr;
     QPushButton *action=nullptr,*again=nullptr,*clear=nullptr,*save=nullptr,*refresh=nullptr;
     UsbTrace *trace=nullptr;
     QPushButton *previousStep=nullptr,*nextStep=nullptr;
@@ -388,6 +405,7 @@ class UsbCheckPage final : public QWidget {
     QPushButton *quickMode=nullptr,*longMode=nullptr;
     QStackedWidget *sections=nullptr;
     void showMode(bool extended){
+        if(s.running()&&extended)return;
         s.watch.open=extended;
         quickMode->setChecked(!extended);
         longMode->setChecked(extended);
@@ -421,6 +439,21 @@ class UsbCheckPage final : public QWidget {
         }
         showNote(ok?L("Report saved","تم حفظ التقرير"):L("Could not save. Choose another folder.","تعذر الحفظ. اختار مجلد تاني."));
     }
+    bool beginDevice(S key,bool manual){
+        if(s.running())return false;
+        const bool hadResult=!s.runs.empty();
+        if(hadResult&&!s.archive()){
+            showNote(L("Save the current result before switching. Automatic backup failed.","الحفظ التلقائي فشل. احفظ النتيجة قبل تغيير الجهاز."));
+            return false;
+        }
+        s.reset();pendingDevice.clear();
+        s.selected=key;s.chosen=true;s.manuallyChosen=manual;
+        reference->clear();trace->lesson=0;
+        {QSignalBlocker b(confirm);confirm->setChecked(false);}
+        {QSignalBlocker b(peer);peer->setCurrentIndex(0);}
+        showNote(hadResult?L("Ready for the new device. The prior report is in Logs.","جاهز للجهاز الجديد. التقرير السابق محفوظ في السجلات."):S());
+        return true;
+    }
     void edit(int index) {
         s.stage=index;s.configuring=true;trace->lesson=0;
         confirm->setChecked(false);
@@ -442,10 +475,13 @@ class UsbCheckPage final : public QWidget {
                        "تعذر تأكيد ظهور الجهاز. حدّث القائمة وراجع اختيارك."));
             return;
         }
+        s.presentAtStart.clear();
+        for(auto i=devices.cbegin();i!=devices.cend();++i)if(i->usb)s.presentAtStart.insert(i.key());
         s.displayName=picker->currentText();
         showNote({});
         paintState();
     }
+    S fractionStep(int i)const{return n(i+1)+L(" of 3"," من ٣");}
     S task() const {
         if(trace->lesson==1)
             return L("Refresh the list and select the tablet. If it stays missing, choose Device missing and confirm it is plugged in.",
@@ -463,6 +499,11 @@ class UsbCheckPage final : public QWidget {
                  "وصّل التابلت مباشرة بكابل بيانات وشغّل الجهاز. اختار الجهاز، ولو ما ظهرش بعد التحديث اختار «الجهاز مش ظاهر».");
     }
     void paintState() {
+        if(wasRunning&&!s.running()&&!pendingDevice.isEmpty()&&!s.last().connected&&
+           inventory().value(pendingDevice).usb&&!s.presentAtStart.contains(pendingDevice)){
+            const S target=pendingDevice;
+            if(beginDevice(target,false)){wasRunning=false;sync();return;}
+        }
         const auto &r=s.last();
         const bool setup=s.configuring,running=s.running(),done=!setup&&!running;
         if (wasRunning && !running) confirm->setChecked(false);
@@ -470,27 +511,45 @@ class UsbCheckPage final : public QWidget {
         if(running && !redraw.isActive())redraw.start(250);
         if(!running)redraw.stop();
 
-        for(int j=0;j<3;++j) {
-            const bool current=j==s.stage,recorded=j<int(s.runs.size()) && !(current&&setup);
-            S title=n(j+1)+"   "+s.stageName(j);
-            S sub=recorded?s.status(usbcheck::code(s.runs[j].result)):current?L("Ready","جاهز"):L("If needed","عند الحاجة");
-            if (stages[j]->text()!=title+"\n"+sub) {
-                stages[j]->setText(title+"\n"+sub);
-                auto tone=current?teal():recorded?ink():muted();
-                stages[j]->setStyleSheet("font-size:12px;font-weight:600;color:"+tone+";background:"+
-                                          (current?wash():card())+";border-radius:9px;padding:7px 3px;");
+        guide->setVisible(!s.watch.open);styleConnectionGuide(guide,s.illustrated);
+        const bool measuring=!r.blind()||setup;
+        auto labelText=s.stage>0?L("Optional comparison · ","مقارنة اختيارية · ")+s.stageName(s.stage):
+            L("One 30-second check","فحص واحد مدته ٣٠ ثانية");
+        roundTitle->setText(labelText);
+        progress->setVisible(!setup);
+        progress->setValue(setup?0:r.elapsed);
+        for(int j=0;j<4;j++){
+            auto tile=stages[j];tile->setVisible(measuring&&(!setup||s.illustrated));
+            if(tile->isHidden())continue;
+            const int end=qMin(30000,(j+1)*8000);
+            const bool current=running&&usbcheck::phase(r.elapsed)==j;
+            const bool recorded=!setup&&r.elapsed>=end;
+            const S phase=j==0?L("Hold still","ثبّت الكابل"):j==1?L("Tablet end","طرف التابلت"):
+                j==2?L("PC end","طرف الكمبيوتر"):L("Hold still","ثبّت تاني");
+            const auto timing=QChar(0x2066)+n(j*8)+"–"+n(end/1000)+" s"+QChar(0x2069);
+            const S caption=(recorded?S("✓ "):current?S("● "):S())+phase+"\n"+timing;
+            if(tile->text()!=caption){
+                tile->setText(caption);
+                auto tone=current?teal():recorded?successInk():muted();
+                tile->setStyleSheet("font-size:12px;font-weight:600;color:"+tone+";background:"+
+                    (current?wash():card())+";border-radius:8px;padding:7px 2px;border:1px solid "+(current?teal():edge())+";");
             }
         }
-        previousStep->setVisible(setup);nextStep->setVisible(setup);
+        previousStep->setVisible(setup&&s.illustrated);nextStep->setVisible(setup&&s.illustrated);
+        sketch->setVisible(running&&!r.blind()&&s.illustrated);
+        if(running)sketch->change(ConnectionSketch::Scene(r.connected?usbcheck::phase(r.elapsed):0));
+        trace->setVisible(!setup||s.illustrated);
+        archives->setVisible(!running&&!s.labelArchive.isEmpty());
+        switchTarget->setVisible(running&&!pendingDevice.isEmpty());
         previousStep->setEnabled(trace->lesson>0);nextStep->setEnabled(trace->lesson<2);
-        if(setup&&trace->isVisible()&&!trace->animate.isActive())trace->animate.start();
-        if(!setup)trace->animate.stop();
+        if(setup&&s.illustrated&&trace->isVisible()&&!trace->animate.isActive())trace->animate.start();
+        if(!setup||!s.illustrated)trace->animate.stop();
         const S title=trace->lesson==0?L("Connect","التوصيل"):trace->lesson==1?
             L("Select device","اختار الجهاز"):L("Watch","راقب الاتصال");
-        heading->setText(setup?n(trace->lesson+1)+L(" / 3"," من ٣")+"   "+title:
+        heading->setText(setup?(s.illustrated?L("Before starting · ","قبل البدء · ")+title:L("Ready","جاهز")):
             running?(r.blind()?L("Watching for USB changes","متابعة تغيّرات USB"):
                      r.connected?L("Connected","متصل"):L("Connection lost","انقطع الاتصال")):
-                    s.status(usbcheck::code(r.result)));
+                    (r.result==Result::stable?L("USB stayed connected","اتصال USB مستمر"):s.status(usbcheck::code(r.result))));
         S note=setup?task():running?
             (r.blind()?L("Keep the device plugged in. Wait for Windows to detect it.","سيب الجهاز متوصل واستنى ظهوره في ويندوز."):
              !r.connected?L("Stop moving the cable. Waiting for the same device.","ثبّت السلك. في انتظار رجوع نفس الجهاز."):
@@ -516,8 +575,11 @@ class UsbCheckPage final : public QWidget {
         if(setup && !s.selected.isEmpty() && !inventory().value(s.selected).usb)
             note=L("The chosen tablet disappeared. Refresh and select it again, or choose Device missing.",
                    "التابلت المختار اختفى. حدّث القائمة واختاره من جديد أو اختار «الجهاز مش ظاهر».");
+        if(setup&&!s.illustrated&&!s.stage&&!s.selected.isEmpty()&&inventory().value(s.selected).usb)
+            note=L("Press Start and draw small loops. Follow the live prompts.","اضغط ابدأ وارسم دواير صغيرة واتبع التعليمات المباشرة.");
+        if(done&&s.canCompare())note+="  "+L("Optional · repeat with one change only.","اختياري · أعد الفحص مع تغيير حاجة واحدة بس.");
         message->setText(note);
-        stats->setText(setup?L("Guide   ·   30 s","شرح   ·   ٣٠ ثانية"):
+        stats->setText(setup?(s.illustrated?fractionStep(trace->lesson):S()):
                        n(qMin(30,r.elapsed/1000))+L(" / 30 s"," من ٣٠ ث")+
                        (r.blind()?"    ·    "+n(r.reads)+L(" scans"," قراءة"):
                         "    ·    "+n(r.drops)+L(" drops"," فصل")+"    ·    "+n(r.returns)+L(" returns"," رجوع")));
@@ -527,15 +589,15 @@ class UsbCheckPage final : public QWidget {
         confirm->setText(s.selected.isEmpty()?
               L("It’s plugged in but missing from the list","الجهاز متوصّل ومش ظاهر في القائمة"):
               L("Same tablet, with the change above","نفس التابلت وغيّرت المطلوب بس"));
-        picker->setEnabled(setup); refresh->setEnabled(setup);
+        picker->setEnabled(!running); refresh->setEnabled(!running);
         reference->setReadOnly(!setup);
         const bool comparable=done&&s.runs.size()==3&&r.result!=Result::stable&&usbcheck::comparable(r.result);
         peer->setVisible(comparable);
         const S primary=setup?L("Start 30 s check","ابدأ فحص ٣٠ ثانية"):
                      running?L("Stop","إيقاف"):
-                     s.canCompare()?(s.stage==0?L("Try another cable","جرّب كابل تاني"):L("Try another port","جرّب منفذ تاني")):
+                     s.canCompare()?(s.stage==0?L("Compare cable","قارن بكابل تاني"):L("Compare port","قارن بمنفذ تاني")):
                      L("Repeat check","أعد الفحص");
-        action->setText(primary);
+        action->setText(primary);action->setAccessibleName(primary);
         action->setEnabled(!setup || (s.chosen && (!needConfirm||confirm->isChecked()) &&
               (s.selected.isEmpty() || (inventory().value(s.selected).usb &&
                 !s.differentModel(str(inventory().value(s.selected).vidpid))))));
@@ -557,13 +619,22 @@ public:
         longMode=btn(L("Long watch · USB && display","متابعة طويلة · USB والشاشة"),[this]{showMode(true);},"scope");
         for(auto b:{quickMode,longMode}){b->setCheckable(true);modes->addWidget(b,1);}
         longMode->setAccessibleName(L("Long watch","متابعة طويلة"));
+        guide=btn("",[this]{s.illustrated=guide->isChecked();paintState();});
+        guide->setCheckable(true);guide->setObjectName("quickGuide");modes->addWidget(guide);
+        auto chooser=para(12,muted());
+        chooser->setText(L("Quick check for a cable problem now. Use Long watch if the pen or screen stops after a while.",
+            "لو المشكلة مع حركة الكابل اختار الفحص السريع. لو القلم أو الشاشة بيعلقوا بعد فترة اختار متابعة طويلة."));
+        outer->addWidget(chooser);
         sections=new QStackedWidget;outer->addWidget(sections,1);
         sections->addWidget(scroll);
         auto page=new QWidget;scroll->setWidget(page);
         auto content=col(page,2);
+        roundTitle=para(13,teal(),600);roundTitle->setObjectName("quickRound");
+        content->addWidget(roundTitle);
         auto top=row(content);
-        for(int j=0;j<3;++j) {
+        for(int j=0;j<4;++j) {
             stages[j]=label("",12,ink(),600);
+            stages[j]->setObjectName("quickPhase"+n(j));
             stages[j]->setAlignment(Qt::AlignCenter);
             stages[j]->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
             top->addWidget(stages[j],1);
@@ -595,7 +666,17 @@ public:
         title->addWidget(previousStep);title->addWidget(nextStep);
         message=para(14,ink());message->setObjectName("usbLesson");v->addWidget(message);
         flow=para(13,teal(),600);flow->setObjectName("usbPenFlow");v->addWidget(flow);
+        sketch=new ConnectionSketch;sketch->setObjectName("cableMotion");v->addWidget(sketch);
+        progress=new QProgressBar;progress->setFixedHeight(6);progress->setTextVisible(false);progress->setRange(0,30000);
+        progress->setStyleSheet("QProgressBar{border:0;background:"+edge()+";border-radius:3px}QProgressBar::chunk{background:"+teal()+";border-radius:3px}");
+        v->addWidget(progress);
         trace=new UsbTrace(s);v->addWidget(trace,1);
+        switchTarget=btn(L("Stop and switch to the new tablet","أوقف الرصد وانتقل للتابلت الجديد"),[this]{
+            const S target=pendingDevice;
+            if(target.isEmpty()||!inventory().value(target).usb)return;
+            s.stop();wasRunning=false;beginDevice(target,true);sync();
+        });
+        switchTarget->setObjectName("switchUsb");v->addWidget(switchTarget);
         confirm=new Toggle("");confirm->setObjectName("usbConfirm");v->addWidget(confirm);
         peer=combo();peer->setObjectName("usbOtherPC");
         peer->addItem(L("Other computer · not tried","كمبيوتر تاني · لم يُجرّب"));
@@ -610,6 +691,8 @@ public:
         again=btn(L("Retry","إعادة"),[this]{edit(s.stage);});
         actions->addWidget(again);
         actions->addStretch(1);
+        archives=btn(L("Logs","السجلات"),[]{QDesktopServices::openUrl(QUrl::fromLocalFile(longwatch::State::directory()));});
+        actions->addWidget(archives);
         clear=btn(L("New","فحص جديد"),[this]{
             if(!ask(this,L("Start a new USB check? Save the current results first if you need them.",
                            "تبدأ فحص USB جديد؟ لو محتاج النتائج الحالية احفظها الأول.")))return;
@@ -632,8 +715,13 @@ public:
             s.peer=OtherPC(i);paintState();
         });
         connect(picker,QOverload<int>::of(&QComboBox::currentIndexChanged),this,[this](int i){
-            if(i<0||!s.configuring)return;
-            s.selected=picker->currentData().toString();s.chosen=s.manuallyChosen=true;trace->lesson=1;
+            if(i<0||s.running())return;
+            const S key=picker->currentData().toString();
+            if(!s.configuring||(s.stage>0&&!key.isEmpty()&&s.differentModel(str(inventory().value(key).vidpid)))){
+                if(!beginDevice(key,true)){QSignalBlocker b(picker);picker->setCurrentIndex(picker->findData(s.selected));return;}
+                paintState();return;
+            }
+            s.selected=key;s.chosen=s.manuallyChosen=true;trace->lesson=1;
             confirm->setChecked(false);showNote({});paintState();
         });
         watchPage=new longwatch::WatchPage(s.watch,inventory,active,rescan);
@@ -643,10 +731,23 @@ public:
     void sync() {
         if(s.watch.open)watchPage->sync();
         const auto list=inventory();
-        if (!s.chosen || (s.runs.empty() && !s.manuallyChosen && !confirm->isChecked())) {
-            const S candidate=active();
-            s.selected=list.value(candidate).usb?candidate:S();
-            s.chosen=true;
+        const S owner=active(),candidate=nextUsbDevice(list,owner,s.selected);
+        const bool changed=!owner.isEmpty()&&owner!=s.previousActive;
+        const bool gone=!s.selected.isEmpty()&&!list.value(s.selected).usb;
+        s.previousActive=owner;
+        if(s.running()){
+            // A transient loss must be counted for the original device.
+            pendingDevice=gone&&!candidate.isEmpty()&&candidate!=s.selected?candidate:S();
+        }else if(!s.chosen){
+            s.selected=candidate;s.chosen=true;
+        }else if(!candidate.isEmpty()&&candidate!=s.selected){
+            bool comparing=s.configuring&&s.stage>0;
+            if(comparing&&!s.differentModel(str(list.value(candidate).vidpid))){
+                if(gone&&!s.presentAtStart.contains(candidate)){s.selected=candidate;QSignalBlocker guard(confirm);confirm->setChecked(false);}
+            }else if((gone&&!s.presentAtStart.contains(candidate)) || (changed&&!s.selected.isEmpty()&&!s.presentAtStart.contains(candidate)) ||
+                    (s.runs.empty()&&!s.manuallyChosen&&!confirm->isChecked())){
+                beginDevice(candidate,false);
+            }
         }
         QSignalBlocker block(picker);
         picker->clear();

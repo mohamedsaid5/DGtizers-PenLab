@@ -8,6 +8,39 @@ concurrency:
   group: penlab-150-build
   cancel-in-progress: true
 jobs:
+  windows:
+    runs-on: ubuntu-latest
+    container: debian:13
+    timeout-minutes: 22
+    steps:
+      - name: Install build tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends git curl ca-certificates build-essential g++-mingw-w64-x86-64-posix binutils-mingw-w64-x86-64 nsis 7zip qtbase5-dev qtbase5-dev-tools python3 python3-pefile python3-pil fonts-dejavu-core
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Verify inventory
+        run: sha256sum --check --quiet SOURCE.sha256
+      - name: Verify the Windows Qt toolchain
+        shell: bash
+        run: |
+          export SEVENZIP=$(command -v 7z || command -v 7zz)
+          bash packaging/prepare-qt.sh
+      - name: Build and verify Setup and Portable
+        if: hashFiles('tests/release150.cpp') != ''
+        shell: bash
+        run: |
+          bash build.sh
+          python3 packaging/verify.py dist build/PenLab.exe
+          sha256sum dist/*
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('tests/release150.cpp') != ''
+        with:
+          name: PenLab-1.5.0-Beta
+          path: dist/*.exe
+          if-no-files-found: error
+          retention-days: 7
   tests:
     runs-on: ubuntu-latest
     container: debian:13
@@ -25,11 +58,22 @@ jobs:
         run: |
           mkdir -p /tmp/shots
           source linuxenv.sh
-          qtlinux -DDRIVER_CHECK tests/release140.cpp sensor.cpp driver.cpp qt-original/v18_visuals.cpp qt-original/v18_test_page.cpp -o /tmp/proof
+          qtlinux -DDRIVER_CHECK tests/release150.cpp sensor.cpp driver.cpp qt-original/v18_visuals.cpp qt-original/v18_test_page.cpp -o /tmp/proof
           LAB_SHOTS=/tmp/shots timeout 90 /tmp/proof
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: Guide-images
-          path: /tmp/shots/v140-*.png
+          path: /tmp/shots/v150-*.png
+          retention-days: 2
+      - name: Run Qt offscreen suite
+        shell: bash
+        run: |
+          mkdir -p /tmp/shots
+          LAB_SHOTS=/tmp/shots bash test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PenLab-UI
+          path: /tmp/shots/*.png
           retention-days: 2

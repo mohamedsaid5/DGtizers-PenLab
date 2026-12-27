@@ -1,5 +1,6 @@
 #pragma once
 #include "usb_monitor.h"
+#include "usb_guide.h"
 #include <QToolTip>
 #include <atomic>
 #include <functional>
@@ -109,6 +110,9 @@ struct State {
     std::function<Screens()> readScreens=activeScreens;
     std::function<usbcheck::Snapshot()> readUsb=usbcheck::readPresent;
     bool open=false, running=false, stopped=false, picked=false;
+    bool illustrated=true;
+    S previousActive;
+    QSet<S> presentAtStart;
     S usbKey,screenKey,vidPid,usbCaption,screenCaption;
     S startDate,journal;
     QSize lastSize;
@@ -141,7 +145,7 @@ struct State {
         elapsed=widestGap=reads=flags=lastSave=due=0;
         sizeChanges={};lastSize={};writeFailed=stopped=picked=false;
         data=Channel{};video=Channel{};
-        journal.clear();events.clear();
+        journal.clear();events.clear();presentAtStart.clear();
         usbKey.clear();screenKey.clear();
         usbCaption.clear();screenCaption.clear();
         vidPid.clear();startDate.clear();
@@ -365,6 +369,57 @@ class WatchPage final:public QScrollArea {
     QWidget *instructions=nullptr;
     QLabel *practice=nullptr;
     bool rehearsed=false;
+    ConnectionSketch *sketch=nullptr;
+    QLabel *guideText=nullptr,*guideTitle=nullptr;
+    QPushButton *back=nullptr,*forward=nullptr,*illustrate=nullptr,*changeDevice=nullptr;
+    QWidget *cardGuide=nullptr;
+    S pendingDevice;
+    int lesson=0;
+    void updateLesson(){
+        const bool setup=!s.started();
+        styleConnectionGuide(illustrate,s.illustrated);
+        cardGuide->setVisible(s.illustrated);
+        instructions->setVisible(setup&&s.illustrated);
+        if(!s.illustrated)return;
+        const int step=setup?lesson:!s.running?3:s.flags?3:2;
+        const QStringList titles={
+            L("Choose what to monitor","اختار اللي هتراقبه"),L("Set a duration","حدّد المدة"),
+            L("Mark a symptom","سجّل المشكلة وقت حدوثها"),L("Check the timeline","راجع التوقيتات")};
+        const QStringList help={
+            L("Choose USB for the tablet. Add the drawing display for picture problems, or track the display alone.",
+              "اختار USB لمتابعة التابلت. لو المشكلة في الصورة اختار شاشة الرسم كمان أو راقب الشاشة لوحدها."),
+            L("Start with 5 minutes. Choose a longer period if the fault takes time. Start the watch and use your tablet normally.",
+              "ابدأ بخمس دقايق أو اختار مدة أطول لو المشكلة بتتأخر. اضغط ابدأ المتابعة واستخدم التابلت عادي."),
+            setup?L("Use Practice mark below. During the watch, choose what stopped and mark it as soon as you notice it.",
+                    "جرّب «تجربة التسجيل» تحت. أثناء المتابعة اختار اللي وقّف وسجّله أول ما يحصل."):
+                  L("Keep using your tablet. If it freezes, choose the symptom and click Mark now before changing the cable.",
+                    "استخدم التابلت عادي. لو علّق اختار العَرَض واضغط «سجّل دلوقتي» قبل ما تلمس الكابل."),
+            s.running?L("Mark the recovery when it works again. You can log further symptoms until the timer ends.",
+                         "لما يرجع يشتغل اختار رجوع الاستجابة وسجّله. تقدر تسجّل أي مشكلة تانية لحد نهاية الوقت."):
+                      L("Compare your marks with USB and display events. A mark alone does not mean the device disconnected.",
+                        "قارن ملاحظاتك بتوقيت فصل USB أو الشاشة. تسجيل العَرَض لوحده ما يثبتش إن الجهاز فصل.")};
+        guideTitle->setText((setup?n(step+1)+" / 4   ":S())+titles.at(step));
+        guideText->setText(help.at(step));
+        sketch->change(ConnectionSketch::Scene(int(ConnectionSketch::Pick)+step));
+        back->setVisible(setup);forward->setVisible(setup);
+        back->setEnabled(step>0);forward->setEnabled(step<3);
+    }
+    void pageLesson(int i){
+        if(s.started())return;
+        lesson=qBound(0,i,3);updateLesson();
+    }
+    bool useNewDevice(S key){
+        if(s.running||key.isEmpty())return false;
+        const bool saved=s.started();
+        if(saved&&(s.journal.isEmpty()||s.writeFailed)){
+            message(L("Save your current log before switching devices.","احفظ السجل الحالي قبل تغيير الجهاز."));return false;
+        }
+        s.clear();s.usbKey=key;s.picked=true;shown=0;entries->clear();
+        pendingDevice.clear();rehearsed=false;lesson=0;
+        {QSignalBlocker b(symptom);symptom->setCurrentIndex(0);}
+        message(saved?L("Ready for the new tablet. The previous watch is in Logs.","الجهاز الجديد جاهز. المتابعة السابقة محفوظة في السجلات."):S());
+        return true;
+    }
     void practiceStep(bool tryNow){
         if(s.started())return;
         auto e=Event(symptom->currentData().toInt());
@@ -409,9 +464,14 @@ class WatchPage final:public QScrollArea {
             if((s.writeFailed || s.journal.isEmpty()) &&
                !ask(this,L("Clear these observations? Save a copy first if needed.",
                            "تمسح الرصد؟ احفظ نسخة الأول لو محتاجها.")))return;
-            s.clear();entries->clear();shown=0;practiceStep(false);sync();return;
+            s.clear();entries->clear();shown=0;lesson=0;pendingDevice.clear();
+            {QSignalBlocker b(symptom);symptom->setCurrentIndex(0);}
+            practiceStep(false);sync();return;
         }
-        auto unit=inventory().value(s.usbKey);
+        const auto list=inventory();
+        s.presentAtStart.clear();
+        for(auto i=list.cbegin();i!=list.cend();++i)if(i->usb)s.presentAtStart.insert(i.key());
+        auto unit=list.value(s.usbKey);
         if((!s.usbKey.isEmpty()&&!unit.usb) ||
            !s.start(str(unit.vidpid),usb->currentText(),screen->currentText())){
             message(L("Selection unavailable. Refresh and choose the unit or screen again.",
@@ -420,12 +480,23 @@ class WatchPage final:public QScrollArea {
         paintState();
     }
     void paintState(){
+        if(s.started()&&!s.running&&!pendingDevice.isEmpty()&&!s.data.present&&
+           !s.presentAtStart.contains(pendingDevice)&&inventory().value(pendingDevice).usb&&useNewDevice(pendingDevice)){
+            sync();return;
+        }
         bool setup=!s.started();
+        updateLesson();
+        changeDevice->setVisible(s.running&&!pendingDevice.isEmpty());
         if(s.running && !repaintTimer.isActive())repaintTimer.start(250);
         if(!s.running)repaintTimer.stop();
         for(auto box:{usb,screen,duration})box->setEnabled(setup);
         refresh->setEnabled(setup);
         intro->setText(s.finding());
+        intro->setVisible(!setup||!s.illustrated);
+        bar->setVisible(!setup);
+        clock->setVisible(!setup);
+        mark->setVisible(s.running||(setup&&s.illustrated));
+        symptom->setVisible(s.running||(setup&&s.illustrated));
         int now=s.timeNow();
         clock->setText(stamp(now)+"  /  "+stamp(s.duration()));
         bar->setRange(0,s.duration());bar->setValue(now);
@@ -446,7 +517,7 @@ class WatchPage final:public QScrollArea {
         readout->setText(lines.join("          "));readout->setVisible(!setup);
         entries->setVisible(!setup);
         timeline->setVisible(!setup);if(!setup)timeline->update();
-        instructions->setVisible(setup);
+
         while(shown<s.events.size()){
             auto e=s.events[shown++];
             auto row=new QListWidgetItem(stamp(e.ms)+"     "+(observed(e.event)?L("You","تسجيل يدوي"):L("Monitor","متابعة"))+
@@ -472,9 +543,16 @@ public:
         auto head=row(v);
         auto title=label(L("Intermittent faults","الأعطال المتقطعة"),18,ink(),700);fix(title);
         head->addWidget(title,1);
+        illustrate=btn("",[this]{s.illustrated=illustrate->isChecked();paintState();});
+        illustrate->setObjectName("watchGuide");illustrate->setCheckable(true);head->addWidget(illustrate);
         clock=label("",15,teal(),600);clock->setLayoutDirection(Qt::LeftToRight);head->addWidget(clock);
         intro=paragraph("",14);v->addWidget(intro);
         intro->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Maximum);
+        auto captions=row(v);
+        for(auto c:{L("USB device","جهاز USB"),L("Pen display · optional","شاشة الرسم · اختياري"),L("Duration","المدة")}){
+            auto t=label(c,12,muted(),600);fix(t);captions->addWidget(t,c==L("Duration","المدة")?2:4);
+        }
+        captions->addSpacing(37);
         auto pick=row(v);
         usb=combo();screen=combo();duration=combo();
         usb->setObjectName("watchUsb");screen->setObjectName("watchScreen");duration->setObjectName("watchMinutes");
@@ -486,6 +564,22 @@ public:
         refresh=iconBtn(8,L("Refresh devices and displays","تحديث الأجهزة والشاشات"),[this,rescan]{
             message({});rescan();sync();
         });pick->addWidget(refresh);
+        changeDevice=btn(L("Stop and switch to the new tablet","أوقف المتابعة وانتقل للتابلت الجديد"),[this]{
+            S target=pendingDevice;
+            if(target.isEmpty()||!inventory().value(target).usb)return;
+            s.stop();useNewDevice(target);sync();
+        });
+        changeDevice->setObjectName("switchWatch");v->addWidget(changeDevice);
+        cardGuide=frame();auto cardLayout=col(cardGuide,8);cardLayout->setSpacing(5);v->addWidget(cardGuide);
+        auto titleRow=row(cardLayout);
+        guideTitle=label("",14,teal(),600);fix(guideTitle);titleRow->addWidget(guideTitle,1);
+        back=btn(L("Previous","السابق"),[this]{pageLesson(lesson-1);});
+        forward=btn(L("Next","التالي"),[this]{pageLesson(lesson+1);});
+        back->setObjectName("watchPrev");forward->setObjectName("watchNext");
+        for(auto b:{back,forward}){b->setFixedHeight(28);b->setStyleSheet("font-size:12px;padding:0 9px;");titleRow->addWidget(b);}
+        auto line=row(cardLayout);
+        sketch=new ConnectionSketch;sketch->setObjectName("watchDrawing");sketch->setFixedHeight(90);
+        guideText=paragraph("",13);guideText->setObjectName("watchLesson");line->addWidget(sketch,4);line->addWidget(guideText,5);
         bar=new QProgressBar;bar->setTextVisible(false);bar->setFixedHeight(7);v->addWidget(bar);
         bar->setStyleSheet("QProgressBar{border:0;border-radius:3px;background:"+edge()+
                            ";}QProgressBar::chunk{background:"+teal()+";border-radius:3px;}");
@@ -497,23 +591,16 @@ public:
             symptom->addItem(describe(e),int(e));
         report->addWidget(symptom,1);
         mark=btn(L("Mark now","سجّل دلوقتي"),[this]{
-            if(!s.started()){practiceStep(true);return;}
+            if(!s.started()){practiceStep(true);pageLesson(2);return;}
             if(s.running)s.note(Event(symptom->currentData().toInt()));
             paintState();
         },"watchMark");report->addWidget(mark);
         instructions=new QWidget;
         auto help=col(instructions,0);help->addStretch();
-        auto note=[&](S text){
-            auto t=paragraph(text);
-            t->setStyleSheet("font-size:13px;border-radius:8px;padding:11px;color:"+ink()+";background:"+bg()+";");
-            help->addWidget(t);
-        };
         practice=paragraph("");practice->setObjectName("watchPractice");
         practice->setStyleSheet("font-size:13px;border-radius:8px;padding:10px;color:"+teal()+";background:"+wash()+";");
         help->addWidget(practice);
         connect(symptom,QOverload<int>::of(&QComboBox::currentIndexChanged),practice,[this]{practiceStep(false);});
-        note(L("Start the watch, then draw normally. If the image or pen freezes, return here to mark it. Mark a manual reconnect or recovery separately.",
-               "اضغط ابدأ المتابعة وجرّب الرسم عادي. لو الصورة أو القلم علّق ارجع هنا وسجّله. سجّل إعادة التوصيل أو رجوع الاستجابة في خطوة منفصلة."));
         help->addStretch();
         v->addWidget(instructions,1);
         entries=new QListWidget;entries->setAccessibleName(L("Timeline","سجل التوقيتات"));entries->setMinimumHeight(84);
@@ -538,18 +625,29 @@ public:
         outer->addWidget(limits);
         connect(&repaintTimer,&QTimer::timeout,this,[this]{paintState();});
         connect(usb,QOverload<int>::of(&QComboBox::currentIndexChanged),this,[this](int i){
-            if(!s.started()&&i>=0){s.usbKey=usb->currentData().toString();s.picked=true;paintState();}
+            if(!s.started()&&i>=0){s.usbKey=usb->currentData().toString();s.picked=true;lesson=1;paintState();}
         });
         connect(screen,QOverload<int>::of(&QComboBox::currentIndexChanged),this,[this](int i){
-            if(!s.started()&&i>=0){s.screenKey=screen->currentData().toString();s.picked=true;paintState();}
+            if(!s.started()&&i>=0){s.screenKey=screen->currentData().toString();s.picked=true;lesson=1;paintState();}
         });
         connect(duration,QOverload<int>::of(&QComboBox::currentIndexChanged),this,[this](int i){
-            if(!s.started()&&i>=0){s.minutes=duration->currentData().toInt();paintState();}
+            if(!s.started()&&i>=0){s.minutes=duration->currentData().toInt();lesson=2;paintState();}
         });
         connect(qApp,&QGuiApplication::screenAdded,this,[this]{if(isVisible()&&!s.started())sync();});
         connect(qApp,&QGuiApplication::screenRemoved,this,[this]{if(isVisible()&&!s.started())sync();});
     }
     void sync(){
+        const auto list=inventory();
+        const S owner=current(),candidate=nextUsbDevice(list,owner,s.usbKey);
+        const bool changed=!owner.isEmpty()&&owner!=s.previousActive;
+        const bool gone=!s.usbKey.isEmpty()&&!list.value(s.usbKey).usb;
+        s.previousActive=owner;
+        if(s.running){
+            pendingDevice=gone&&!candidate.isEmpty()&&candidate!=s.usbKey?candidate:S();
+        }else if(!s.usbKey.isEmpty()&&!candidate.isEmpty()&&candidate!=s.usbKey&&
+                 (gone||changed)&&!s.presentAtStart.contains(candidate)){
+            useNewDevice(candidate);
+        }
         QSignalBlocker durationLock(duration);duration->setCurrentIndex(duration->findData(s.minutes));
         QSignalBlocker a(usb),b(screen);
         usb->clear();screen->clear();
@@ -560,7 +658,7 @@ public:
             screen->addItem(s.screenKey.isEmpty()?noVideo:s.screenCaption,s.screenKey);
         }else{
             const auto devices=inventory();
-            if(!s.picked)s.usbKey=devices.value(current()).usb?current():S();
+            if(!s.picked)s.usbKey=candidate;
             usb->addItem(noUsb,S());
             for(auto it=devices.cbegin();it!=devices.cend();++it){
                 const auto &d=it.value();
@@ -571,7 +669,9 @@ public:
             for(auto it=displays.names.cbegin();it!=displays.names.cend();++it)
                 screen->addItem(it.value(),it.key());
             if(screen->count()==1)screen->setItemText(0,L("No display available","مفيش شاشة متاحة"));
-            if(usb->findData(s.usbKey)<0)s.usbKey.clear();
+            if(usb->findData(s.usbKey)<0){
+                s.usbKey.clear();s.picked=!s.screenKey.isEmpty();
+            }
             if(screen->findData(s.screenKey)<0)s.screenKey.clear();
             usb->setCurrentIndex(usb->findData(s.usbKey));
             screen->setCurrentIndex(screen->findData(s.screenKey));
