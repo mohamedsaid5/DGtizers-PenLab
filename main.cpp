@@ -191,7 +191,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
     bool needsUsbReview(const Session &a,const S &key) const {
         if(!usb.belongsTo(key) || usb.revision<=a.usbRevisionAtReset)return false;
         for(const auto &trial:usb.runs)
-            if(trial.result!=usbcheck::Result::stable||trial.stream.gapCount)return true;
+            if(trial.result!=usbcheck::Result::stable||trial.stream.gapCount||trial.stream.pendingGap(trial.elapsed))return true;
         return false;
     }
     S monitoredPanel,usbInput;

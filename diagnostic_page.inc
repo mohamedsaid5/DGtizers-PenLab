@@ -164,12 +164,13 @@ void populateDiagnostic(){
             auto r=row(plan);const bool done=a.complete(task,m);
             auto goNext=!done&&first;
             r->addWidget(copyText(n(++number)+"   "+taskName(task),13,ink(),600),1);
-            r->addWidget(copyText(done?L("Recorded","اتسجّل"):n(a.progress(task,m))+"%",13,done?successInk():muted()));
+            const S current=task==Coverage?L("Edges ","حواف ")+fraction(a.edges.size(),4):n(a.progress(task,m))+"%";
+            r->addWidget(copyText(done?L("Recorded","اتسجّل"):current,13,done?successInk():muted()));
             r->addWidget(btn(done?L("Review","مراجعة"):goNext?L("Start here","ابدأ هنا"):L("Open","افتح"),[this,task]{launch(task);},goNext?"primary":""));
             if(!done)first=false;
         }
         auto extras=row(plan);
-        extras->addWidget(btn(L("USB & cable","فحص الكابل وUSB"),[this]{launch(-1);}));
+        extras->addWidget(btn(L("USB & cable","فحص الكابل والاتصال"),[this]{launch(-1);}));
         extras->addWidget(btn(L("Advanced","اختبارات متقدمة"),[this]{openDiagnostics(3);}));
         if(list.isEmpty())plan->addWidget(copyText(L("No findings yet. Unmeasured tests remain open.","مفيش ملاحظات مسجّلة حاليًا. كمّل الاختبارات الناقصة.")));
         for(auto &f:list){
@@ -199,6 +200,8 @@ void populateDiagnostic(){
             pic->setMinimumWidth(96);pic->setFixedHeight(94);pic->setCursor(Qt::ArrowCursor);pic->setFocusPolicy(Qt::NoFocus);
             map->addWidget(pic);
         };
+        pairRow(map,L("Drawing edges","حواف الرسم"),fraction(a.edges.size(),4));
+        pairRow(map,L("Tablet edges","حواف التابلت"),fraction(a.physicalEdges.size(),4));
         snapshotGrid(L("Drawing area","مساحة الرسم"),a.gridHits(),"drawing-grid");
         snapshotGrid(L("Tablet surface","سطح التابلت"),a.physicalCells[qBound(0,a.gridMode,2)],"physical-grid");
         map->addWidget(copyText(L("Gray cells lack samples. Window coverage can reach 100% before the tablet edges. Use F11 and check tablet mapping.",
@@ -279,20 +282,20 @@ void populateDiagnostic(){
 void extraDiagnostics(QVBoxLayout *v,bool live){
     auto &a=now();auto m=model();
     if(diagnosticTab==3){
-        v->addWidget(copyText(L("Pick a check and follow the live counter. Readings are observations, not an automatic repair verdict.","اختار التجربة واتبع التعليمات والعدّاد. كل تجربة بتسجّل قياس يساعد في التشخيص.")));
+
         auto scroll=new QScrollArea;scroll->setWidgetResizable(true);
         auto host=new QWidget;scroll->setWidget(host);v->addWidget(scroll,1);
         auto grid=new QGridLayout(host);grid->setContentsMargins(0,0,0,0);grid->setSpacing(10);
         int cols=width()-side->width()>=970?3:2;
         for(int i=0;i<inspection::Exercises;i++){
             auto tile=frame();grid->addWidget(tile,i/cols,i%cols);auto c=col(tile,14);
-            auto h=row(c);auto title=copyText(inspection::name(i),15,ink(),600);h->addWidget(title,1);
+            auto h=row(c);auto title=copyText(n(i+1)+"   "+inspection::name(i),15,ink(),600);h->addWidget(title,1);
             auto prev=a.probe.runs.value(i);
             if(a.probe.trial.id==i)prev=a.probe.trial.json();
             const bool supported=exerciseAvailable(i,m);
             const bool hasRun=!prev.isEmpty();
             int progress=100*prev["value"].toInt()/qMax(1,prev["goal"].toInt(1));
-            h->addWidget(copyText(!hasRun?n(i+1).rightJustified(2,'0'):n(qMin(100,progress))+"%",13,!hasRun?muted():teal(),600));
+            h->addWidget(copyText(!hasRun?L("New","جديد"):n(qMin(100,progress))+"%",13,!hasRun?muted():teal(),600));
             c->addWidget(copyText("1   "+inspection::prepare(i),13));
             c->addWidget(copyText("2   "+inspection::lesson(i),13,ink()),1);
             c->addWidget(copyText("3   "+(progress>=100?inspection::meaning(i,prev["alerts"].toInt()>0):

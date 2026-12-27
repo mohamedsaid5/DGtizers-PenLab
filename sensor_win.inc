@@ -1035,7 +1035,12 @@ struct Engine::Impl {
                           !(meta.pointerFlags & POINTER_FLAG_CANCELED);
                     if(valid && i){
                         auto prior=decode(history[i],haveRaw?&values[i*axes]:nullptr,false);
-                        // Only the latest sample carries verified switch properties.
+                        // Do not manufacture a tip from a coalesced barrel press.
+                        // Its history lacks the properties needed to distinguish switches.
+                        if(prior.genericBarrel||currentSample.side||currentSample.side2||currentSample.side3){
+                            valid=false;
+                            break;
+                        }
                         prior.side=prior.side2=prior.side3=false;
                         // Never splice a normalized fallback into a native batch.
                         valid=prior.raw==currentSample.raw && prior.maximum==currentSample.maximum &&

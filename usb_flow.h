@@ -42,6 +42,10 @@ struct Stream {
         }
         down=true; lastTime=ms; lastStamp=stamp; ++consecutive;
     }
+    int pendingGap(int elapsed)const{
+        if(!down||consecutive<3||lastTime<0||elapsed-lastTime<threshold)return 0;
+        return elapsed-lastTime;
+    }
     bool enough()const{
         return !lostFocus && std::all_of(counts.begin(),counts.end(),[](int x){return x>=20;});
     }

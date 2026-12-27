@@ -655,7 +655,7 @@ void updateCoach(const Session &a,const Model &m){
     if(lessonTask!=a.task||lessonDevice!=active||!show){
         previewIndex=-1;lessonTask=a.task;lessonDevice=active;
     }
-    penLayoutChoice->setVisible(a.task==PenKeys&&relevant&&!detailsOpen);
+    penLayoutChoice->setVisible(!trialActive&&a.task==PenKeys&&relevant&&!detailsOpen);
     if(penLayoutChoice->currentIndex()!=a.penOverride+1){
         QSignalBlocker block(penLayoutChoice);penLayoutChoice->setCurrentIndex(a.penOverride+1);
     }
@@ -664,9 +664,9 @@ void updateCoach(const Session &a,const Model &m){
     const bool checkingRow=a.task==Dropouts&&a.running&&!detailsOpen&&!a.continuity.done();
     shortRow->setVisible(checkingRow);
     shortRow->setEnabled(checkingRow&&a.continuity.canFinishShort()&&(a.continuity.lift||a.continuity.stale()));
-    tracePen->setVisible((a.task==Draw||a.task==Rate||a.task==Coverage)&&!detailsOpen&&!m.remote()&&!active.isEmpty());
+    tracePen->setVisible(!trialActive&&(a.task==Draw||a.task==Rate||a.task==Coverage)&&!detailsOpen&&!m.remote()&&!active.isEmpty());
     comparePen->setVisible(a.task==Dropouts&&a.running&&a.continuity.done()&&!a.continuity.comparing&&!detailsOpen);
-    const bool canGuide=a.running && a.task==Controls && relevant && !detailsOpen && a.panel.eligible;
+    const bool canGuide=!trialActive && a.running && a.task==Controls && relevant && !detailsOpen && a.panel.eligible;
     checkLayout->setVisible(canGuide);
     if(canGuide){
         const auto &g=a.panel;

@@ -60,7 +60,9 @@ struct Map {
     double x=0,y=0;
     void stop(){last=-1;}
     void feed(double u,double v,uint t,double force,int gap){
-        if(!(u>=0&&u<=1&&v>=0&&v<=1)){stop();return;}
+        // A pen switch report may have pressure but no coordinates. Neither
+        // the eraser count nor the pressure statistics require a position.
+        if(task!=PenKeys&&!(u>=0&&u<=1&&v>=0&&v<=1)){stop();return;}
         int index=qMin(rows-1,int(v*rows))*columns+qMin(columns-1,int(u*columns));
         Cell &c=cells[index];
         if(last<0)++seq;
@@ -132,7 +134,7 @@ struct Trial {
     void sample(const Event &e,double u,double v,double ratio,int gap,int spike){
         if(id<0||complete()||id==Bounce)return;
         if(id!=Rubber&&(e.eraser||e.eraseModeOnly)){interrupt();return;}
-        if(!(u>=0&&v>=0&&u<=1&&v<=1)){interrupt();return;}
+        if(id!=Rubber&&!(u>=0&&v>=0&&u<=1&&v<=1)){interrupt();return;}
         if(!started){at=e.time;started=true;}
         uint dt=e.time-prev,ms=e.time-at;
         if(ms>INT_MAX)return;

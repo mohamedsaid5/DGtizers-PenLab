@@ -1,4 +1,10 @@
-# Windows tablet control integrations
+# XPPen adapter history
+
+**Current release · 1.4.0 Beta** uses the existing pen stream, HID reports and shortcut previews. Opening Keys & dials no longer launches the vendor worker. The app does not load or ship libSign.dll. Controls available exclusively through that interface can remain unidentified. Test the pen before, during and after testing the panel.
+
+The notes below document the retired integration for developers reading earlier reports or running the decoder tests.
+
+## Historical integration through 1.3.0
 
 [Official XPPen SDK](https://www.xp-pen.com/developer) V1.1.1.25 for Windows x64. The Windows package includes the unmodified runtime only. The source ZIP contains the adapter, tests and build instructions. Windows runtime SHA-256 is 748bbf518ab2929f479386316d145b617cc15f6198f78ddedabf287681e6f9e6. Input archive SHA-256 is 9f723a26acfb577f0718b862c80350f5791e07f4b6eb9ec88c8b5b4bfd7dfa76. Obtain any necessary permissions before distributing binaries or product artwork externally.
 

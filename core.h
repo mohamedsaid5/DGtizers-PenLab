@@ -449,6 +449,7 @@ struct Session {
     PadEcho echo;
     void leavePanel(){
         panel.interrupt();echo.clear();down.clear();pressed.clear();cancelTap();
+        panelPenTime=-1;panelPenPackets=0;panelPenPressure=-1;
     }
     Obj service;
     int profile=0;

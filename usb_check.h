@@ -187,6 +187,7 @@ struct UsbCheckState {
             nearTab+=usbcheck::phase(c.ms)==1;nearPc+=usbcheck::phase(c.ms)==2;
         }
         if(nearTab||nearPc)line+=L("  Drops during prompts · tablet / PC  ","  فصل وقت خطوة التابلت / الكمبيوتر  ")+n(nearTab)+" / "+n(nearPc);
+        if(r.stream.pendingGap(r.elapsed)>0)line+=L("  No further reports after contact. Repeat while moving.","  العينات وقفت قبل نهاية الوقت. كرّر مع الحركة.");
         if(!r.blind()&&!r.stream.enough())line+=L("  Pen stream not fully tested.","  رصد القلم غير مكتمل.");
         if(priorLoss&&r.result==Result::stable&&r.stream.gapCount)line+=L("  Pen pauses still need review.","  راجع فجوات القلم كمان.");
         return line;
@@ -211,7 +212,7 @@ struct UsbCheckState {
                               {"maxPollGapMs",r.longestGap},{"drops",r.drops},{"returns",r.returns},
                               {"events",events},{"pnpNotifications",r.eventsAvailable},{"phases",periods},
                               {"penSamples",r.stream.packets},{"gapThresholdMs",r.stream.threshold},
-                              {"continuousGapCount",r.stream.gapCount},{"maxPenGapMs",r.stream.maxPause},
+                              {"unresolvedPauseMs",r.stream.pendingGap(r.elapsed)},{"continuousGapCount",r.stream.gapCount},{"maxPenGapMs",r.stream.maxPause},
                               {"penPauses",pauses},{"penEvidence",r.stream.enough()},{"focusLost",r.stream.lostFocus}});
         }
         return Obj{{"type","PenLab USB observations"},{"reference",labelText},
@@ -229,6 +230,7 @@ struct UsbCheckState {
             lines<<""<<stageName(t["stage"].toInt())+"   "+t["date"].toString()+"   "+t["vidPid"].toString();
             lines<<L("Pen samples   ","عينات القلم   ")+n(t["penSamples"].toInt())+
                 L("   •   Gap threshold   ","   •   حد الفجوة   ")+n(t["gapThresholdMs"].toInt())+" ms";
+            if(t["unresolvedPauseMs"].toInt())lines<<L("No new reports at end   ","توقفت العينات في النهاية   ")+n(t["unresolvedPauseMs"].toInt())+" ms";
             if(!t["penEvidence"].toBool())lines<<L("Incomplete pen data. Draw through all four steps with the test focused.","عيّنات القلم ناقصة. ارسم في كل المراحل وخلي الاختبار مفتوح قدّامك.");
             if(!t["pnpNotifications"].toBool())lines<<L("Polling only. Short USB interruptions may be missed.","رصد دوري فقط. ممكن تفوت انقطاعات USB سريعة.");
             for(auto part:t["phases"].toArray()){
@@ -467,7 +469,7 @@ class UsbCheckPage final : public QWidget {
         wasRunning=running;
         if(running && !redraw.isActive())redraw.start(250);
         if(!running)redraw.stop();
-        const auto mode=usbcheck::advice(s.runs,s.peer);
+
         for(int j=0;j<3;++j) {
             const bool current=j==s.stage,recorded=j<int(s.runs.size()) && !(current&&setup);
             S title=n(j+1)+"   "+s.stageName(j);
@@ -496,7 +498,9 @@ class UsbCheckPage final : public QWidget {
         if(!setup&&!r.blind()){
             flow->setText(L("Pen samples  ","عينات القلم  ")+n(r.stream.packets)+L("    ·    Pauses  ","    ·    فجوات  ")+
                 n(r.stream.gapCount)+L("    ·    Longest  ","    ·    أطول فجوة  ")+n(r.stream.maxPause)+" ms"+
-                (running&&r.elapsed>2200&&!r.stream.packets?L("  •  Draw over this window","  •  ارسم فوق النافذة دي"):""));
+                (running&&r.stream.pendingGap(r.elapsed)?
+                    L("  •  No new sample for ","  •  آخر عينة من ")+n(r.stream.pendingGap(r.elapsed))+" ms":
+                running&&r.elapsed>2200&&!r.stream.down?L("  •  Draw over this window","  •  ارسم فوق النافذة دي"):""));
         }
         flow->setVisible(!setup&&!r.blind());
         longMode->setEnabled(!running);
