@@ -14,7 +14,7 @@ jobs:
       actions: read
       contents: write
     env:
-      SOURCE_COMMIT: 9bfa7f76a770cdb8ec0d1466353fd6d28b68f967
+      SOURCE_COMMIT: 124cad3d96cec89f771625112a14dbde564c43ce
       TESTED_COMMIT: 086374fe4b3a945c8eab802f2141d13d9261b32a
       TESTED_RUN: '52096527201'
     steps:
@@ -57,7 +57,7 @@ jobs:
           set -euo pipefail
           cat > hashes <<'HASHES'
           9ea1f953d71e69d9e1b682351e674983fc519123d259957d759e9f0012c2d70a  PenLab-Setup-1.4.0-Beta.exe
-          bbd952ae24f8260ba14a6cf015ea8dbfe804d53f4449b9c656d216fbeb32fb00  PenLab-1.4.0-Beta.exe
+          44e22486643c9a39bbb1aed49ad02fab09c2a514f0e547d944fde7fef8d8e42f  PenLab-1.4.0-Beta.exe
           HASHES
           (cd downloads && sha256sum --check ../hashes)
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v1.4.0" --jq '[.[] | select(.ref == "refs/tags/v1.4.0")] | length')" = 0
