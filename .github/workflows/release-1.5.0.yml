@@ -1,0 +1,112 @@
+name: Release PenLab 1.5.0 Beta
+on:
+  push:
+    branches: ['publish/penlab-v1.5.0']
+    paths: ['.github/workflows/release-1.5.0.yml']
+permissions: {}
+concurrency: penlab-release-150
+jobs:
+  publish:
+    if: github.repository == 'mohamedsaid5/DGtizers-PenLab'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    env:
+      SOURCE_COMMIT: e5dd6a07099030e17dcc897ceeb922d0e9eb904c
+      TESTED_COMMIT: 4b82e6da4915ae6654cd23e05c35b7251545c228
+      TESTED_RUN: '52109104462'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.SOURCE_COMMIT }}
+          persist-credentials: false
+      - name: Verify the source inventory, tests and release target
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+          sha256sum --check --quiet SOURCE.sha256
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$SOURCE_COMMIT"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$TESTED_RUN" --jq '.head_sha + " " + .conclusion')" = "$TESTED_COMMIT success"
+          curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/archive/$TESTED_COMMIT.zip" -o "$RUNNER_TEMP/tested.zip"
+          python3 - <<'PY'
+          import os, subprocess, zipfile
+          from pathlib import Path
+          files=set(subprocess.check_output(['git','ls-files','-z']).decode().strip('\0').split('\0'))
+          with zipfile.ZipFile(Path(os.environ["RUNNER_TEMP"])/'tested.zip') as z:
+              paths={p.filename.split('/',1)[1]:p for p in z.infolist() if not p.is_dir()}
+              for f in set(paths)|files:
+                  if f in ('.github/workflows/penlab-1.5.0.yml','SOURCE.sha256','tests/QA-1.5.0.md','README.md','README-AR.md','docs/REFERENCE.md','docs/REFERENCE-AR.md') or f.startswith('docs/screens/'):continue
+                  assert f in paths and f in files and z.read(paths[f])==Path(f).read_bytes(),f
+          PY
+      - name: Download the verified Windows workflow output
+        uses: actions/download-artifact@v4
+        with:
+          name: PenLab-1.5.0-Beta
+          path: ${{ runner.temp }}/downloads
+          run-id: ${{ env.TESTED_RUN }}
+          github-token: ${{ github.token }}
+      - name: Check both hashes, publish a new prerelease and leave old tags unchanged
+        working-directory: ${{ runner.temp }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > hashes <<'HASHES'
+          45b3bbf819c96a6b0371135139f656aa0bc7911b1185ceb6a3a74e2e46228381  PenLab-Setup-1.5.0-Beta.exe
+          9e18b4e4384a47781a12a033642bf87a8c02d96f9aacc641b6da709c5565ca58  PenLab-1.5.0-Beta.exe
+          HASHES
+          (cd downloads && sha256sum --check ../hashes)
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v1.5.0" --jq '[.[] | select(.ref == "refs/tags/v1.5.0")] | length')" = 0
+          cat > notes.md <<'NOTES'
+          ## PenLab for Windows 10 and 11 x64
+
+          [الشرح بالعربي والصور](https://github.com/mohamedsaid5/DGtizers-PenLab/blob/v1.5.0/README-AR.md) · [English user guide](https://github.com/mohamedsaid5/DGtizers-PenLab/blob/v1.5.0/README.md) · [SHA-256 and QA](https://github.com/mohamedsaid5/DGtizers-PenLab/blob/v1.5.0/tests/QA-1.5.0.md)
+
+          **اختار ملف واحد**. لو هتحدّث نسخة Beta اقفل البرنامج وافتح Setup. لو عايز تجرّب من غير تثبيت نزّل الملف التاني.
+
+          - **PenLab-Setup-1.5.0-Beta.exe** installs or updates PenLab for the current user.
+          - **PenLab-1.5.0-Beta.exe** runs without installing the app.
+
+          ## Changes
+
+          - **Quick check** shows one 30-second timer and four illustrated movements. Cable and port comparisons are optional follow-up tests.
+          - **Long watch** walks you through device selection, timing and marking symptoms. A practice mark leaves the log untouched.
+          - Switching to a different detected tablet prepares a fresh case and keeps the earlier report. Temporary disconnects during measurement stay with the tested device.
+          - **Keys & dials** supports manual decisions for individual keys and dial directions, with undo and separate reporting.
+          - **Advanced** lists twelve named exercises directly in Test. Diagnostics opens the same selection. Edge response counts the four physical sides independently of grid coverage.
+          - The underlined **Developed by Glitch ↗** link opens the developer’s GitHub profile.
+
+          ![PenLab Edge response with simulated input](https://raw.githubusercontent.com/mohamedsaid5/DGtizers-PenLab/v1.5.0/docs/screens/edge-150.png)
+
+          Both downloads are unsigned Beta builds. Automated checks cover simulated input and package contents. Physical tablets and Windows installations still require verification. These installers do not remove legacy services.
+
+          [Developed by Glitch](https://github.com/mohamedsaid5)
+          NOTES
+          gh release create v1.5.0 --repo "$GITHUB_REPOSITORY" --target "$SOURCE_COMMIT" --prerelease --title "PenLab 1.5.0 Beta" --notes-file notes.md downloads/PenLab-Setup-1.5.0-Beta.exe downloads/PenLab-1.5.0-Beta.exe
+      - name: Verify public downloads and the complete source ZIP without credentials
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          mkdir public
+          cd public
+          for file in PenLab-Setup-1.5.0-Beta.exe PenLab-1.5.0-Beta.exe; do
+            curl -fsSL --max-time 120 --retry-all-errors --retry 5 --retry-delay 4 "https://github.com/$GITHUB_REPOSITORY/releases/download/v1.5.0/$file" -o "$file"
+          done
+          sha256sum --check ../hashes
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 4 "https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/v1.5.0.zip" -o source.zip
+          python3 - <<'PY'
+          import os, subprocess, zipfile
+          from pathlib import Path
+          root=Path(os.environ['GITHUB_WORKSPACE'])
+          files=set(subprocess.check_output(['git','ls-files','-z'],cwd=root).decode().strip('\0').split('\0'))
+          with zipfile.ZipFile('source.zip') as z:
+              members={p.filename.split('/',1)[1]:p for p in z.infolist() if not p.is_dir()}
+              assert files==set(members)
+              for f in files:
+                  assert z.read(members[f])==(root/f).read_bytes(),f
+          print("Verified both downloads and",len(files),"files in tagged source")
+          PY
