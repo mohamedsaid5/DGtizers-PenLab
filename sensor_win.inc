@@ -446,9 +446,12 @@ struct Pen {
         // Some drivers omit these optional properties. Read separately so a
         // rejected button query cannot discard pressure, battery or position.
         LONG values[2] = {};
-        if (switches.empty() || !GetRawPointerDeviceData(pointer, 1, UINT(switches.size()),
-                                                          switches.data(), values))
-            return;
+        if(switches.empty())return;
+        if(!GetRawPointerDeviceData(pointer,1,UINT(switches.size()),switches.data(),values)){
+            // One unsupported optional usage must not suppress its sibling.
+            for(size_t i=0;i<switches.size();++i)
+                if(!GetRawPointerDeviceData(pointer,1,1,&switches[i],values+i))values[i]=-1;
+        }
         bool primary = false;
         for (size_t i = 0; i < switches.size(); ++i) {
             if (values[i] != 0 && values[i] != 1)
@@ -462,6 +465,7 @@ struct Pen {
         // Prefer an explicit secondary bit and preserve simultaneous presses
         // when the primary usage also confirms them.
         e.side = primary || (e.side && !e.side2);
+        if(primary)e.genericBarrel=false;
     }
     double fraction(int i, const LONG *data) const {
         if (!data || i < 0)
@@ -738,6 +742,13 @@ struct Report {
         if (p.present && p.lo >= 0)
             pressure(e, p.v, p.lo, p.hi, true);
         const bool switchesValid=switches(e, fixSecondaryTip);
+        if(switchesValid&&e.eraser&&e.contact&&!e.side&&!e.side2&&e.pressure>0){
+            bool valid=false;
+            auto active=usages(13,valid);
+            if(valid && std::find(active.begin(),active.end(),0x3c)!=active.end() &&
+               std::find(active.begin(),active.end(),0x45)!=active.end() &&
+               std::find(active.begin(),active.end(),0x42)==active.end())e.eraseModeOnly=false;
+        }
         if(!switchesValid && e.pressure<0)return false;
         // Preserve a reported lift even when a residual pressure value
         // follows. Infer contact only if no contact switch was readable.
@@ -974,9 +985,14 @@ struct Engine::Impl {
             q.cancelled=bool(meta.pointerFlags & POINTER_FLAG_CANCELED);
             q.contact=!q.cancelled && (!latest || msg.message!=WM_POINTERUP) &&
                 (meta.pointerFlags & POINTER_FLAG_INCONTACT);
-            q.side=bool(sample.penFlags&PEN_FLAG_BARREL);
+            q.genericBarrel=q.side=bool(sample.penFlags&PEN_FLAG_BARREL);
             q.eraser=q.eraseModeOnly=bool(sample.penFlags&(PEN_FLAG_INVERTED|PEN_FLAG_ERASER));
             if(latest)p.readSwitches(id,q);
+            // An inverted tool *and* a simultaneous erase contact with
+            // pressure are stronger than an erase-mode shortcut alone.
+            if((sample.penFlags&PEN_FLAG_INVERTED)&&(sample.penFlags&PEN_FLAG_ERASER)&&
+               !q.side&&!q.side2&&q.contact&&(sample.penMask&PEN_MASK_PRESSURE)&&sample.pressure>0)
+                q.eraseModeOnly=false;
             if(sample.penMask&PEN_MASK_TILT_X)q.tiltX=sample.tiltX;
             if(sample.penMask&PEN_MASK_TILT_Y)q.tiltY=sample.tiltY;
             if(rawValues){
@@ -1019,7 +1035,12 @@ struct Engine::Impl {
                           !(meta.pointerFlags & POINTER_FLAG_CANCELED);
                     if(valid && i){
                         auto prior=decode(history[i],haveRaw?&values[i*axes]:nullptr,false);
-                        // Only the latest sample carries verified switch properties.
+                        // Do not manufacture a tip from a coalesced barrel press.
+                        // Its history lacks the properties needed to distinguish switches.
+                        if(prior.genericBarrel||currentSample.side||currentSample.side2||currentSample.side3){
+                            valid=false;
+                            break;
+                        }
                         prior.side=prior.side2=prior.side3=false;
                         // Never splice a normalized fallback into a native batch.
                         valid=prior.raw==currentSample.raw && prior.maximum==currentSample.maximum &&
@@ -1194,7 +1215,9 @@ void Engine::monitorPad(bool active) {
     if (active == p->pad.active)
         return;
     p->pad.active = active;
-    p->clear();
+    // Do not reset the ongoing digitizer stream when entering a panel.
+    p->pad.clear();
+    for(auto &it:p->hid)if(!it.second.digitizer)it.second.states.clear();
     p->subscribe();
 }
 void Engine::select(const std::wstring &key, bool direct) {

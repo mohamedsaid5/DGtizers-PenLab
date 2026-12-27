@@ -1,4 +1,7 @@
-This private Windows test package includes the unmodified Windows x64 libSign.dll
+Historical dependency only. PenLab 1.4.0 does not ship or load this runtime.
+
+Earlier releases
+The previous Windows package included the unmodified Windows x64 libSign.dll
 from the XPPen SDK V1.1.1.25. This third-party component remains the property
 of its respective rights holders. PenLab does not supply a redistribution license.
 Obtain the applicable vendor terms before any external distribution.

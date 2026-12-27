@@ -449,6 +449,7 @@ struct Session {
     PadEcho echo;
     void leavePanel(){
         panel.interrupt();echo.clear();down.clear();pressed.clear();cancelTap();
+        panelPenTime=-1;panelPenPackets=0;panelPenPressure=-1;
     }
     Obj service;
     int profile=0;
@@ -593,6 +594,11 @@ struct Session {
     bool side3=false, b3=false, eraseModeSeen=false, tipSeen=false;
     bool rawB1=false,rawB2=false,rawB3=false,rawRub=false;
     bool pointB1=false,pointB2=false,pointB3=false,pointRub=false;
+    qint64 panelPenTime=-1;
+    int panelPenPackets=0,panelPenPressure=-1;
+    bool rawEraseMode=false,pointEraseMode=false,genericSide=false;
+    bool provisionalErase=false,unknownContact=false;
+    bool nibLive()const{return contact&&!rub&&!b1&&!b2&&!b3&&!provisionalErase&&!unknownContact;}
     bool liveSide(int i) const {return i==1?b1:i==2?b2:i==3&&b3;}
     bool switchSeen(int i) const {return i==1?side:i==2?side2:i==3&&side3;}
     bool penDone(const Model &,int k) const {
@@ -607,14 +613,22 @@ struct Session {
     void switches(const Event &e) {
         bool &s1=e.penButtonsOnly?rawB1:pointB1, &s2=e.penButtonsOnly?rawB2:pointB2;
         bool &s3=e.penButtonsOnly?rawB3:pointB3, &end=e.penButtonsOnly?rawRub:pointRub;
+        if(!e.penButtonsOnly)genericSide=e.genericBarrel;
         s1=e.side; s2=e.side2; s3=e.side3; end=e.eraser && !e.eraseModeOnly;
-        b1=pointB1||rawB1; b2=pointB2||rawB2; b3=pointB3||rawB3;
+        b2=pointB2||rawB2; b3=pointB3||rawB3;
+        b1=rawB1||(pointB1&&(!genericSide||(!b2&&!b3)));
+        if(e.penButtonsOnly)rawEraseMode=e.eraser&&e.eraseModeOnly;
+        else pointEraseMode=e.eraser&&e.eraseModeOnly;
+        provisionalErase=pointEraseMode||rawEraseMode;
         rub=(rawRub||pointRub) && !(b1||b2||b3);
         side|=b1; side2|=b2; side3|=b3;
         eraseModeSeen |= e.eraser && e.eraseModeOnly;
         if(!e.penButtonsOnly && e.contact) {
-            if(rub) eraser=true;
-            else if(!e.eraser) tipSeen=true;
+            unknownContact=e.maximum>e.minimum && e.value==e.minimum;
+            if(!unknownContact){
+                if(rub)eraser=true;
+                else if(!provisionalErase&&!b1&&!b2&&!b3)tipSeen=true;
+            }
         }
     }
     QHash<int, int> dir, spin;
@@ -679,6 +693,7 @@ struct Session {
         }
         lineActive = contact = havePoint = b1 = b2 = b3 = rub = false;
         rawB1=rawB2=rawB3=rawRub=pointB1=pointB2=pointB3=pointRub=false;
+        provisionalErase=unknownContact=rawEraseMode=pointEraseMode=genericSide=false;
         hasChange = false;
         change = 0;
         current = -1;
@@ -749,7 +764,7 @@ struct Session {
             tilt = -1;
             tiltX = tiltY = 0;
             break;
-        case PenKeys: side = side2 = side3 = eraser = tipSeen = eraseModeSeen = false; break;
+        case PenKeys: probe.rubber={};side = side2 = side3 = eraser = tipSeen = eraseModeSeen = false; break;
         case Jitter: clearJitter(); break;
         case Dropouts: probe.ab[0]={};probe.ab[1]={};continuity=Continuity{}; break;
         case Draw: drawComplete=false; travel=strokeTravel=longestStroke=0.; drawSamples=strokeSamples=longestSamples=strokesStarted=0; break;
@@ -928,7 +943,17 @@ struct Session {
         dirty = true;
         activePointer=e.pointerId;
         if(task==Draw&&e.contact&&!undone.empty())undone.clear();
-        probe.input(e,u,v,raw,task,continuity);
+        // The pointer stream can say "tip" while the vendor stream is
+        // holding a physical tail or a barrel key. Keep pressure provenance.
+        if(task==PenKeys){
+            switches(e);
+            Event logical=e;
+            logical.side=b1;logical.side2=b2;logical.side3=b3;
+            logical.eraser=rub||provisionalErase;
+            logical.eraseModeOnly=!rub&&provisionalErase;
+            if(b1||b2||b3||unknownContact)logical.contact=false;
+            probe.input(logical,u,v,raw,task,continuity);
+        }else probe.input(e,u,v,raw,task,continuity);
         if(task==Dropouts)continuity.feed(e,u,v,raw);
         if (task == Coverage && e.contact && validPoint) {
             if(coverageSource<0 && priorSource>=0 && priorSource!=int(raw)){
@@ -959,8 +984,7 @@ struct Session {
             }
         }
         if (task == Tilt) hover |= !e.contact && !contact && validPoint;
-        if (task == PenKeys) switches(e);
-        else { b1=e.side; b2=e.side2; b3=e.side3; rub=e.eraser; }
+        if (task != PenKeys) { b1=e.side; b2=e.side2; b3=e.side3; rub=e.eraser; }
         if (e.value >= 0 && sensor::packet::plausible(e.value, e.minimum, e.maximum)) {
             S type = e.signalName == L"WinTab" ? "WinTab" : e.raw ? "HID" : "Windows Ink";
             if (type != source || e.maximum != max || e.minimum != low || rawPressure != e.raw) {

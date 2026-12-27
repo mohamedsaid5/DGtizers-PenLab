@@ -4,7 +4,7 @@
 #include <QWindow>
 #include "surface.h"
 #include "wintab.h"
-#include "xp_session.h"
+#include "xp_sdk.h"
 #include "qt-original/v18_test_page.h"
 #include "gui/penlab18_text.h"
 #include "original/identification.h"
@@ -177,6 +177,7 @@ static void info(QWidget *w, S s) {
 #include "usb_check.h"
 #include "display_guide.h"
 #include "coach.h"
+#include "guided_steps.h"
 #include "driver_hints.h"
 #include "shortcut_guard.h"
 #include "readouts.h"
@@ -190,11 +191,14 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
     bool needsUsbReview(const Session &a,const S &key) const {
         if(!usb.belongsTo(key) || usb.revision<=a.usbRevisionAtReset)return false;
         for(const auto &trial:usb.runs)
-            if(trial.result!=usbcheck::Result::stable)return true;
+            if(trial.result!=usbcheck::Result::stable||trial.stream.gapCount||trial.stream.pendingGap(trial.elapsed))return true;
         return false;
     }
-    xpsdk::Channel sdk;
-    S sdkKey,monitoredPanel;
+    S monitoredPanel,usbInput;
+    void routePen(){
+        const bool testingUsb=!usbInput.isEmpty()&&page==6;
+        engine.select((testingUsb?usbInput:active).toStdWString(),testingUsb?false:now().direct);
+    }
     bool controlsActive(){
         return prepared && page==0 && now().running && now().task==Controls &&
             devices.contains(active) && Session::applicable(Controls,model()) &&
@@ -207,18 +211,9 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             if(it!=sessions.end())it->leavePanel();
         }
         monitoredPanel=on?active:S();
+        // Keep passive Raw Input subscriptions. An SDK open can switch some
+        // devices into proprietary mode even after the worker exits.
         engine.monitorPad(on);
-#ifdef Q_OS_WIN
-        S target;
-        if(on && !demo && !wt && !rescan.isActive() && now().sdkAllowed() && !now().hidOwn &&
-           model().position() && now().identity.vidpid==devices[active].vidpid &&
-           std::count_if(devices.cbegin(),devices.cend(),xpsdk::potential)==1){
-            target=active+"/"+n(now().model);
-        }
-        if(target!=sdk.attempted)sdk.stop();
-        sdkKey=active;
-        sdk.sync(target);
-#endif
     }
     sensor::Engine engine;
     sensor::WinTab wintab;
@@ -270,17 +265,11 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
 #include "guided.inc"
     Lab() {
         installStudioFonts();
-        sdk.state=[this](bool up){
-            if(sessions.contains(sdkKey))sessions[sdkKey].sdkConnected(up);
+        usb.bindInput=[this](S key){
+            usbInput=key;
+            routePen();
         };
-        sdk.packet=[this](int type,int status,unsigned mask,unsigned vk,int wheel){
-            if(sdkKey==active && sdk.attempted==active+"/"+n(now().model) &&
-               controlsActive() && !rescan.isActive() && !wt){
-                now().sdkPacket(type,status,mask,vk,wheel);
-                canvas->update();
-            }
-        };
-        setWindowTitle("PenLab 1.3.0 Beta   •   DGtizers");
+        setWindowTitle("PenLab 1.4.0 Beta   •   DGtizers");
         setWindowIcon(QIcon(assets + "/studio.ico"));
         setObjectName("desk");
         setMinimumSize(820, 568);
@@ -340,7 +329,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             }
         });
     }
-    ~Lab() {prepared=false; sdk.stop(); qApp->removeEventFilter(this); qApp->removeNativeEventFilter(this); }
+    ~Lab() {usb.bindInput={};usb.stop();prepared=false;  qApp->removeEventFilter(this); qApp->removeNativeEventFilter(this); }
     void paintEvent(QPaintEvent *) override {
         // On a cold start a newly applied style can leave the top-level palette unchanged.
         QPainter painter(this);
@@ -488,7 +477,12 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         for(int i:{2,3})panelCol->addWidget(nav[i]);
         panelCol->addStretch();
         panelCol->addWidget(nav[5]);panelCol->addWidget(foldButton);
-        divide();foot=label("DGtizers    ·    1.3.0 Beta",11,"#aaaab8");
+        divide();foot=label("DGtizers    ·    1.4.0 Beta",11,"#aaaab8");
+        foot->setTextFormat(Qt::RichText);
+        foot->setText("<a style='color:#c3ccff;text-decoration:none' href='https://github.com/mohamedsaid5'>Developed by Glitch</a>");
+        foot->setOpenExternalLinks(true);
+        foot->setAccessibleName("Developed by Glitch · GitHub");
+        foot->setToolTip("github.com/mohamedsaid5");
         foot->setAlignment(Qt::AlignCenter);
         panelCol->addWidget(foot);
         foldSidebar(fold);
@@ -534,6 +528,8 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         setUpdatesEnabled(true);
     }
     void go(int i) {
+        if(page==6&&i!=6&&usb.running())usb.stop();
+        if(i==6)usb.gapLimit=qBound(25,pref.value("gapMs",65).toInt(),1000);
         if(focusMode && i!=0)full(false);
         if(page!=i)canvas->retirePointer();
         if (page != i)
@@ -574,7 +570,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         syncPad();
     }
     void scan() {
-        sdk.stop();
+        
         if (wt) {
             wintab.close();
             wt = false;
@@ -760,7 +756,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         }
         auto &s = now();
         if(!extra && !basicTask(s.task))s.changeTask(model().remote()?Controls:Pressure);
-        engine.select(key.toStdWString(), s.direct);
+        routePen();
         QSignalBlocker b(route);
         route->setCurrentIndex(wt ? 2 : s.direct ? 1 : 0);
         route->setEnabled(!active.isEmpty() && !s.running);
@@ -838,6 +834,11 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         if(i<0 || i>=Count)return;
         if(now().profile&&!showTask(i)){now().profile=0;fillTasks();}
         if(now().task!=i){
+            if(now().task==Controls){
+                engine.monitorPad(false);
+                canvas->retirePointer();
+                routePen();
+            }
             meter->release();
             now().changeTask(i);
             panelScroll->verticalScrollBar()->setValue(0);
@@ -977,7 +978,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         auto m = model();
         detailsArea->setVisible(detailsOpen);
         route->setVisible(detailsOpen);
-        metricsButton->setText(gridTools[0]->text().isEmpty()?S():detailsOpen?L("Pressure","الضغط"):L("Metrics","القياسات"));
+        metricsButton->setText(gridTools[0]->text().isEmpty()?S():detailsOpen?L("Back","رجوع"):L("Metrics","القياسات"));
         state->setVisible(!a.running || detailsOpen || (savedClock.isValid() && savedClock.elapsed()<3300));
         if(detailsOpen){
             QBitArray bits(48);
@@ -1083,7 +1084,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             return false;
         }
         if (m->message == WM_DEVICECHANGE || m->message == WM_INPUT_DEVICE_CHANGE) {
-            sdk.stop();
+            
             rescan.start(650);
             if (wt) {
                 wintab.close();
@@ -1095,11 +1096,18 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             }
         }
         if (m->message == WM_KILLFOCUS || m->message == WM_ACTIVATEAPP || m->message == WM_CANCELMODE) {
-            sdk.stop();
+            
+            if(m->message!=WM_ACTIVATEAPP||!m->wParam)usb.leaveInput();
             engine.events(msg);
             canvas->retirePointer();
             now().endStroke();
             now().down.clear();now().cancelTap();
+            return false;
+        }
+        if(page==6 && usb.running() && !usbInput.isEmpty() &&
+           QApplication::activeWindow()==this && devices.contains(usbInput)){
+            if(m->message==WM_INPUT||m->message==WM_POINTERUPDATE||m->message==WM_POINTERDOWN||m->message==WM_POINTERUP)
+                for(const auto &event:engine.events(msg))usb.receive(usbInput,event);
             return false;
         }
         if (page || !now().running || QApplication::activeWindow() != this ||
@@ -1110,7 +1118,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             return false;
         auto input = engine.events(msg);
         if (wt) {
-            input.erase(std::remove_if(input.begin(), input.end(), [](const Event &e) { return e.pen; }),
+            input.erase(std::remove_if(input.begin(), input.end(), [](const Event &e) { return e.pen&&!e.penButtonsOnly; }),
                         input.end());
             auto packets = wintab.events(msg);
             input.insert(input.end(), packets.begin(), packets.end());
@@ -1130,6 +1138,10 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             }
             if(e.pen && session.task==Controls){
                 if(session.model==10 || session.model==14)session.penTap(canvas->model,e);
+                if(!e.penButtonsOnly&&!e.cancelled){
+                    session.panelPenTime=clock.elapsed();++session.panelPenPackets;
+                    session.panelPenPressure=e.value;
+                }
                 continue;
             }
             if(e.penButtonsOnly || (e.pen && session.task==PenKeys)){

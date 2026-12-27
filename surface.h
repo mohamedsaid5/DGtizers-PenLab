@@ -154,7 +154,7 @@ class Surface : public QWidget {
                     if(!m.penTarget(k))continue;
                     double u = z[i].toDouble();
                     pulse({r.x() + r.width() * u, r.center().y()},
-                          i==0 ? a.contact&&!a.rub : k==4?a.rub:a.liveSide(k),
+                          i==0 ? a.nibLive() : k==4?a.rub:a.liveSide(k),
                           a.penDone(m,k),
                           i==0 ? "•" : k==4?"E":n(k),
                           0, false);
@@ -372,7 +372,37 @@ class Surface : public QWidget {
             p.drawPoints(dotPoints.constData(),dotPoints.size());
         }
         SurfaceGuides guides{p,a,model,double(w),double(h),full};
-        guides.draw();
+        const auto &trial=a.probe.trial;
+        if(trial.id<0)guides.draw();
+        else {
+            p.save();
+            p.setBrush(Qt::NoBrush);p.setPen(QPen(QColor(teal()),2,Qt::DashLine,Qt::RoundCap));
+            auto line=[&](double y,bool current){
+                auto color=QColor(current?teal():muted());
+                p.setPen(QPen(color,2,Qt::DashLine,Qt::RoundCap));
+                p.drawLine(QPointF(w*.09,y),QPointF(w*.91,y));
+                p.setBrush(color);p.drawEllipse(QPointF(w*.09,y),5,5);p.setBrush(Qt::NoBrush);
+                p.drawLine(QPointF(w*.91-12,y-7),QPointF(w*.91,y));p.drawLine(QPointF(w*.91-12,y+7),QPointF(w*.91,y));
+            };
+            switch(trial.id){
+            case inspection::Fast:
+                for(int i=0;i<3;++i)line(h*(i+1)/4.,trial.value==i);
+                break;
+            case inspection::Ramp:case inspection::Slow:line(.5*h,true);break;
+            case inspection::Edge:
+                for(int j=0;j<4;++j){
+                    p.setPen(QPen(QColor((trial.mask&(1<<j))?successInk():muted()),5,Qt::SolidLine,Qt::RoundCap));
+                    int x=j%2?w-9:9,y=j%2?h-9:9;
+                    if(j<2)p.drawLine(x,16,x,h-16);else p.drawLine(16,y,w-16,y);
+                }break;
+            case inspection::Ghost:case inspection::Freeze:case inspection::Spike:
+                p.drawEllipse(QRectF(.18*w,.19*h,.64*w,.62*h));break;
+            default:
+                p.drawEllipse(QPointF(.5*w,.5*h),28,28);
+                p.setBrush(QColor(teal()));p.drawEllipse(QPointF(.5*w,.5*h),4,4);
+            }
+            p.restore();
+        }
         if(t==Draw&&zoom!=1.){
             p.translate((w-1)/2.,(h-1)/2.);p.scale(zoom,zoom);p.translate(-(w-1)/2.,-(h-1)/2.);
         }
@@ -488,9 +518,51 @@ class Pattern : public QWidget {
     }
 };
 
+#include <QThreadPool>
+#include <QRunnable>
 class Tile : public QStyledItemDelegate {
+    struct Request {S path,key;int limit;QSize size;QPersistentModelIndex item;};
+    QThreadPool pool;
+    QList<Request> pending;
+    QSet<S> busy,failed;
+    void pump(){
+        auto view=qobject_cast<QListView*>(parent());
+        while(view && busy.size()<2 && !pending.isEmpty()){
+            const Request req=pending.takeLast();
+            if(!req.item.isValid() || !view->visualRect(req.item).intersects(view->viewport()->rect()))continue;
+            if(busy.contains(req.key)||failed.contains(req.key))continue;
+            QPixmap hit;if(QPixmapCache::find(req.key,&hit))continue;
+            busy.insert(req.key);
+            // A dedicated bounded pool waits for workers before this QObject
+            // can be destroyed. Never dereference a model index on a worker.
+            pool.start(QRunnable::create([this,path=req.path,key=req.key,limit=req.limit,size=req.size]{
+                auto image=decodeArt(path,limit,false,size);
+                QMetaObject::invokeMethod(this,[this,key,image=std::move(image)]()mutable{
+                    busy.remove(key);
+                    if(image.isNull())failed.insert(key);
+                    else cacheArt(key,std::move(image));
+                    if(auto view=qobject_cast<QListView*>(parent()))view->viewport()->update();
+                    pump();
+                },Qt::QueuedConnection);
+            }));
+        }
+    }
+    QPixmap request(const QModelIndex &item,QSize size){
+        const S file=item.data(Qt::UserRole+1).toString();
+        if(file.isEmpty())return {};
+        const int limit=qMax(380,2*size.width());
+        const S key=artKey(file,limit,false,size);
+        QPixmap pix;
+        if(QPixmapCache::find(key,&pix)||failed.contains(key)||busy.contains(key))return pix;
+        for(auto &req:pending)if(req.key==key){req.item=item;return {};}
+        if(pending.size()>=64)pending.removeFirst();
+        pending.append(Request{file,key,limit,size,QPersistentModelIndex(item)});
+        if(busy.size()<2)QTimer::singleShot(0,this,[this]{pump();});
+        return {};
+    }
   public:
     using QStyledItemDelegate::QStyledItemDelegate;
+    ~Tile()override{pending.clear();pool.waitForDone();}
     QSize sizeHint(const QStyleOptionViewItem &, const QModelIndex &) const override { return {225, 175}; }
     static QPixmap thumbnail(const S &file,QSize target) {
         return artwork(file,qMax(380,2*target.width()),false,target);
@@ -510,10 +582,14 @@ class Tile : public QStyledItemDelegate {
         p->setPen(Qt::NoPen);
         const auto area=box.adjusted(7,6,-7,-6);
         const auto target=area.size()*p->device()->devicePixelRatioF();
-        const auto pic=thumbnail(i.data(Qt::UserRole+1).toString(),target);
+        const auto pic=const_cast<Tile*>(this)->request(i,target);
         penlab_art::backdrop(*p,pic,box,7);
         if (!pic.isNull()) drawPic(*p,pic,fit(pic.size(),area));
-        else textAt(*p,area,L("Photo unavailable","الصورة غير متاحة"),muted(),12);
+        else {
+            S file=i.data(Qt::UserRole+1).toString();
+            auto missing=file.isEmpty()||failed.contains(artKey(file,qMax(380,2*target.width()),false,target));
+            textAt(*p,area,missing?L("Photo unavailable","الصورة غير متاحة"):L("Loading…","تحميل…"),muted(),12);
+        }
         if (active) {
             QPointF at(o.direction==Qt::RightToLeft?box.right()-13:box.left()+13,box.top()+13);
             p->setPen(Qt::NoPen);

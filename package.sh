@@ -12,10 +12,6 @@ trap 'rm -rf -- "$work"' EXIT
 stage="$work/stage"
 x86_64-w64-mingw32-objdump -f "$app" | grep -q 'file format pei-x86-64'
 qtstage "$stage"
-xp_dll="$PENLAB_XPPEN_DLL"
-echo "748bbf518ab2929f479386316d145b617cc15f6198f78ddedabf287681e6f9e6  $xp_dll" | sha256sum --quiet -c -
-mkdir -p "$stage/sdk"
-cp "$xp_dll" "$stage/sdk/libSign.dll"
 cp "$app" "$stage/PenLab.exe"
 cp -R assets notices "$stage/"
 if [[ -d IT ]]; then cp -R IT "$stage/"; fi
@@ -41,14 +37,14 @@ for rel in reversed(dirs):
 PY
 for mode in setup portable; do
     extra=()
-    name=PenLab-Setup-1.3.0-Beta.exe
+    name=PenLab-Setup-1.4.0-Beta.exe
     if [[ "$mode" == portable ]]; then
         extra=(-DPORTABLE)
-        name=PenLab-1.3.0-Beta.exe
+        name=PenLab-1.4.0-Beta.exe
     fi
     makensis -NOCD -V2 "-DSTAGE=$stage" "-DMANIFEST=$work/delete.nsh" "-DOUTPUT=$work/$name" "${extra[@]}" packaging/penlab.nsi
 done
-for name in PenLab-Setup-1.3.0-Beta.exe PenLab-1.3.0-Beta.exe; do
+for name in PenLab-Setup-1.4.0-Beta.exe PenLab-1.4.0-Beta.exe; do
     cp "$work/$name" "$out/"
     sha256sum "$out/$name"
 done

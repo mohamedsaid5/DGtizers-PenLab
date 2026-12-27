@@ -132,7 +132,7 @@ struct Trial {
     void sample(const Event &e,double u,double v,double ratio,int gap,int spike){
         if(id<0||complete()||id==Bounce)return;
         if(id!=Rubber&&(e.eraser||e.eraseModeOnly)){interrupt();return;}
-        if(!(u>=0&&v>=0&&u<=1&&v<=1)){interrupt();return;}
+        if(id!=Rubber&&!(u>=0&&v>=0&&u<=1&&v<=1)){interrupt();return;}
         if(!started){at=e.time;started=true;}
         uint dt=e.time-prev,ms=e.time-at;
         if(ms>INT_MAX)return;
@@ -231,7 +231,9 @@ struct Evidence {
             }
             source=type;low=e.minimum;high=e.maximum;
         }
-        if(!(u>=0&&u<=1&&v>=0&&v<=1)){stop();return;}
+        // A pen switch report may have pressure but no coordinates. Neither
+        // the eraser count nor the pressure statistics require a position.
+        if(task!=PenKeys&&!(u>=0&&u<=1&&v>=0&&v<=1)){stop();return;}
         if(e.contact&&ok){
             if(e.eraser&&!e.eraseModeOnly&&!e.side&&!e.side2&&!e.side3)rubber.add(e.value);
             else if(!e.eraser){
@@ -241,7 +243,7 @@ struct Evidence {
         }
         if(e.contact&&!e.eraser&&(task==Coverage||task==Dropouts||task==Draw)){
             if(tablet){window.stop();surface.feed(u,v,e.time,p,gap);}
-            else if(e.x>=0&&e.x<=1&&e.y>=0&&e.y<=1){window.stop();surface.feed(e.x,e.y,e.time,p,gap);}
+            else if(e.x>=0&&e.x<=1&&e.y>=0&&e.y<=1){window.feed(u,v,e.time,p,gap);surface.feed(e.x,e.y,e.time,p,gap);}
             else{surface.stop();window.feed(u,v,e.time,p,gap);}
         }else {surface.stop();window.stop();}
         if(trial.id>=0&&target(trial.id)==task){

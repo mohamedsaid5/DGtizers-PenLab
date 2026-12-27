@@ -61,6 +61,7 @@ struct Event {
     // A supplemental switch snapshot has no coordinates or contact sample.
     // Erase mode can come from a mapped barrel button as well as a tail.
     bool penButtonsOnly = false, eraseModeOnly = false, side3 = false;
+    bool genericBarrel=false; // Ink can collapse several switches into one flag.
 };
 
 // All calls on the GUI thread. Scan on plug/unplug or request. Never run it on a pen event.

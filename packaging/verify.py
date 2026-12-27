@@ -13,7 +13,7 @@ def release_version(executable):
         info, = pe.VS_FIXEDFILEINFO
         version = (info.FileVersionMS >> 16, info.FileVersionMS & 65535,
                    info.FileVersionLS >> 16, info.FileVersionLS & 65535)
-        assert version == (1, 3, 0, 0), (executable.name, version)
+        assert version == (1, 4, 0, 0), (executable.name, version)
 
 def symbols(root):
     files={path.name.casefold(): pefile.PE(str(path),fast_load=True,max_symbol_exports=65535) for path in root.rglob("*") if path.suffix.casefold() in (".dll",".exe")}
@@ -22,11 +22,7 @@ def symbols(root):
         assert pe.FILE_HEADER.Machine==0x8664, name
         pe.parse_data_directories(directories=[0,1,13])
         exported[name]={e.name or e.ordinal for e in getattr(getattr(pe,"DIRECTORY_ENTRY_EXPORT",None),"symbols",[])}
-    needed = ("Initialize", "Clean", "OpenDevice", "CloseDevice", "GetDeviceInfo", "RegisterDataCallBack",
-              "UnregisterDataCallBack", "RegisterDevNotifyCallBack", "UnregisterDevNotifyCallBack")
-    assert all(("sign"+v).encode() in exported["libsign.dll"] for v in needed)
-    assert sha256((root/"sdk/libSign.dll").read_bytes()).hexdigest()=="748bbf518ab2929f479386316d145b617cc15f6198f78ddedabf287681e6f9e6"
-    print("Verified XPPen x64 runtime hash and all nine SDK entry points")
+    assert "libsign.dll" not in files, "This build uses passive controls only"
     oslibs=set()
     for name,pe in files.items():
         for entry in getattr(pe,'DIRECTORY_ENTRY_IMPORT',[])+getattr(pe,'DIRECTORY_ENTRY_DELAY_IMPORT',[]):
@@ -70,8 +66,8 @@ def packaged(archive,dest):
 if __name__=="__main__":
     folder=(Path(sys.argv[1]) if len(sys.argv)>1 else Path("dist")).resolve()
     with TemporaryDirectory() as temp:
-        first=packaged(folder/'PenLab-1.3.0-Beta.exe',Path(temp)/'portable')
-        second=packaged(folder/'PenLab-Setup-1.3.0-Beta.exe',Path(temp)/'installer')
+        first=packaged(folder/'PenLab-1.4.0-Beta.exe',Path(temp)/'portable')
+        second=packaged(folder/'PenLab-Setup-1.4.0-Beta.exe',Path(temp)/'installer')
         assert first==second,(first.keys()^second.keys())
         if len(sys.argv)>2:
             assert first["PenLab.exe"]==sha256(Path(sys.argv[2]).read_bytes()).hexdigest()

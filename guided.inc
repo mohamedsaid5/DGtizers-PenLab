@@ -17,7 +17,7 @@ int visibleIndex(int first,int direction) {
 }
 void advanceStep(int direction=1) {
     if(page || !now().running)return;
-    if(now().probe.trial.id>=0){now().probe.finish();openDiagnostics(3);return;}
+    if(now().probe.trial.id>=0){if(focusMode)full(false);now().probe.finish();openDiagnostics(3);return;}
     const int dest=visibleIndex(now().task+direction,direction);
     if(dest<0){
         if(direction==1){
@@ -345,7 +345,7 @@ void stepReadout(const Session &a,const Model &m,bool activeStep) {
         int target=0,seen=0;
         for(int k=0;k<=4;++k)if(m.penTarget(k)){++target;seen+=a.penDone(m,k);}
         S caption=a.b1?L("Side 1","الزر الأول"):a.b2?L("Side 2","الزر الثاني"):a.b3?L("Side 3","الزر الثالث"):
-            a.rub?L("Eraser","الممحاة"):a.contact?L("Nib","السن"):L("Pen signals","إشارات القلم");
+            a.rub?L("Eraser","الممحاة"):a.provisionalErase?L("Erase mode","وضع المسح"):a.nibLive()?L("Nib","السن"):L("Pen signals","إشارات القلم");
         info(caption,fraction(seen,target),a.tipSeen?L("Tip detected","تم رصد السن"):L("Tap the nib","المس بالسن"),
             !m.knownPen()?L("Unknown pen layout. Verify its buttons.","أزرار القلم غير مؤكدة. راجع القلم الفعلي."):
             L("Switches   ","أزرار جانبية   ")+n(m.penSides())+
@@ -375,6 +375,8 @@ void stepReadout(const Session &a,const Model &m,bool activeStep) {
         int released=0;
         for(int i=1;i<=m.keys;++i)released+=a.up.contains(i)&&!a.down.contains(i);
         S numbers=m.keys+m.dials>0&&m.position()&&!a.ambig?fraction(matched?released+both:0,m.keys+m.dials):na();
+        if(a.panelPenTime>=0&&clock.elapsed()-a.panelPenTime<950)
+            numbers+=L("  ·  Pen active ","  ·  القلم شغال ")+n(a.panelPenPackets);
         info(a.sdkOwn?S("XPPen SDK"):a.hidOwn?L("Hardware · HID","الجهاز · HID"):
              a.sdkReady?L("SDK ready","SDK جاهز"):L("Controls recorded","عناصر تم رصدها"),numbers,
              m.keys?L("Keys released","الأزرار بعد الرفع")+"   "+fraction(matched?released:0,m.keys):m.id<0?L("Keys unconfirmed","عدد الأزرار غير مؤكد"):L("No keys listed","لا توجد أزرار مسجّلة"),
@@ -500,6 +502,7 @@ void initCoach(QVBoxLayout *sc) {
     usbShortcut->setIcon(symbol(11,teal()));
     usbShortcut->setToolTip(L("Check connection stability, even if no tablet appears.","افحص ثبات الاتصال حتى لو الجهاز مش ظاهر."));
     howTo=btn(L("How to test","طريقة الفحص"),[this]{
+        if(detailsOpen)howTo->setChecked(true);
         pref.setValue("guidedMotion",howTo->isChecked());
         detailsOpen=false;panelScroll->verticalScrollBar()->setValue(0);refreshMetrics();
     },"accept");
@@ -618,7 +621,33 @@ void toggleLayoutCheck(){
     }
     canvas->update();refreshMetrics();
 }
+void guideStatus(){
+    if(!howTo)return;
+    const bool compact=width()-side->width()<850;
+    const bool on=howTo->isChecked();
+    const auto state=!on?L("Off","متوقف"):detailsOpen?L("Hidden","مخفي"):L("On","شغّال");
+    const auto name=(compact?L("Guide","الشرح"):L("How to test","طريقة الفحص"))+" · "+state;
+    if(howTo->text()==name)return;
+    howTo->setText(name);howTo->setAccessibleName(name);
+    const S color=on&&!detailsOpen?successInk():muted();
+    howTo->setStyleSheet("QPushButton{font-size:12px;font-weight:600;padding:0 8px;border:1px solid "+color+
+        ";border-radius:7px;color:"+color+";background:"+(on&&!detailsOpen?wash():card())+"}");
+    ui::adorn(howTo,on&&!detailsOpen?ui::Success:ui::Play,color,15);
+    howTo->setToolTip(on&&!detailsOpen?L("Hide the guide. Testing will continue.","إخفاء الشرح مع استمرار الفحص."):
+        L("Show instructions. Start the test separately.","اعرض الخطوات. ابدأ الفحص من زر البدء."));
+}
 void updateCoach(const Session &a,const Model &m){
+    guideStatus();
+    const bool trialActive=a.probe.trial.id>=0;
+    const bool drawing=a.task==Draw&&!trialActive;
+    gridTools[0]->setVisible(drawing);
+    gridTools[0]->setEnabled(drawing&&a.running&&!a.strokes.isEmpty());
+    gridTools[1]->setVisible(!trialActive&&(drawing||a.task==Coverage));
+    gridTools[1]->setEnabled(devices.contains(active)&&!m.remote());
+    gridTools[2]->setEnabled(devices.contains(active)||!a.id.isEmpty());
+    gridTools[3]->setEnabled(!a.id.isEmpty());
+    gridTools[4]->setVisible(a.task!=Photo&&a.task!=Controls&&a.task!=PenKeys&&!m.remote());
+    gridTools[4]->setEnabled(devices.contains(active));
     syncGuard(a,m);
     const bool show=howTo->isChecked() && !detailsOpen;
     const bool relevant=Session::applicable(a.task,m);
@@ -626,7 +655,7 @@ void updateCoach(const Session &a,const Model &m){
     if(lessonTask!=a.task||lessonDevice!=active||!show){
         previewIndex=-1;lessonTask=a.task;lessonDevice=active;
     }
-    penLayoutChoice->setVisible(a.task==PenKeys&&relevant&&!detailsOpen);
+    penLayoutChoice->setVisible(!trialActive&&a.task==PenKeys&&relevant&&!detailsOpen);
     if(penLayoutChoice->currentIndex()!=a.penOverride+1){
         QSignalBlocker block(penLayoutChoice);penLayoutChoice->setCurrentIndex(a.penOverride+1);
     }
@@ -635,9 +664,9 @@ void updateCoach(const Session &a,const Model &m){
     const bool checkingRow=a.task==Dropouts&&a.running&&!detailsOpen&&!a.continuity.done();
     shortRow->setVisible(checkingRow);
     shortRow->setEnabled(checkingRow&&a.continuity.canFinishShort()&&(a.continuity.lift||a.continuity.stale()));
-    tracePen->setVisible((a.task==Draw||a.task==Rate||a.task==Coverage)&&!detailsOpen&&!m.remote()&&!active.isEmpty());
+    tracePen->setVisible(!trialActive&&(a.task==Draw||a.task==Rate||a.task==Coverage)&&!detailsOpen&&!m.remote()&&!active.isEmpty());
     comparePen->setVisible(a.task==Dropouts&&a.running&&a.continuity.done()&&!a.continuity.comparing&&!detailsOpen);
-    const bool canGuide=a.running && a.task==Controls && relevant && !detailsOpen && a.panel.eligible;
+    const bool canGuide=!trialActive && a.running && a.task==Controls && relevant && !detailsOpen && a.panel.eligible;
     checkLayout->setVisible(canGuide);
     if(canGuide){
         const auto &g=a.panel;
@@ -662,11 +691,11 @@ void updateCoach(const Session &a,const Model &m){
         L("Tap the nib, then test the available switches.","المس بالسن وجرّب الأزرار الموجودة."));
     if(a.probe.trial.id>=0&&illustrated){
         const auto &trial=a.probe.trial;
-        previewTools->hide();coachVisual->show();coachVisual->setCurrentWidget(example);
-        example->setProperty("tail",m.hasTail());example->setProperty("buttons",qMax(0,m.penSides()));
-        example->follow(a.task,trial.id==inspection::Rubber?4:0);
-        S progress=trial.goal==5000?QChar(0x2066)+num(trial.value/1000.,1)+" / 5 s"+QChar(0x2069):fraction(qMin(trial.value,trial.goal),trial.goal);
-        auto html="<b>"+L("Progress   ","التقدم   ")+progress+"</b><br>"+L("Flags   ","ملاحظات   ")+n(trial.alerts);
+        previewTools->hide();coachVisual->hide();
+        auto html="<b>1</b>  "+escape(inspection::prepare(trial.id))+"<br><b>2</b>  "+escape(inspection::lesson(trial.id))+
+            "<br><b>3</b>  "+escape(trial.complete()?inspection::meaning(trial.id,trial.alerts>0):trial.feedback())+
+            "<br><br><b>"+L("Live   ","مباشر   ")+inspection::progressText(trial)+"</b><br>"+
+            L("Flags   ","ملاحظات   ")+n(trial.alerts);
         if(trial.lowest!=INT_MAX)html+="<br>"+L("Minimum   ","أقل ضغط   ")+n(trial.lowest)+"<br>"+L("Peak   ","أعلى ضغط   ")+n(trial.highest);
         if(trial.id==inspection::Freeze)html+="<br>"+L("Longest gap   ","أطول فجوة   ")+QChar(0x2066)+n(trial.highest)+" ms"+QChar(0x2069);
         if(directions->text()!=html)directions->setText(html);
@@ -683,14 +712,20 @@ void updateCoach(const Session &a,const Model &m){
         lessonCurrent=target;
         if(previewIndex>=0)target=previewIndex;
         const S count=n(target+1)+"/"+n(lessonCount);
-        const S tracking=previewIndex<0?L("Live ","مباشر ")+count:L("Resume ","متابعة ")+count;
+        const S tracking=previewIndex<0?(a.running?L("Live ","مباشر "):L("Guide ","شرح "))+count:L("Resume ","متابعة ")+count;
         if(previewLive->text()!=tracking)previewLive->setText(tracking);
+        if(previewIndex<0){
+            auto lead=!a.running?L("Press Start to record","اضغط بدء الفحص للتسجيل"):
+                a.complete(a.task,m)?L("Recorded • review or continue","اتسجّل • راجع أو كمّل"):
+                L("Now  ","دلوقتي  ")+count;
+            rows.append("<div style='color:"+teal()+"'><b>"+lead+"</b></div>");
+        }
         if(previewIndex>=0)rows.append("<div style='color:"+teal()+"'><b>"+L("Example only","شرح الحركة فقط")+"</b></div>");
         for(int j=0;j<lesson.size();j++){
             bool done=lesson[j].recorded;
             bool current=target==j && (previewIndex>=0||!done);
             auto color=current?ink():done?successInk():muted();
-            S marker=done?S("✓"):n(j+1);
+            S marker=done?S("✓ ")+n(j+1):n(j+1);
             rows.append("<div style='margin-bottom:4px;color:"+color+"'>"+
                 (current?"<b>":"")+marker+"&nbsp; "+escape(lesson[j].text)+(current?"</b>":"")+"</div>");
         }

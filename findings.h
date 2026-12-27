@@ -97,7 +97,8 @@ struct Grid {
         for(int i=0;i<cells.size();++i){
             QRectF tile(r.x()+i%cols*w,r.y()+i/cols*h,w,h);
             p.setPen(i==selected?QPen(QColor(ink()),2):QPen(Qt::NoPen));p.setBrush(color(cells[i]));
-            p.drawRoundedRect(tile.adjusted(2,2,-2,-2),qMin(5.,w*.14),qMin(5.,h*.14));
+            double pad=qMin(2.,qMin(w,h)*.18);
+            p.drawRoundedRect(tile.adjusted(pad,pad,-pad,-pad),qMin(5.,w*.14),qMin(5.,h*.14));
             if(!mode&&cells[i].gaps&&w>18&&h>17){
                 p.setPen(QColor("#241a23"));p.drawText(tile,Qt::AlignCenter,cells[i].runs>1?"!":"·");
             }

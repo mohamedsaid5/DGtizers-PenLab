@@ -183,12 +183,13 @@ static void backdrop(QPainter &p,const QPixmap &pic,QRectF bounds,qreal radius) 
 
 // All compositing is theme-neutral. Qt's bounded LRU holds only the final
 // thumbnail for a grid item, never its full decoded source or a copy per theme.
-static QPixmap artwork(const S &file,int limit=1600,bool mapped=false,QSize thumbnail={}) {
-    if (file.isEmpty() || limit<=0) return {};
-    const S key="penlab:art:"+n(limit)+":"+n(mapped)+":"+n(thumbnail.width())+":"+
+static S artKey(const S &file,int limit,bool mapped,QSize thumbnail){
+    return "penlab:art:"+n(limit)+":"+n(mapped)+":"+n(thumbnail.width())+":"+
                 n(thumbnail.height())+":"+file;
-    QPixmap pic;
-    if (QPixmapCache::find(key,&pic)) return pic;
+}
+// Safe on image workers. The QPixmap conversion and both caches stay on the UI thread.
+static QImage decodeArt(const S &file,int limit,bool mapped,QSize thumbnail) {
+    if (file.isEmpty() || limit<=0) return {};
     QImageReader reader(file);
     const auto size=reader.size();
     if (size.isEmpty() || size.width()>10000 || size.height()>10000) return {};
@@ -210,8 +211,20 @@ static QPixmap artwork(const S &file,int limit=1600,bool mapped=false,QSize thum
             }
         }
     }
-    pic=QPixmap::fromImage(std::move(im));
+    return im;
+}
+static QPixmap cacheArt(const S &key,QImage im) {
+    if(im.isNull())return {};
+    const auto tone=penlab_art::classify(im);
+    auto pic=QPixmap::fromImage(std::move(im));
     penlab_art::tones().insert(pic.cacheKey(),new penlab_art::Tone(tone));
     QPixmapCache::insert(key,pic);
     return pic;
+}
+
+static QPixmap artwork(const S &file,int limit=1600,bool mapped=false,QSize thumbnail={}) {
+    const S key=artKey(file,limit,mapped,thumbnail);
+    QPixmap pic;
+    if (QPixmapCache::find(key,&pic))return pic;
+    return cacheArt(key,decodeArt(file,limit,mapped,thumbnail));
 }

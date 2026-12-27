@@ -241,6 +241,9 @@ void catalogPage() {
     gallery->setViewMode(QListView::IconMode);
     gallery->setResizeMode(QListView::Adjust);
     gallery->setMovement(QListView::Static);
+    gallery->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
+    gallery->setSpacing(0);
+    gallery->verticalScrollBar()->setSingleStep(36);
     gallery->setUniformItemSizes(true);
     gallery->setGridSize(QVector<QSize>{{231,179},{273,211},{323,248}}.value(pref.value("tileSize",0).toInt(),QSize(231,179))); // 0x14001f8a0, 0xb3000000e7
     gallery->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
@@ -547,7 +550,9 @@ void deviceInfo() {
         inventoryKeys<<key;
         const auto tone=active==key?teal():ink();
         S panel=active==key?wash():bg();
-        html+="<table width='100%' cellspacing='0' cellpadding='12' bgcolor='"+panel+"'><tr>";
+        // Reserve gutters around the thumbnail. Qt rich text tracks table
+        // direction and paragraph direction independently for inline images.
+        html+="<table dir='ltr' width='98%' cellspacing='0' cellpadding='10' bgcolor='"+panel+"'><tr>";
         S action="<td valign='middle' align='center' width='114'>";
         if(active==key)action+="<b style='color:"+teal()+"'>"+L("●  Selected","●  المحدد")+"</b><br>";
         if(row>=0)action+="<a href='inspect:"+n(listed-1)+"' style='color:"+teal()+"'>"+
@@ -566,7 +571,8 @@ void deviceInfo() {
                 paint.end();
                 auto url=QUrl("modelpic:"+n(listed));
                 inventory->document()->addResource(QTextDocument::ImageResource,url,tile.toImage());
-                photo="<td valign='middle' width='150'><img width='150' height='96' src='"+url.toString()+"'></td>";
+                photo="<td valign='middle' align='center' width='158'><p dir='ltr' align='center' style='margin:0'>"
+                      "<img width='124' height='79' src='"+url.toString()+"'></p></td>";
             }
         }
         if(photo.isEmpty()&&pref.value("devicePhotos",true).toBool()){
@@ -576,7 +582,7 @@ void deviceInfo() {
                   L("No model photo","الصورة غير متاحة")+"</td>";
         }
         html+=(ar?action:photo);
-        html+="<td valign='middle'><p style='margin:0 0 5px 0;font-size:16px;color:"+tone+"'><b>"+
+        html+="<td valign='middle' dir='"+S(ar?"rtl":"ltr")+"'><p style='margin:0 0 5px 0;font-size:16px;color:"+tone+"'><b>"+
               fixed(escape(label))+"</b></p>";
         if(sessions.contains(key)&&sessions[key].samples>0)++tested;
         QStringList channels;
@@ -696,6 +702,8 @@ void statePage() {
     }));
     inventory=new QTextBrowser;
     styleReportView(inventory);inventory->setOpenLinks(false);
+    inventory->setWordWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+    inventory->document()->setDocumentMargin(10);
     connect(inventory,&QTextBrowser::anchorClicked,w,[this](QUrl url){
         if(url.scheme()!="inspect" && url.scheme()!="download")return;
         bool valid=false;
