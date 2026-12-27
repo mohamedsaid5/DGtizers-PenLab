@@ -9,7 +9,7 @@ Download the two Windows x64 files from [the GitHub release](https://github.com/
 | File | SHA-256 |
 | --- | --- |
 | PenLab-Setup-1.4.0-Beta.exe | `9ea1f953d71e69d9e1b682351e674983fc519123d259957d759e9f0012c2d70a` |
-| PenLab-1.4.0-Beta.exe | `bbd952ae24f8260ba14a6cf015ea8dbfe804d53f4449b9c656d216fbeb32fb00` |
+| PenLab-1.4.0-Beta.exe | `44e22486643c9a39bbb1aed49ad02fab09c2a514f0e547d944fde7fef8d8e42f` |
 
 A matching hash confirms the downloaded bytes match this build. It does not certify the publisher or rule out malware.
 
