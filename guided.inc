@@ -345,7 +345,7 @@ void stepReadout(const Session &a,const Model &m,bool activeStep) {
         int target=0,seen=0;
         for(int k=0;k<=4;++k)if(m.penTarget(k)){++target;seen+=a.penDone(m,k);}
         S caption=a.b1?L("Side 1","الزر الأول"):a.b2?L("Side 2","الزر الثاني"):a.b3?L("Side 3","الزر الثالث"):
-            a.rub?L("Eraser","الممحاة"):a.contact?L("Nib","السن"):L("Pen signals","إشارات القلم");
+            a.rub?L("Eraser","الممحاة"):a.provisionalErase?L("Erase mode","وضع المسح"):a.nibLive()?L("Nib","السن"):L("Pen signals","إشارات القلم");
         info(caption,fraction(seen,target),a.tipSeen?L("Tip detected","تم رصد السن"):L("Tap the nib","المس بالسن"),
             !m.knownPen()?L("Unknown pen layout. Verify its buttons.","أزرار القلم غير مؤكدة. راجع القلم الفعلي."):
             L("Switches   ","أزرار جانبية   ")+n(m.penSides())+
@@ -375,6 +375,8 @@ void stepReadout(const Session &a,const Model &m,bool activeStep) {
         int released=0;
         for(int i=1;i<=m.keys;++i)released+=a.up.contains(i)&&!a.down.contains(i);
         S numbers=m.keys+m.dials>0&&m.position()&&!a.ambig?fraction(matched?released+both:0,m.keys+m.dials):na();
+        if(a.panelPenTime>=0&&clock.elapsed()-a.panelPenTime<950)
+            numbers+=L("  ·  Pen active ","  ·  القلم شغال ")+n(a.panelPenPackets);
         info(a.sdkOwn?S("XPPen SDK"):a.hidOwn?L("Hardware · HID","الجهاز · HID"):
              a.sdkReady?L("SDK ready","SDK جاهز"):L("Controls recorded","عناصر تم رصدها"),numbers,
              m.keys?L("Keys released","الأزرار بعد الرفع")+"   "+fraction(matched?released:0,m.keys):m.id<0?L("Keys unconfirmed","عدد الأزرار غير مؤكد"):L("No keys listed","لا توجد أزرار مسجّلة"),

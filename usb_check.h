@@ -19,6 +19,21 @@ struct UsbCheckState {
     quint64 revision=0;
     OtherPC peer = OtherPC::unknown;
     QTimer timer;
+    usbcheck::Notifications notifications;
+    int gapLimit=65;
+    std::function<void(S)> bindInput;
+    void receive(const S &key,const Event &event) {
+        if(!running()||last().blind()||!last().connected||key!=str(last().key)||!event.pen||event.penButtonsOnly)return;
+        if(event.cancelled){runs.back().stream.interrupt();return;}
+        runs.back().stream.receive(int(clock.elapsed()),event.time,event.contact);
+    }
+    void leaveInput(){
+        if(running()){runs.back().stream.interrupt();runs.back().stream.lostFocus=true;}
+    }
+    void releaseInput(){
+        notifications.close();
+        if(bindInput)bindInput({});
+    }
     QElapsedTimer clock;
     std::function<usbcheck::Snapshot()> read = usbcheck::readPresent;
 
@@ -37,13 +52,14 @@ struct UsbCheckState {
     }
     void reset() {
         timer.stop();
+        if(running())releaseInput();
         runs.clear(); dates.clear(); ids.clear();
         chosen=manuallyChosen=false; selected.clear(); displayName.clear(); labelText.clear();
         peer=OtherPC::unknown; stage=0; configuring=true;
     }
     bool canCompare() const {
         return !runs.empty() && runs.size()<3 &&
-            (last().result==Result::interrupted || last().result==Result::absent);
+            (last().result==Result::interrupted || last().result==Result::absent || (last().result==Result::stable && last().stream.gapCount));
     }
     bool differentModel(S vid) const {
         for (int i=0;i<stage && i<ids.size();++i)
@@ -61,19 +77,25 @@ struct UsbCheckState {
         runs.push_back(std::move(r));
         ids<<vid; dates<<QDateTime::currentDateTime().toString(Qt::ISODate);
         peer=OtherPC::unknown; configuring=false;
+        if(bindInput&&!selected.isEmpty())bindInput(selected);
         clock.start();
+        runs.back().stream.threshold=gapLimit;
+        runs.back().eventsAvailable=notifications.open(runs.back().key);
         timer.start();
         return true;
     }
     void sampleAt(int ms,const usbcheck::Snapshot &s) {
         if (!running()) return;
+        if(ms>=Run::duration)notifications.close();
+        notifications.drain(runs.back());
         runs.back().sample(ms,s);
-        if (!running()) timer.stop();
+        if (!running()) { timer.stop();releaseInput(); }
     }
     void stop() {
         if(!running()) return;
         timer.stop();
-        runs.back().result=Result::incomplete;
+        notifications.close();notifications.drain(runs.back());
+        runs.back().result=Result::incomplete;releaseInput();
         runs.back().initial.clear();
     }
     bool belongsTo(const S &key) const {
@@ -122,25 +144,82 @@ struct UsbCheckState {
                      "حدّث القائمة واختار جهاز USB الصحيح وأعد الفحص.");
         }
     }
+    static S phaseName(int i){
+        switch(i){
+        case 0:return L("Cable still","الكابل ثابت");
+        case 1:return L("Tablet end","طرف التابلت");
+        case 2:return L("PC end","طرف الكمبيوتر");
+        default:return L("Recovery","استقرار بعد الحركة");
+        }
+    }
+    static S movement(int ms){
+        const int p=usbcheck::phase(ms);
+        S instruction;
+        if(p==0)instruction=L("Keep the cable still. Draw small continuous loops with light pressure.",
+            "ثبّت الكابل وارسم دوائر صغيرة متصلة بضغط خفيف.");
+        if(p==1)instruction=L("Keep drawing. Gently move the cable near the tablet. Do not twist the plug.",
+            "كمّل الدوائر وحرّك السلك برفق قرب التابلت من غير ضغط على السوكت.");
+        if(p==2)instruction=L("Keep drawing. Move only the cable near the computer, gently.",
+            "كمّل الرسم وحرّك السلك برفق عند الكمبيوتر بس.");
+        if(p==3)instruction=L("Hold both ends still and keep drawing until the timer ends.",
+            "ثبّت الطرفين وكمّل الرسم لحد نهاية الوقت.");
+        return n(p+1)+"/4  ·  "+n((qMax(0,qMin(30000,(p+1)*8000)-ms)+999)/1000)+L(" s   "," ث   ")+instruction;
+    }
+    S conclusion()const{
+        if(runs.empty())return {};
+        const auto &r=last();
+        if(!usbcheck::comparable(r.result))return findings(usbcheck::Advice::retry);
+        const bool priorLoss=std::any_of(runs.begin(),runs.end(),[](const Run& t){
+            return t.result==Result::absent||t.drops>0;
+        });
+        const bool priorGap=std::any_of(runs.begin(),runs.end(),[](const Run& t){return t.stream.gapCount>0;});
+        S line;
+        if(r.result==Result::stable&&!priorLoss&&priorGap){
+            if(r.stream.gapCount)line=L("Pen data paused while USB stayed present. Repeat with continuous contact and compare the input driver.",
+                "بيانات القلم اتقطعت والجهاز فضل ظاهر. كرّر من غير رفع السن وراجع التعريف.");
+            else if(!r.stream.enough())line=L("Insufficient pen activity to compare data. Repeat the test.","بيانات القلم مش كفاية للمقارنة. كرر الجولة.");
+            else line=L("Pen gaps did not repeat. Repeat the same movement to confirm. USB loss was not observed.",
+                "فجوات القلم ما اتكررتش. أعد نفس الحركة للتأكد. ما رصدناش فصل USB.");
+        } else if(!priorLoss)line=L("USB remained present.","الجهاز فضل متصل بالـ USB.");
+        else line=findings(usbcheck::advice(runs,peer));
+        int nearTab=0,nearPc=0;
+        for(const auto &t:runs)for(const auto &c:t.changes)if(!c.present){
+            nearTab+=usbcheck::phase(c.ms)==1;nearPc+=usbcheck::phase(c.ms)==2;
+        }
+        if(nearTab||nearPc)line+=L("  Drops during prompts · tablet / PC  ","  فصل وقت خطوة التابلت / الكمبيوتر  ")+n(nearTab)+" / "+n(nearPc);
+        if(!r.blind()&&!r.stream.enough())line+=L("  Pen stream not fully tested.","  رصد القلم غير مكتمل.");
+        if(priorLoss&&r.result==Result::stable&&r.stream.gapCount)line+=L("  Pen pauses still need review.","  راجع فجوات القلم كمان.");
+        return line;
+    }
     Obj report() const {
         Arr trials;
         for (int i=0;i<int(runs.size());++i) {
             const auto &r=runs[i];
-            Arr events;
+            Arr events,periods,pauses;
+            for(int j=0;j<4;++j){
+                int drops=0;
+                for(auto c:r.changes)if(!c.present&&usbcheck::phase(c.ms)==j)++drops;
+                periods.append(Obj{{"prompt",phaseName(j)},{"startMs",j*8000},{"contactSamples",r.stream.counts[j]},
+                                   {"penGaps",r.stream.gaps[j]},{"usbDrops",drops}});
+            }
+            for(auto g:r.stream.pauses)pauses.append(Obj{{"ms",g.at},{"lengthMs",g.length}});
             for(const auto &c:r.changes)
                 events.append(Obj{{"ms",c.ms},{"present",c.present}});
             trials.append(Obj{{"stage",i},{"date",dates.at(i)},{"vidPid",ids.at(i)},
                               {"operatorConfirmedMissing",r.blind()},{"result",usbcheck::code(r.result)},
                               {"elapsedMs",r.elapsed},{"samples",r.reads},{"errors",r.errors},
                               {"maxPollGapMs",r.longestGap},{"drops",r.drops},{"returns",r.returns},
-                              {"events",events}});
+                              {"events",events},{"pnpNotifications",r.eventsAvailable},{"phases",periods},
+                              {"penSamples",r.stream.packets},{"gapThresholdMs",r.stream.threshold},
+                              {"continuousGapCount",r.stream.gapCount},{"maxPenGapMs",r.stream.maxPause},
+                              {"penPauses",pauses},{"penEvidence",r.stream.enough()},{"focusLost",r.stream.lostFocus}});
         }
         return Obj{{"type","PenLab USB observations"},{"reference",labelText},
                    {"intervalMs",Run::period},{"trials",trials},
                    {"otherPCReported",peer==OtherPC::works?"works":peer==OtherPC::issue?"same_issue":"unknown"},
-                   {"finding",findings(usbcheck::advice(runs,peer))},
-                   {"limits",L("Sampled USB presence only. Brief drops may be missed. No electrical diagnosis.",
-                               "رصد ظهور USB على فترات. ممكن تفوت انقطاعات سريعة. الفحص لا يقيس سلامة الدائرة الكهربائية.")}};
+                   {"finding",conclusion()},
+                   {"limits",L("Presence and pen timing only. Brief drops may be missed. Pauses can be voluntary. Movement is prompted, not measured.",
+                               "الحركة حسب التعليمات. ممكن تفوت انقطاعات قصيرة أو تظهر فجوات لو وقفت الرسم. القياس مش كهربائي.")}};
     }
     static S summary(const Obj &o) {
         QStringList notes;
@@ -148,7 +227,8 @@ struct UsbCheckState {
             Obj r=v.toObject();
             notes<<stageName(r["stage"].toInt())+" · "+status(r["result"].toString())+
                    " · "+n(r["drops"].toInt())+L(" drops"," فصل")+
-                   " · "+n(r["returns"].toInt())+L(" returns"," رجوع");
+                   " · "+n(r["returns"].toInt())+L(" returns"," رجوع")+
+                   L(" · Pen pauses "," · فجوات القلم ")+n(r["continuousGapCount"].toInt())+" · "+n(r["maxPenGapMs"].toInt())+" ms";
         }
         auto other=o["otherPCReported"].toString();
         if (other=="works" || other=="same_issue")
@@ -255,6 +335,10 @@ public:
             start=c.ms; on=c.present;
         }
         piece(start,t.elapsed,on);
+        p.setPen(QPen(QColor(muted()),1,Qt::DashLine));
+        for(int ms:{8000,16000,24000})p.drawLine(QPointF(x(ms),4),QPointF(x(ms),height()-23));
+        p.setPen(QPen(QColor("#dd8c19"),3));
+        for(auto pause:t.stream.pauses)p.drawLine(QPointF(x(pause.at),height()-27),QPointF(x(pause.at+pause.length),height()-27));
     }
 };
 
@@ -267,6 +351,7 @@ class UsbCheckPage final : public QWidget {
     QComboBox *picker=nullptr,*peer=nullptr;
     QLineEdit *reference=nullptr;
     QCheckBox *confirm=nullptr;
+    QLabel *flow=nullptr;
     QLabel *stages[3]={}, *heading=nullptr,*message=nullptr,*stats=nullptr,*feedback=nullptr;
     QPushButton *action=nullptr,*again=nullptr,*clear=nullptr,*save=nullptr,*refresh=nullptr;
     UsbTrace *trace=nullptr;
@@ -330,8 +415,8 @@ class UsbCheckPage final : public QWidget {
             return L("Refresh the list and select the tablet. If it stays missing, choose Device missing and confirm it is plugged in.",
                      "حدّث القائمة واختار التابلت. لو ما ظهرش، اختار «الجهاز مش ظاهر» وأكّد إنك موصّله.");
         if(trace->lesson==2)
-            return L("Press Start. Keep the cable still for 30 s. Each dip in the graph marks a lost connection. Compare one change at a time.",
-                     "اضغط ابدأ وسيب الكابل ثابت ٣٠ ثانية. كل نزلة في الخط معناها انقطاع. غيّر حاجة واحدة في كل جولة للمقارنة.");
+            return L("Start the 30 s test. Draw continuously. Move only the cable when prompted, never pull or twist the connector.",
+                     "ابدأ فحص ٣٠ ثانية. ارسم باستمرار وحرّك السلك وقت الطلب فقط، من غير شد أو لَيّ الفيشة.");
         if (s.stage==1)
             return L("Keep the same tablet and computer port. Replace only the cable with a proven data cable. Refresh and select the tablet again.",
                      "سيب نفس الجهاز ونفس منفذ الكمبيوتر. بدّل الكابل بس بكابل جرّبت نقل البيانات بيه، وحدّث القائمة واختار الجهاز.");
@@ -371,9 +456,16 @@ class UsbCheckPage final : public QWidget {
                      r.connected?L("Connected","متصل"):L("Connection lost","انقطع الاتصال")):
                     s.status(usbcheck::code(r.result)));
         S note=setup?task():running?
-            L("Leave the cable still for 30 seconds. Do not unplug it or change ports until this round ends.",
-              "سيب الكابل ثابت لمدة ٣٠ ثانية. ما تفصلوش وما تبدّلش المنفذ لحد نهاية الجولة."):
-            UsbCheckState::findings(mode);
+            (r.blind()?L("Keep the device plugged in. Wait for Windows to detect it.","سيب الجهاز متوصل واستنى ظهوره في ويندوز."):
+             !r.connected?L("Stop moving the cable. Waiting for the same device.","ثبّت السلك. في انتظار رجوع نفس الجهاز."):
+             s.movement(r.elapsed)):s.conclusion();
+        if(!setup&&!r.blind()){
+            flow->setText(L("Pen samples  ","عينات القلم  ")+n(r.stream.packets)+L("    ·    Pauses  ","    ·    فجوات  ")+
+                n(r.stream.gapCount)+L("    ·    Longest  ","    ·    أطول فجوة  ")+n(r.stream.maxPause)+" ms"+
+                (running&&r.elapsed>2200&&!r.stream.packets?L("  •  Draw over this window","  •  ارسم فوق النافذة دي"):""));
+        }
+        flow->setVisible(!setup&&!r.blind());
+        longMode->setEnabled(!running);
         if(done && r.result==Result::unassigned)
             note=L("A USB device appeared. Refresh and select yours before repeating. Its identity was not assumed.",
                    "ظهر جهاز USB جديد. حدّث القائمة واختار جهازك وأعد الفحص عشان نتأكد من هويته.");
@@ -464,6 +556,7 @@ public:
         nextStep->setIcon(ui::icon(ui::Next,ink()));
         title->addWidget(previousStep);title->addWidget(nextStep);
         message=para(14,ink());message->setObjectName("usbLesson");v->addWidget(message);
+        flow=para(13,teal(),600);flow->setObjectName("usbPenFlow");v->addWidget(flow);
         trace=new UsbTrace(s);v->addWidget(trace,1);
         confirm=new Toggle("");confirm->setObjectName("usbConfirm");v->addWidget(confirm);
         peer=combo();peer->setObjectName("usbOtherPC");
@@ -491,8 +584,8 @@ public:
         ui::adorn(save,ui::Disk,ink(),16);actions->addWidget(save);
         feedback=para(13,muted(),600);v->addWidget(feedback);feedback->hide();
         auto limits=para(12,muted());
-        limits->setText(L("Windows USB presence is sampled every 250 ms. Brief drops may be missed. This check cannot prove a socket fault.",
-                          "بنراجع ظهور الجهاز في ويندوز كل ٢٥٠ مللي ثانية. ممكن تفوت انقطاعات سريعة. الفحص وحده ما يثبتش عطل السوكت."));
+        limits->setText(L("Draw loops for 30 s. Orange marks pen pauses, dips mark USB drops. Timing alone cannot prove a socket fault.",
+                          "ارسم دوائر لمدة ٣٠ ثانية. البرتقالي فجوات القلم والنزلة فصل USB. التوقيت وحده ما يثبتش عطل السوكت."));
         content->addWidget(limits);
         connect(&redraw,&QTimer::timeout,this,[this]{paintState();});
         connect(reference,&QLineEdit::textChanged,this,[this](S value){s.labelText=value.trimmed();});

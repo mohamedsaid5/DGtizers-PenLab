@@ -154,7 +154,7 @@ class Surface : public QWidget {
                     if(!m.penTarget(k))continue;
                     double u = z[i].toDouble();
                     pulse({r.x() + r.width() * u, r.center().y()},
-                          i==0 ? a.contact&&!a.rub : k==4?a.rub:a.liveSide(k),
+                          i==0 ? a.nibLive() : k==4?a.rub:a.liveSide(k),
                           a.penDone(m,k),
                           i==0 ? "•" : k==4?"E":n(k),
                           0, false);

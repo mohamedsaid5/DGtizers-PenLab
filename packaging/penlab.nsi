@@ -12,21 +12,21 @@ CRCCheck force
 !define MUI_ICON "assets/studio.ico"
 !define MUI_UNICON "assets/studio.ico"
 !define MUI_ABORTWARNING
-!define PRODUCT "PenLab 1.3.0 Beta"
+!define PRODUCT "PenLab 1.4.0 Beta"
 !define INSTALLROOT "$LOCALAPPDATA\Programs\DGtizers PenLab Beta"
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\DGtizers.PenLab.Beta1"
 Name "${PRODUCT}"
-BrandingText "PenLab   /   1.3.0 Beta"
+BrandingText "PenLab   /   1.4.0 Beta"
 OutFile "${OUTPUT}"
-VIProductVersion "1.3.0.0"
-VIFileVersion "1.3.0.0"
+VIProductVersion "1.4.0.0"
+VIFileVersion "1.4.0.0"
 VIAddVersionKey /LANG=1033 "ProductName" "${PRODUCT}"
-VIAddVersionKey /LANG=1033 "ProductVersion" "1.3.0 Beta"
-VIAddVersionKey /LANG=1033 "FileVersion" "1.3.0.0"
+VIAddVersionKey /LANG=1033 "ProductVersion" "1.4.0 Beta"
+VIAddVersionKey /LANG=1033 "FileVersion" "1.4.0.0"
 VIAddVersionKey /LANG=1033 "LegalCopyright" "PenLab contributors"
 !ifdef PORTABLE
     VIAddVersionKey /LANG=1033 "FileDescription" "PenLab portable launcher"
-    Caption "PenLab 1.3.0 Beta"
+    Caption "PenLab 1.4.0 Beta"
     AutoCloseWindow true
     ShowInstDetails nevershow
     !define MUI_PAGE_HEADER_TEXT "Opening PenLab"
@@ -35,14 +35,14 @@ VIAddVersionKey /LANG=1033 "LegalCopyright" "PenLab contributors"
 !else
     VIAddVersionKey /LANG=1033 "FileDescription" "PenLab setup for the current user"
     InstallDir "${INSTALLROOT}\current"
-    !define MUI_WELCOMEPAGE_TITLE "Install PenLab 1.3.0 Beta"
+    !define MUI_WELCOMEPAGE_TITLE "Install PenLab 1.4.0 Beta"
     !define MUI_WELCOMEPAGE_TEXT "Install or repair PenLab for this Windows account. Close PenLab before continuing.$\r$\n$\r$\nSetup uses the local Programs folder. It does not install drivers or start a background service.$\r$\n$\r$\nEarlier editions and their services remain in place. If Windows Security has reported a threat, stop and contact your IT team before continuing."
     !define MUI_WELCOMEPAGE_BUTTON "Install"
     !insertmacro MUI_PAGE_WELCOME
     !insertmacro MUI_PAGE_INSTFILES
     !define MUI_FINISHPAGE_RUN "$INSTDIR\PenLab.exe"
     !define MUI_FINISHPAGE_RUN_NOTCHECKED
-    !define MUI_FINISHPAGE_RUN_TEXT "Open PenLab 1.3.0 Beta"
+    !define MUI_FINISHPAGE_RUN_TEXT "Open PenLab 1.4.0 Beta"
     !insertmacro MUI_PAGE_FINISH
     !insertmacro MUI_UNPAGE_CONFIRM
     !insertmacro MUI_UNPAGE_INSTFILES
@@ -170,7 +170,7 @@ Section
     CreateShortcut "$SMPROGRAMS\PenLab Beta.lnk" "$INSTDIR\PenLab.exe"
     CreateShortcut "$DESKTOP\PenLab Beta.lnk" "$INSTDIR\PenLab.exe"
     WriteRegStr HKCU "${UNKEY}" "DisplayName" "${PRODUCT}"
-    WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "1.3.0"
+    WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "1.4.0"
     WriteRegStr HKCU "${UNKEY}" "DisplayIcon" "$INSTDIR\PenLab.exe"
     WriteRegStr HKCU "${UNKEY}" "InstallLocation" "$INSTDIR"
     WriteRegStr HKCU "${UNKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'

@@ -6,6 +6,7 @@
 #include <set>
 #include <string>
 #include <vector>
+#include "usb_flow.h"
 #ifdef _WIN32
 #include <windows.h>
 #include <cfgmgr32.h>
@@ -75,6 +76,16 @@ struct Run {
     bool otherArrival = false, connected = false;
     std::vector<Change> changes;
 
+    Stream stream;
+    bool eventsAvailable=false;
+    void edge(int ms,bool now) {
+        if(!running() || blind() || now==connected)return;
+        if(!changes.empty())ms=std::max(ms,changes.back().ms);
+        connected=now;
+        if(now)++returns;else ++drops;
+        changes.push_back({std::min(ms,duration),now});
+        stream.interrupt();
+    }
     bool running() const {return result == Result::watching;}
     bool blind() const {return key.empty();}
 
@@ -105,11 +116,7 @@ struct Run {
                     if (!initial.count(id)) otherArrival = true;
             } else {
                 const bool now = s.present.count(key) != 0;
-                if (now != connected) {
-                    connected = now;
-                    if (now) ++returns; else ++drops;
-                    changes.push_back({ms, now});
-                }
+                edge(ms, now);
             }
         }
         if (elapsed < duration) return;
