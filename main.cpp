@@ -3,6 +3,7 @@
 #include <QStyleOptionComboBox>
 #include <QWindow>
 #include "surface.h"
+#include "branding.h"
 #include "wintab.h"
 #include "xp_sdk.h"
 #include "qt-original/v18_test_page.h"
@@ -155,12 +156,12 @@ static S escape(S s) {
     return s.toHtmlEscaped();
 }
 static S legacy() {
-    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/DGtizers/PenLab12";
+    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/" + branding::previousPublisher() + "/PenLab12";
 }
 #include "studio.h"
 static S theme() {return studioTheme();}
 static bool ask(QWidget *w, S s) {
-    QMessageBox box(QMessageBox::Question,"PenLab",s,QMessageBox::Yes|QMessageBox::No,w);
+    QMessageBox box(QMessageBox::Question,branding::title(),s,QMessageBox::Yes|QMessageBox::No,w);
     box.setStyleSheet(theme());box.setTextFormat(Qt::PlainText);
     box.setLayoutDirection(ar?Qt::RightToLeft:Qt::LeftToRight);
     box.button(QMessageBox::Yes)->setText(L("Yes","نعم"));box.button(QMessageBox::No)->setText(L("No","لا"));
@@ -168,7 +169,7 @@ static bool ask(QWidget *w, S s) {
     return box.exec()==QMessageBox::Yes;
 }
 static void info(QWidget *w, S s) {
-    QMessageBox box(QMessageBox::Information,"PenLab",s,QMessageBox::Ok,w);
+    QMessageBox box(QMessageBox::Information,branding::title(),s,QMessageBox::Ok,w);
     box.setStyleSheet(theme());box.setTextFormat(Qt::PlainText);
     box.setLayoutDirection(ar?Qt::RightToLeft:Qt::LeftToRight);
     box.button(QMessageBox::Ok)->setText(L("OK","موافق"));
@@ -261,6 +262,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
     SignalGraph *graph=nullptr;
     QWidget *otherHead=nullptr;
     bool detailsOpen=false;
+#include "experience.inc"
 #include "draw_tools.inc"
 #include "manual.inc"
 #include "advanced.inc"
@@ -271,12 +273,13 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             usbInput=key;
             routePen();
         };
-        setWindowTitle("PenLab 1.5.0 Beta   •   DGtizers");
         setWindowIcon(QIcon(assets + "/studio.ico"));
         setObjectName("desk");
         setMinimumSize(820, 568);
         resize(1280, 788);
         clock.start();
+        // New users start with guidance. Preserve the full workspace on an upgrade.
+        if(!pref.contains("experience"))pref.setValue("experience",demo||pref.contains("legacyChecked")?1:0);
         restoreLegacyPreferences();
         usb.watch.open=pref.value("usbMode",0).toInt()==1;
         usb.watch.minutes=QVector<int>{5,15,30,60,120,240,480}.value(pref.value("watchDuration",1).toInt(),15);
@@ -285,7 +288,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         root->setContentsMargins(0, 0, 0, 0);
         rebuild();
         if(pref.value("rememberWindow",true).toBool())restoreGeometry(pref.value("window").toByteArray());
-        go(qBound(0,pref.value("startPage",0).toInt(),6));
+        go(simpleMode?0:qBound(0,pref.value("startPage",0).toInt(),6));
         engine.attach((void *)winId());
         qApp->installNativeEventFilter(this);
         qApp->installEventFilter(this);
@@ -312,7 +315,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         new QShortcut(QKeySequence("Alt+Left"),this,[this]{advanceStep(ar?1:-1);});
         new QShortcut(QKeySequence("Ctrl+R"),this,[this]{redoStep();});
         new QShortcut(QKeySequence(Qt::Key_F11), this, [this] {
-            if (!page)
+            if (!page && !simpleReview)
                 full(!focusMode);
         });
         new QShortcut(QKeySequence(Qt::Key_Escape), this, [this] {
@@ -321,7 +324,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         });
         for(int i=0;i<3;++i){
             auto action=new QShortcut(QKeySequence(Qt::Key_1+i),canvas,[this,i]{
-                if(focusMode && now().task==Coverage && now().probe.trial.id<0)density->setCurrentIndex(i);
+                if(!simpleMode && focusMode && now().task==Coverage && now().probe.trial.id<0)density->setCurrentIndex(i);
             });
             action->setContext(Qt::WidgetShortcut);
         }
@@ -367,7 +370,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
     int tabletCount=0;
     sensor::Diagnostics diagnostics;
     QPushButton *foldButton=nullptr;
-    QLabel *brand=nullptr;
+    QLabel *brand=nullptr,*companyCaption=nullptr;
     QPushButton *foot=nullptr;
     static QPushButton *glitchLink(bool sidebar){
         auto b=btn("Developed by Glitch   ↗",[]{
@@ -390,6 +393,8 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         fold=value;
         pref.setValue("fold",fold);
         side->setFixedWidth(fold?62:182);
+        compactModeSwitch();
+        if(companyCaption)companyCaption->setVisible(!fold&&!branding::company.isEmpty());
         brand->setVisible(!fold);foot->setText(fold?S("↗"):S("Developed by Glitch   ↗"));
         foldButton->setText(fold?S():L("  Collapse","  طي القائمة"));
         const S caption=fold?L("Expand sidebar","فتح القائمة"):L("Collapse sidebar","طي القائمة");
@@ -412,7 +417,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         case 5:optionsPage();break;
         case 7:diagnosticPage();break;
         case 6:
-            usbPage=new UsbCheckPage(usb,[this]{return devices;},[this]{return active;},[this]{scan();});
+            usbPage=new UsbCheckPage(usb,[this]{return devices;},[this]{return active;},[this]{scan();},simpleMode);
             stack->addWidget(usbPage);break;
         default:return;
         }
@@ -427,6 +432,9 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         if(focusMode)full(false);
         setUpdatesEnabled(false);
         prepared = false;
+        applyExperience();
+        branding::load(pref);
+        setWindowTitle(branding::title("PenLab 1.6.0 Beta"));
         ar = pref.value("ar", false).toBool();
         dark = pref.value("followOS",false).toBool()?qApp->palette().color(QPalette::Window).lightness()<128:pref.value("dark", false).toBool();
         fold = pref.value("fold", QGuiApplication::primaryScreen()->availableGeometry().width()<1080).toBool();
@@ -436,12 +444,12 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             normal->hide();
             normal->deleteLater();
         }
-        usbPage=nullptr;
+        usbPage=nullptr;applySettings=nullptr;modeSwitch=nullptr;
         syncPreferences={};preferencesBook=nullptr;
         nav.clear();
         settingsAll=settingsFold=nullptr;
         allTestsAction=nullptr;
-        showOther=pref.value("showOther",false).toBool();
+        showOther=!simpleMode&&pref.value("showOther",false).toBool();
         std::fill(std::begin(loaded),std::end(loaded),false);
         // Style just the new tree. Global stylesheet changes re-polish the retiring window,
         // hidden pages, popup lists and all previously created controls.
@@ -475,7 +483,16 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         brand=label("PenLab",19,"white",600);
         brand->setAlignment(Qt::AlignCenter);
         wordmark->addWidget(brand);brand->setAlignment(Qt::AlignVCenter|(ar?Qt::AlignRight:Qt::AlignLeft));wordmark->setStretchFactor(brand,1);
-        panelCol->addSpacing(10);
+        companyCaption=label("",12,"#bdc9ec",500);
+        companyCaption->setObjectName("companyName");fix(companyCaption);
+        companyCaption->setAlignment(Qt::AlignCenter);companyCaption->ensurePolished();
+        companyCaption->setText(companyCaption->fontMetrics().elidedText(branding::company,Qt::ElideRight,156));
+        companyCaption->setAccessibleName(branding::company);
+        const auto tip=Qt::convertFromPlainText(branding::company);
+        companyCaption->setToolTip(tip);logo->setToolTip(tip);
+        panelCol->addWidget(companyCaption);
+        panelCol->addSpacing(6);
+        makeModeSwitch(panelCol);
         foldButton=btn("",[this]{foldSidebar(!fold);},"nav");
         foldButton->setIconSize({20,20});
         auto divide=[&]{panelCol->addSpacing(6);auto sep=new QFrame;sep->setObjectName("divider");panelCol->addWidget(sep);panelCol->addSpacing(6);};
@@ -490,8 +507,9 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             nav<<b;
         }
         for(int i:{0,7,6,1,4})panelCol->addWidget(nav[i]);
-        divide();
+        if(!simpleMode)divide();
         for(int i:{2,3})panelCol->addWidget(nav[i]);
+        if(simpleMode)for(int i:{7,4,2,3})nav[i]->hide();
         panelCol->addStretch();
         panelCol->addWidget(nav[5]);panelCol->addWidget(foldButton);
         divide();foot=glitchLink(true);
@@ -672,7 +690,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
                 s.usbRevisionAtReset=usb.revision;
                 s.gridMode=qBound(0,pref.value("gridStart",0).toInt(),2);
                 int last=pref.value("resumeLastTask",true).toBool()?qBound(0,pref.value("lastTask",0).toInt(),int(Count)-1):Pressure;
-                s.task=extra||basicTask(last)?last:Pressure;
+                s.task=simpleMode?Pressure:(extra||basicTask(last)?last:Pressure);
                 if(i>=0 && cat.get(i).remote())s.task=Controls;
             }
             if(!fresh && s.task==Controls)s.leavePanel();
@@ -683,6 +701,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             }
             s.identity = d;
             if (!s.manual && !s.running && !s.dirty) {
+                if(s.model!=i)s.resetManualLayout();
                 s.model = i;
                 s.manual=saved>=0;
                 s.ambig = amb;
@@ -840,24 +859,27 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         canvas->invalidate();
         refreshMetrics();
     }
+    // Change only the input route. The caller commits either a standard
+    // task or an exercise before publishing any UI state.
+    void prepareCanvas(int i) {
+        if(now().task==Controls&&i!=Controls){
+            engine.monitorPad(false);
+            canvas->retirePointer();
+            routePen();
+        }
+        meter->release();
+        now().changeTask(i);
+        panelScroll->verticalScrollBar()->setValue(0);
+        detailsOpen=false;
+    }
     void selectTask(int i) {
         previewIndex=-1;
         if(i<0 || i>=Count)return;
         now().probe.finish();
-        if(now().profile&&!showTask(i)){now().profile=0;fillTasks();}
-        if(now().task!=i){
-            if(now().task==Controls){
-                engine.monitorPad(false);
-                canvas->retirePointer();
-                routePen();
-            }
-            meter->release();
-            now().changeTask(i);
-            panelScroll->verticalScrollBar()->setValue(0);
-            detailsOpen=false;
-        }
-        pref.setValue("lastTask",i);
-        if(!extra&&!basicTask(i)){
+        if(!simpleMode&&now().profile&&!showTask(i)){now().profile=0;fillTasks();}
+        if(now().task!=i)prepareCanvas(i);
+        if(!simpleMode)pref.setValue("lastTask",i);
+        if(!simpleMode&&!extra&&!basicTask(i)){
             pref.setValue("showAll",true);
             fillTasks();
         }
@@ -900,13 +922,13 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             a.id = QDateTime::currentDateTime().toString("yyMMddHHmmsszzz") +
                    n(QRandomGenerator::global()->bounded(100, 999));
         refresh();
-        if (allowFull && a.task!=Palm && a.task!=Photo && pref.value("wide", false).toBool())
+        if (!simpleMode && allowFull && a.task!=Palm && a.task!=Photo && pref.value("wide", false).toBool())
             full(true);
     }
     void refresh() {
         auto &a = now();
-        if(profilePicker&&profilePicker->currentIndex()!=a.profile){QSignalBlocker b(profilePicker);profilePicker->setCurrentIndex(a.profile);}
-        if(profilePicker&&a.profile)fillTasks();
+        if(profilePicker&&a.probe.trial.id<0&&profilePicker->currentIndex()!=a.profile){QSignalBlocker b(profilePicker);profilePicker->setCurrentIndex(a.profile);}
+        if(profilePicker&&a.probe.trial.id<0&&(a.profile||simpleMode))fillTasks();
         auto m = model();
         bool live = devices.contains(active);
         savedClock.invalidate();
@@ -1030,12 +1052,13 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
                 L("No test is running.","مفيش فحص شغال دلوقتي.");
             tips->setText(feedback);tips->setToolTip(feedback);
         }
-        bool showMeter=height()>=690&&width()-side->width()>=930&&a.running&&
+        bool showMeter=!simpleMode&&height()>=690&&width()-side->width()>=930&&a.running&&
             a.task!=Photo&&a.task!=Palm&&a.task!=Controls&&a.task!=PenKeys&&a.task!=Touch&&pref.value("liveStrip",true).toBool();
         meter->setVisible(showMeter);
         if(showMeter)meter->setSession(a);
         updateCoach(a,m);
         if(trialRow)trialTick();
+        if(simpleMode)simpleReadout(m);
         serial->setEnabled((!active.isEmpty()||a.model>=0) && !guarded());
         if(page==0 && a.task==Controls)syncPad();
         if(a.task==Controls || a.task==PenKeys)canvas->update();
@@ -1135,6 +1158,13 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             return false;
         auto input = engine.events(msg);
         if (wt) {
+            // A tablet without an Ink endpoint sends complete HID reports.
+            // Keep its switches during the pen test even if WinTab maps a
+            // barrel button to an eraser shortcut. Never mix pressure sources.
+            if (m->message == WM_INPUT && now().task == PenKeys)
+                for (auto &e : input)
+                    if (e.pen && !e.penButtonsOnly && !e.cancelled)
+                        e = sensor::packet::switchSnapshot(e);
             input.erase(std::remove_if(input.begin(), input.end(), [](const Event &e) { return e.pen&&!e.penButtonsOnly; }),
                         input.end());
             auto packets = wintab.events(msg);

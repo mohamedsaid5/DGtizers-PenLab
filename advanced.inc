@@ -3,7 +3,7 @@
 QPushButton *advancedSwitch=nullptr;
 QListWidget *advancedList=nullptr;
 void makeAdvanced(QVBoxLayout *column){
-    advancedSwitch=btn(L("Advanced","متقدم"),[this]{browseExercises();},"scope");
+    advancedSwitch=btn(L("Advanced tests","اختبارات متقدمة"),[this]{browseExercises();},"scope");
     advancedSwitch->setObjectName("scope");
     advancedSwitch->setAccessibleName(L("Advanced tests","الاختبارات المتقدمة"));
     advancedSwitch->setCheckable(true);advancedSwitch->setFixedHeight(28);
@@ -26,8 +26,32 @@ void makeAdvanced(QVBoxLayout *column){
     column->addWidget(advancedList,1);advancedList->hide();
     connect(advancedList,&QListWidget::currentRowChanged,this,[this](int i){
         if(!prepared||i<0||i>=inspection::Exercises||now().probe.trial.id==i||!exerciseAvailable(i,model()))return;
-        launch(inspection::target(i),i);
+        launchExercise(i);
     });
+}
+// Exercise selection owns the identity shown by the page. The regular task
+// supplies its input route, never a transient page or a persisted preference.
+void launchExercise(int id,bool startNow=true){
+    if(!devices.contains(active)||!exerciseAvailable(id,model()))return;
+    // QProgressBar::setValue can repaint sibling widgets synchronously. Keep
+    // the old frame intact until the entire exercise has been bound.
+    const bool paint=testBody->updatesEnabled();
+    if(paint)testBody->setUpdatesEnabled(false);
+    auto &session=now();
+    session.probe.finish(); // also commit retries sharing the same input route
+    if(session.panel.testing)session.panel.cancel();
+    previewIndex=-1;
+    prepareCanvas(inspection::target(id));
+    session.probe.trial.begin(id);
+
+    // Prepare every label, rail, counter and guide while Diagnostics is still
+    // visible. beginEnd refreshes on success, including for a cold start.
+    const bool starting=startNow&&!session.running;
+    if(starting)beginEnd(false);
+    if(session.running)session.dirty=true;
+    if(!starting||!session.running)refresh();
+    if(page!=0)go(0);
+    if(paint)testBody->setUpdatesEnabled(true);
 }
 void browseExercises(){
     auto &s=now();
@@ -41,7 +65,7 @@ void browseExercises(){
         if(result["value"].toInt()<result["goal"].toInt(1)){first=i;break;}
     }
     if(first<0){openDiagnostics(3);return;}
-    launch(inspection::target(first),first,false);
+    launchExercise(first,false);
 }
 void syncExercises(bool reset=false){
     if(!advancedList||!profilePicker)return;
@@ -49,12 +73,12 @@ void syncExercises(bool reset=false){
     const bool on=id>=0;
     QSignalBlocker list(advancedList),picker(profilePicker);
     advancedSwitch->setChecked(on);allSwitch->setChecked(!on&&extra);basicSwitch->setChecked(!on&&!extra);
-    advancedList->setVisible(on);tasks->setVisible(!on);
+    tasks->setVisible(!on);
     const auto title=on?inspection::name(id):L("Advanced tests","اختبارات متقدمة");
     if(profilePicker->itemText(9)!=title)profilePicker->setItemText(9,title);
     profilePicker->setCurrentIndex(on?9:s.profile);
     profilePicker->setToolTip(profilePicker->currentText());
-    if(!on)return;
+    if(!on){advancedList->hide();return;}
     railFoot->hide();
     const bool change=advancedList->currentRow()!=id;
     int completed=0,possible=0;
@@ -73,5 +97,7 @@ void syncExercises(bool reset=false){
         }
     }
     counter->setText(fraction(completed,possible)+L(" advanced"," متقدم"));
-    if(change||reset){advancedList->setCurrentRow(id);advancedList->scrollToItem(advancedList->item(id));}
+    if(change||reset)advancedList->setCurrentRow(id);
+    advancedList->show();
+    if(change||reset)advancedList->scrollToItem(advancedList->item(id));
 }

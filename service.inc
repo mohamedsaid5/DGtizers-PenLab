@@ -42,10 +42,12 @@ S photoHtml(QImage im,int w){
     return "<img width='"+n(w)+"' height='"+n(qMax(1,int(double(w)*im.height()/im.width())))+"' src='data:image/png;base64,"+pngData(im)+"'>";
 }
 S serviceHeader(const Obj &o,bool customer){
-    S stamp=escape(pref.value("serviceBrand","DGtizers").toString());
+    // Reprints use the current display identity. Saved evidence remains unchanged.
+    const auto stamp=branding::company.isEmpty()?S("PenLab"):escape(branding::company);
+    const auto product=branding::company.isEmpty()?S():S("PenLab   ·   ");
     S qr=pref.value("qr",true).toBool()?photoHtml(serviceExport::code(o.value("id").toString()),88):S();
     return "<table width='96%' cellpadding='6'><tr><td valign='middle'>"+photoHtml(windowIcon().pixmap(80,80).toImage(),40)+
-        " <b style='font-size:19pt'>"+stamp+"</b><br>PenLab   ·   "+
+        " <b style='font-size:19pt'>"+stamp+"</b><br>"+product+
         (customer?L("Customer report","تقرير العميل"):L("Technical inspection","تقرير الفحص الفني"))+
         "</td><td align='right'>"+qr+"</td></tr></table><hr>";
 }
@@ -60,6 +62,26 @@ S serviceBody(const Obj &o,bool customer,bool print){
     item("case",L("Ticket","رقم الطلب"));item("technician",L("Technician","الفني"));
     item("labelSerial",L("Printed serial","سيريال الملصق"));item("complaint",L("Complaint","الشكوى"));
     item("action",L("Recommended action","الإجراء المقترح"));
+    for(bool pen:{false,true}){
+        auto marks=o.value(pen?"manualPen":"manualControls").toArray();
+        if(marks.isEmpty()&&(pen||!o["manualLayoutChanged"].toBool()))continue;
+        QStringList good,bad;
+        for(auto v:marks){
+            const auto mark=v.toObject();const int id=mark["id"].toInt(-1);
+            if(pen?(id<0||id>4):!((id>=1&&id<=64)||(id>=101&&id<=116)||(id>=201&&id<=216)))continue;
+            const S name=pen?penCaption(id):controlCaption(id);
+            if(mark["status"]=="fault")bad<<name;
+            else if(mark["status"]=="works")good<<name;
+        }
+        html+="<h3>"+(pen?L("Pen · manual check","القلم · التأكيد اليدوي"):L("Tablet · manual check","الجهاز · التأكيد اليدوي"))+"</h3>";
+        if(!pen&&o.contains("manualKeyCount")){
+            html+="<p>"+L("Keys   ","الأزرار   ")+n(o["manualKeyCount"].toInt())+
+                L("   ·   Dials   ","   ·   البكرات   ")+n(o["manualDialCount"].toInt())+"</p>";
+            if(o["manualLayoutChanged"].toBool())html+="<p>"+L("The physical count differs from the catalog.","العدد الفعلي مختلف عن الكتالوج.")+"</p>";
+        }
+        if(!good.isEmpty())html+="<p><b>"+L("Manual · works","سليم بتأكيد يدوي")+"</b>  "+good.join("  ·  ")+"</p>";
+        if(!bad.isEmpty())html+="<p><b>"+L("Manual · fault","عطل بتأكيد يدوي")+"</b>  "+bad.join("  ·  ")+"</p>";
+    }
     if(!customer)item("notes",L("Technician notes","ملاحظات الفني"));
     if(!customer&&!o["findings"].toArray().isEmpty()&&pref.value("includeFindings",true).toBool()){
         html+="<h3 style='color:"+heading+"'>"+L("Diagnostic evidence","ملاحظات التشخيص")+"</h3>";
@@ -102,6 +124,7 @@ bool writeServicePdf(const S &name,const Obj &o,bool customer){
     QSaveFile f(name);if(!f.open(QFile::WriteOnly))return false;
     {
         QPdfWriter pdf(&f);pdf.setResolution(144);pdf.setPageSize(QPageSize(QPageSize::A4));
+        pdf.setTitle(branding::title());
         QTextDocument doc;doc.setDefaultFont(QFont(ar?"Noto Sans Arabic":"Inter",10));
         doc.setHtml(customer?customerReport(o):formatReport(o,true));doc.print(&pdf);
     }
@@ -147,7 +170,7 @@ void historyTools(QBoxLayout *b){
         S ext=QStringList{"xlsx","csv","jsonl"}[i];S f=QFileDialog::getSaveFileName(this,"","PenLab."+ext,"*."+ext);
         if(f.isEmpty())return;
         QByteArray data;
-        if(i<2)data=serviceExport::sheet(selected,i==0);
+        if(i<2)data=serviceExport::sheet(selected,i==0,branding::company);
         else for(auto o:selected)data+=QJsonDocument(o).toJson(QJsonDocument::Compact)+"\n";
         if(!put(f,data))info(this,L("Export failed","تعذّر التصدير"));
     });

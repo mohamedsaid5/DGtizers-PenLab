@@ -296,6 +296,16 @@ struct PenSwitches {
         return (id == L"256C:2012" || id == L"256C:8251" || pw600l(id, tag)) && tip && barrel &&
                secondaryTip && invert && erase && !secondaryBarrel;
     }
+    // A driver can expose a barrel switch as an absolute 0/1 value
+    // instead of a button usage. Never treat another value (notably
+    // Secondary Tip or Eraser) as evidence for a second barrel switch.
+    bool barrelValue(unsigned usage, int value, int low, int high, bool absolute) {
+        if (!absolute || low != 0 || high != 1 || (value != 0 && value != 1) ||
+            (usage != 0x44 && usage != 0x5a))
+            return false;
+        if (value) include(usage);
+        return true;
+    }
     void apply(Event &e, bool fixSecondaryTip) const {
         e.contact = tip || erase;
         e.side = barrel;
@@ -305,6 +315,21 @@ struct PenSwitches {
         e.eraser = e.eraseModeOnly = invert || erase;
     }
 };
+
+// Supplement an Ink or WinTab position stream without copying the pressure,
+// coordinates or tip contact a second time. Empty snapshots release held keys.
+inline Event switchSnapshot(const Event &e) {
+    Event buttons;
+    buttons.pen = buttons.penButtonsOnly = true;
+    buttons.side = e.side;
+    buttons.side2 = e.side2;
+    buttons.side3 = e.side3;
+    buttons.eraser = e.eraser;
+    buttons.eraseModeOnly = e.eraseModeOnly;
+    buttons.signalName = e.signalName;
+    buttons.time = e.time;
+    return buttons;
+}
 
 // State is local to one physical interface and report ID. It is discarded at a
 // change of selection, loss of focus, or device removal.
@@ -362,14 +387,7 @@ struct State {
                 (lastPen && last.side == e.side && last.side2 == e.side2 &&
                  last.side3 == e.side3 && last.eraser == e.eraser && last.eraseModeOnly == e.eraseModeOnly))
                 return;
-            Event buttons;
-            buttons.pen = buttons.penButtonsOnly = true;
-            buttons.side = e.side;
-            buttons.side2 = e.side2;
-            buttons.side3 = e.side3;
-            buttons.eraser = e.eraser;
-            buttons.eraseModeOnly = e.eraseModeOnly;
-            buttons.signalName = e.signalName;
+            auto buttons = switchSnapshot(e);
             lastPen = e.side || e.side2 || e.side3 || e.eraser;
             last = buttons;
             out.push_back(buttons);

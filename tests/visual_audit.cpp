@@ -235,11 +235,13 @@ void run(QString root,bool rtl,bool night) {
     assert(screen->viewed.size()==9);
     screen->close();flush();
     l.go(2);
-    snap("catalog");
+    // Give asynchronous thumbnails a chance to be painted on the visible tiles.
+    auto settle=[](){QEventLoop loop;QTimer::singleShot(1000,&loop,&QEventLoop::quit);loop.exec();};
+    settle();snap("catalog");
     l.search->setText("G960+");flush();
     assert(l.gallery->count()==1);
     l.gallery->setCurrentRow(0);
-    snap("catalog-search");
+    settle();snap("catalog-search");
     l.search->setText("UNLISTED-SAMPLE");
     assert(!l.gallery->count());
     snap("catalog-empty");

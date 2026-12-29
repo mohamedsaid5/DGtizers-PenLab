@@ -16,13 +16,13 @@ int visibleIndex(int first,int direction) {
     return -1;
 }
 void advanceStep(int direction=1) {
-    if(page || !now().running)return;
+    if(page || !now().running||simpleReview)return;
     if(now().probe.trial.id>=0){if(focusMode)full(false);now().probe.finish();openDiagnostics(3);return;}
     const int dest=visibleIndex(now().task+direction,direction);
     if(dest<0){
         if(direction==1){
             if(focusMode)full(false);
-            resultPage();
+            if(simpleMode)openSummary();else resultPage();
         }
         return;
     }
@@ -183,8 +183,9 @@ void updateGuide(const Model&m, S tip) {
     const bool live=devices.contains(active), working=live&&a.running;
     const bool relevant=Session::applicable(a.task,m);
     const bool observed=a.task==Photo || a.task==Palm;
-    const bool issue=(a.task==Palm && a.palmStray && a.palmReviewed)||(a.task==Dropouts&&a.continuity.flagged());
-    const bool complete=relevant&&a.complete(a.task,m);
+    const bool issue=a.manualReview(a.task,m)||(a.task==Palm && a.palmStray && a.palmReviewed)||(a.task==Dropouts&&a.continuity.flagged());
+    const bool byHand=a.probe.trial.id<0&&a.manualDone(a.task,m);
+    const bool complete=relevant&&(a.complete(a.task,m)||byHand);
     const int pct=relevant?a.progress(a.task,m):0;
     const int dest=visibleIndex(a.task+1,1);
     int recorded=0,total=0;
@@ -198,8 +199,8 @@ void updateGuide(const Model&m, S tip) {
             if(item->toolTip()!=caption)item->setToolTip(caption);
         }
         int value=supported?a.progress(i,m):0;
-        bool flagged=(i==Palm && a.palmReviewed && a.palmStray)||(i==Dropouts&&a.continuity.flagged());
-        if(!item->isHidden()&&supported){++total;if(a.complete(i,m))++recorded;}
+        bool flagged=a.manualReview(i,m)||(i==Palm && a.palmReviewed && a.palmStray)||(i==Dropouts&&a.continuity.flagged());
+        if(!item->isHidden()&&supported){++total;if(a.complete(i,m)||a.manualDone(i,m))++recorded;}
         if(item->data(ui::Amount).toInt()!=value||!item->data(ui::Amount).isValid()||
            item->data(ui::Usable).toBool()!=supported||item->data(ui::Flag).toBool()!=flagged) {
             item->setData(ui::Amount,value);item->setData(ui::Usable,supported);item->setData(ui::Flag,flagged);
@@ -214,10 +215,14 @@ void updateGuide(const Model&m, S tip) {
             L("Skip leaves a step open. You can return to it in Results.","التخطّي بيسيب الخطوة مفتوحة. ارجع لها من النتيجة."));
     }
     counter->setText(!a.id.isEmpty()?fraction(recorded,total)+"  "+L("recorded","تم تسجيلها"):"");
-    const bool extended=working&&a.probe.trial.id>=0;
-    if(a.probe.trial.id>=0)syncExercises();
-    bar->setValue(extended?a.probe.trial.pct():pct);
-    bar->setVisible(working&&relevant);bar->setAccessibleName(taskName(a.task));
+    const bool exercise=a.probe.trial.id>=0;
+    const bool extended=working&&exercise;
+    if(exercise)syncExercises();
+    const bool manualProgress=!exercise&&(a.task==Controls||a.task==PenKeys)&&!a.marksFor(a.task).isEmpty();
+    const int checkedPct=manualProgress?Session::percent(a.marksFor(a.task).size(),a.manualTotal(a.task,m)):pct;
+    bar->setValue(exercise?a.probe.trial.pct():checkedPct);
+    bar->setVisible(working&&relevant);
+    bar->setAccessibleName(exercise?inspection::name(a.probe.trial.id):taskName(a.task));
     guidance.tryAgain->setVisible(working && relevant);
     next->setVisible(working);
     const bool last=extended||dest<0, advance=extended?a.probe.trial.complete():complete||last;
@@ -230,7 +235,9 @@ void updateGuide(const Model&m, S tip) {
     if(!live && !a.id.isEmpty())tip=L("Disconnected. You can still save this test.","الجهاز اتفصل. تقدر تحفظ نتائج الفحص.");
     if(working && observed && focusMode)tip=L("Press Esc to review this step.","اضغط Esc لمراجعة الخطوة.");
     if(working && issue && a.task==Palm)tip=L("Stray marks reported. Review this result.","اتسجلت علامات زائدة. راجع النتيجة.");
-    if(extended)tip=a.probe.trial.feedback();
+    if(manualProgress)tip=byHand?L("Manual check complete","اكتمل التأكيد اليدوي"):
+        L("Manual check   ","تأكيد يدوي   ")+fraction(a.marksFor(a.task).size(),a.manualTotal(a.task,m));
+    if(exercise)tip=working?a.probe.trial.feedback():inspection::prepare(a.probe.trial.id);
     tips->setText(tip);tips->setToolTip(tip);
     S status=complete?L("Recorded","تم الرصد"):a.running?L("In progress","جاري الفحص"):L("Not tested","لم يُفحص");
     if(!working&&!a.id.isEmpty()){
@@ -262,9 +269,9 @@ void updateGuide(const Model&m, S tip) {
         if(a.panel.testing)status=a.panel.instruction();
         else if(a.controlsPassed(m))status=L("Function passed","الاستجابة سليمة");
     }
-    if(!extended&&a.task==Controls&&!a.operatorMarks.isEmpty())
-        status=a.operatorMarks.values().contains(-1)?L("Manual fault recorded","عطل مسجّل يدويًا"):
-               a.controlsPassed(m)?L("Hardware passed · manual notes","استجابة مؤكدة وتأكيد يدوي"):
+    if(manualProgress)
+        status=a.markedFault(a.task)?L("Manual fault recorded","عطل مسجّل يدويًا"):
+               (a.task==Controls?a.controlsPassed(m):a.complete(PenKeys,m))?L("Hardware passed · manual notes","استجابة مؤكدة وتأكيد يدوي"):
                                   L("Manual only · review signals","تأكيد يدوي · راجع الإشارات");
     verdict->setText(status);
     auto verdictTone=extended?(trial.alerts?alert():trial.complete()?successInk():muted()):issue?alert():complete?successInk():muted();
@@ -297,7 +304,7 @@ static S fraction(int a,int b) {
 }
 void stepReadout(const Session &a,const Model &m,bool activeStep) {
     graph->task=a.task;
-    graph->amount=a.progress(a.task,m);
+    graph->amount=a.probe.trial.id>=0?a.probe.trial.pct():a.progress(a.task,m);
     // Compute one final value for each slot before touching the widgets. In
     // particular, pen and dial counters must never briefly become pressures.
     S reading=a.current<0?na():n(a.current);
@@ -364,8 +371,8 @@ void stepReadout(const Session &a,const Model &m,bool activeStep) {
             L("Switches   ","أزرار جانبية   ")+n(m.penSides())+
               (m.hasTail()?L("   +   eraser","   +   ممحاة"):S()),
             a.eraseModeSeen && ((m.hasTail()&&!a.eraser)||(m.penTarget(2)&&!a.side2))?
-            L("Erase mode alone cannot identify a switch or tail. End the test, then try Metrics → Direct HID.",
-                "وضع المسح لوحده مش بيحدد الزر أو الممحاة. أنهي الفحص وجرّب HID مباشر من القياسات."):
+            L("Erase command only. Select the button or eraser you used and confirm it manually.",
+                "وصل أمر مسح من غير تحديد مصدره. اختار الزر أو الاستيكة وأكّد النتيجة يدويًا."):
             L("Hold the nib close to the tablet during button checks.","خلّي السن قريب من التابلت وإنت بتجرّب الأزرار."));
         break;
     }
@@ -555,7 +562,7 @@ void initCoach(QVBoxLayout *sc) {
         L("2 switches + eraser","زرّين وممحاة"),L("3 switches + eraser","٣ أزرار وممحاة")});
     connect(penLayoutChoice,QOverload<int>::of(&QComboBox::activated),this,[this](int i){
         if(i<0||i>8||now().task!=PenKeys||i-1==now().penOverride)return;
-        now().penOverride=i-1;previewIndex=-1;
+        now().penOverride=i-1;now().clearPenMarks();previewIndex=-1;
         if(!now().id.isEmpty())now().dirty=true;
         refresh();
     });
@@ -701,7 +708,8 @@ void updateCoach(const Session &a,const Model &m){
     tryPen->setVisible(noKeys && !m.remote() && Session::applicable(PenKeys,m));
     for(auto *label:{source,pressure,delta,summary})label->setVisible(!noKeys);
     pressureNote->setVisible(!detailsOpen&&!noKeys);
-    if(!show&&relevant&&a.task==PenKeys)instruction->setText(m.thirdSwitch()?
+    if(trialActive&&!show)instruction->setText(inspection::lesson(a.probe.trial.id));
+    if(!trialActive&&!show&&relevant&&a.task==PenKeys)instruction->setText(m.thirdSwitch()?
         L("Tap the nib, then try each of the three switches.","المس بالسن وجرّب الأزرار الثلاثة."):
         L("Tap the nib, then test the available switches.","المس بالسن وجرّب الأزرار الموجودة."));
     if(a.probe.trial.id>=0&&illustrated){
@@ -723,6 +731,8 @@ void updateCoach(const Session &a,const Model &m){
         int target=0;
         while(target<lessonCount&&lesson[target].recorded)++target;
         if(target==lessonCount)target=qMax(0,lessonCount-1);
+        if(a.task==PenKeys&&a.penSelected&&m.knownPen()&&a.running)
+            target=qMin(lessonCount-1,a.penFocus==4?m.penSides()+1:a.penFocus);
         if(lessonCurrent!=target || previewIndex>=lessonCount)previewIndex=-1;
         lessonCurrent=target;
         if(previewIndex>=0)target=previewIndex;

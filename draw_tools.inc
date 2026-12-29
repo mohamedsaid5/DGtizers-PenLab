@@ -4,6 +4,7 @@ bool expandDraw=false;
 QLabel *zoomValue=nullptr;
 void redrawTools(){
     if(!sketchTools||!rail||!canvas)return;
+    if(simpleMode){sketchTools->hide();rail->hide();canvas->zoom=1.;return;}
     bool drawing=now().task==Draw&&now().running;
     sketchTools->setVisible(drawing&&pref.value("drawToolbar",true).toBool()&&height()>=660);
     rail->setVisible(!drawing||!expandDraw||sketchTools->isHidden());

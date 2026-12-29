@@ -467,8 +467,37 @@ struct Session {
         }
         return m;
     }
-    QMap<int,int> operatorMarks;
-    int operatorFocus=1;
+    // Physical input, the catalog geometry and manual observations are independent.
+    // Counts and cursors belong to this tablet's current inspection only.
+    QMap<int,int> operatorMarks,penMarks;
+    bool penSelected=false;
+    int operatorFocus=1,penFocus=0,operatorKeys=-1,operatorDials=-1;
+    struct ManualChange {int id,prior;};
+    QVector<ManualChange> keyHistory,penHistory;
+    int keyCount(const Model &m) const {return qBound(0,operatorKeys<0?m.keys:operatorKeys,64);}
+    int dialCount(const Model &m) const {return qBound(0,operatorDials<0?m.dials:operatorDials,16);}
+    bool changedLayout(const Model &m) const {return keyCount(m)!=m.keys||dialCount(m)!=m.dials;}
+    const QMap<int,int>& marksFor(int i) const {return i==PenKeys?penMarks:operatorMarks;}
+    bool markedFault(int i) const {
+        return (i==PenKeys||i==Controls)&&marksFor(i).values().contains(-1);
+    }
+    int manualTotal(int i,const Model &m) const {
+        if(i==Controls)return keyCount(m)+2*dialCount(m);
+        if(i!=PenKeys)return 0;
+        return m.knownPen()?1+m.penSides()+int(m.hasTail()):5;
+    }
+    bool manualDone(int i,const Model &m)const{
+        const int count=manualTotal(i,m);
+        return count>0&&marksFor(i).size()==count;
+    }
+    bool manualReview(int i,const Model &m) const {
+        if(i==Controls)return changedLayout(m)||markedFault(i)||(!operatorMarks.isEmpty()&&!controlsPassed(m));
+        if(i==PenKeys)return markedFault(i)||(!penMarks.isEmpty()&&!complete(PenKeys,m));
+        return false;
+    }
+    void clearPenMarks(){penMarks.clear();penHistory.clear();penFocus=0;penSelected=false;}
+    void clearKeyMarks(){operatorMarks.clear();keyHistory.clear();operatorFocus=1;}
+    void resetManualLayout(){clearKeyMarks();clearPenMarks();operatorKeys=operatorDials=-1;}
     bool manual = false, ambig = false, running = false, dirty = false, direct = false;
     S id, source, note, serial, lastSignal;
     bool lastSignalMapped = false;
@@ -618,15 +647,19 @@ struct Session {
         if(!e.penButtonsOnly)genericSide=e.genericBarrel;
         s1=e.side; s2=e.side2; s3=e.side3; end=e.eraser && !e.eraseModeOnly;
         b2=pointB2||rawB2; b3=pointB3||rawB3;
-        b1=rawB1||(pointB1&&(!genericSide||(!b2&&!b3)));
         if(e.penButtonsOnly)rawEraseMode=e.eraser&&e.eraseModeOnly;
         else pointEraseMode=e.eraser&&e.eraseModeOnly;
         provisionalErase=pointEraseMode||rawEraseMode;
+        // Ink can echo the same secondary switch as BARREL and/or erase
+        // mode. Discard that generic echo, so a later HID release cannot
+        // turn it into a new primary press. An explicit primary still wins.
+        if(genericSide&&(b2||b3||provisionalErase||pointRub||rawRub))pointB1=false;
+        b1=rawB1||pointB1;
         rub=(rawRub||pointRub) && !(b1||b2||b3);
         side|=b1; side2|=b2; side3|=b3;
         eraseModeSeen |= e.eraser && e.eraseModeOnly;
         if(!e.penButtonsOnly && e.contact) {
-            unknownContact=e.maximum>e.minimum && e.value==e.minimum;
+            unknownContact=e.maximum>e.minimum && (e.value<=e.minimum||e.value>e.maximum);
             if(!unknownContact){
                 if(rub)eraser=true;
                 else if(!provisionalErase&&!b1&&!b2&&!b3)tipSeen=true;
@@ -766,7 +799,7 @@ struct Session {
             tilt = -1;
             tiltX = tiltY = 0;
             break;
-        case PenKeys: probe.rubber={};side = side2 = side3 = eraser = tipSeen = eraseModeSeen = false; break;
+        case PenKeys: clearPenMarks();probe.rubber={};side = side2 = side3 = eraser = tipSeen = eraseModeSeen = false; break;
         case Jitter: clearJitter(); break;
         case Dropouts: probe.ab[0]={};probe.ab[1]={};continuity=Continuity{}; break;
         case Draw: drawComplete=false; travel=strokeTravel=longestStroke=0.; drawSamples=strokeSamples=longestSamples=strokesStarted=0; break;
@@ -777,7 +810,7 @@ struct Session {
             break;
         case Photo: photoReviewed = false; break;
         case Controls:
-            operatorMarks.clear();operatorFocus=1;
+            clearKeyMarks();
             panel.reset();echo={};
             probe.clearButtons();sdkDecoder={};sdkOwn=hidOwn=false;sdkTransitions=0;
             verifiedLayout = -1;
@@ -1003,8 +1036,10 @@ struct Session {
             change = hasChange ? qint64(e.value) - current : 0;
             current = e.value;
             pressure = sensor::packet::ratio(current, low, max);
-            if(e.contact&&!e.eraser)peak = qMax(peak, current);
-            if (e.contact&&!e.eraser) {
+            const bool tipReading=!e.eraser &&
+                (task!=PenKeys||(!b1&&!b2&&!b3&&!rub&&!provisionalErase&&!unknownContact));
+            if (e.contact&&tipReading) {
+                peak=qMax(peak,current);
                 values.insert(current);
                 if (first < 0 && current > low)
                     first = current;
@@ -1040,7 +1075,7 @@ struct Session {
                 curveTrace << pressure;
                 if (curveTrace.size() > 900) curveTrace.remove(0, 200);
             }
-            if (!e.eraser && (e.contact || contact)) {
+            if (tipReading && (e.contact || contact)) {
                 curve << pressure;
                 if (curve.size() > 900)
                     curve.remove(0, 200);
@@ -1055,7 +1090,7 @@ struct Session {
                 pressureValues.clear();
             }
         }
-        contact = e.contact;
+        contact = e.contact && (task!=PenKeys||(!b1&&!b2&&!b3&&!provisionalErase&&!unknownContact));
         if (task == Palm) overlap |= contact && !touches.isEmpty();
         if (!contact) {
             lineActive = false;
@@ -1293,9 +1328,9 @@ struct Session {
         return m.fieldVerified()?L("Catalog verified","مؤكد بالكتالوج"):panel.state();
     }
     S result(const Model &m, bool usbReview=false) const {
-        if (!note.isEmpty() || operatorMarks.values().contains(-1))
+        if (!note.isEmpty() || markedFault(Controls) || markedFault(PenKeys))
             return "FAIL";
-        if(!operatorMarks.isEmpty()&&!controlsPassed(m))return "REVIEW";
+        if(manualReview(Controls,m)||manualReview(PenKeys,m))return "REVIEW";
         if (palmReviewed && palmStray) return "REVIEW";
         if(probe.surface.repeated||probe.window.repeated||probe.changes||probe.repeatedKeys||probe.invalid||probe.trial.alerts||penMismatch(m))return "REVIEW";
         for(const auto &t:probe.runs)if(t["alerts"].toInt())return "REVIEW";

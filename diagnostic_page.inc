@@ -14,7 +14,7 @@ QStringList profileNames() const {
         L("Returns","فحص المرتجعات"),L("Full service","صيانة شاملة"),L("Pen only","القلم فقط"),
         L("Display only","الشاشة فقط"),L("USB socket","سوكت USB"),L("Long watch","متابعة طويلة")};
 }
-bool showTask(int task){return profileTask(now(),model(),task,extra);}
+bool showTask(int task){return simpleMode?quickTask(task)&&Session::applicable(task,model()):profileTask(now(),model(),task,extra);}
 static bool profileTask(const Session &a,const Model &m,int task,bool all){
     const int kind=a.profile;
     if(!kind)return all||basicTask(task);
@@ -42,25 +42,18 @@ void chooseProfile(int index){
     fitPanels();refresh();
 }
 void launch(int task,int trial=-1,bool startNow=true){
+    if(trial>=0){launchExercise(trial,startNow);return;}
     if(task==-1){go(6);return;}
     if(task==-2){go(4);return;}
     if(!devices.contains(active)||!Session::applicable(task,model()))return;
-    if(trial>=0&&(!exerciseAvailable(trial,model())||trial>=inspection::Exercises))return;
     detailsOpen=false;previewIndex=-1;panelScroll->verticalScrollBar()->setValue(0);
     go(0);
     if(tasks->item(task)->isHidden()){now().profile=0;switchSet(true);}
     selectTask(task);
     if(startNow&&!now().running)beginEnd(false);
-    if(startNow&&!now().running)return;
-    if(trial>=0){
-        meter->release();auto &s=now();s.probe.finish();s.probe.trial.begin(trial);if(s.running)s.dirty=true;
-        if(s.panel.testing)s.panel.cancel();
-        s.endPenStroke();s.strokes.clear();++s.strokeRevision;canvas->invalidate();canvas->update();
-    }
-    refresh();
 }
 bool exerciseAvailable(int i,const Model &m)const{
-    return Session::applicable(inspection::target(i),m)&&!(i==inspection::Rubber&&m.knownPen()&&!m.hasTail());
+    return i>=0&&i<inspection::Exercises&&Session::applicable(inspection::target(i),m)&&!(i==inspection::Rubber&&m.knownPen()&&!m.hasTail());
 }
 int nextExercise(int after){
     const auto m=model();
@@ -81,7 +74,7 @@ void trialTools(){
         auto &t=now().probe.trial;
         if(!t.complete()||t.id<0)return;
         const int i=nextExercise(t.id);
-        if(i>=0){if(focusMode)full(false);launch(inspection::target(i),i);}
+        if(i>=0){if(focusMode)full(false);launchExercise(i);}
     });
     layout->addWidget(trialNext);
     body->insertWidget(2,trialRow);trialRow->hide();
@@ -167,11 +160,11 @@ void populateDiagnostic(){
         int number=0;bool first=true;
         for(int task:{Pressure,PenKeys,Draw,Coverage,Dropouts,Controls}){
             if(!Session::applicable(task,m))continue;
-            auto r=row(plan);const bool done=a.complete(task,m);
+            auto r=row(plan);const bool manual=a.manualDone(task,m);const bool done=a.complete(task,m)||manual;
             auto goNext=!done&&first;
             r->addWidget(copyText(n(++number)+"   "+taskName(task),13,ink(),600),1);
             const S current=task==Coverage?L("Edges ","حواف ")+fraction(a.edges.size(),4):n(a.progress(task,m))+"%";
-            r->addWidget(copyText(done?L("Recorded","اتسجّل"):current,13,done?successInk():muted()));
+            r->addWidget(copyText(a.markedFault(task)?L("Fault","عطل"):manual?L("Manual","يدوي"):done?L("Recorded","اتسجّل"):current,13,a.markedFault(task)?alert():manual?teal():done?successInk():muted()));
             r->addWidget(btn(done?L("Review","مراجعة"):goNext?L("Start here","ابدأ هنا"):L("Open","افتح"),[this,task]{launch(task);},goNext?"primary":""));
             if(!done)first=false;
         }
@@ -307,7 +300,9 @@ void extraDiagnostics(QVBoxLayout *v,bool live){
             c->addWidget(copyText("3   "+(progress>=100?inspection::meaning(i,prev["alerts"].toInt()>0):
                 hasRun?L("Incomplete. Repeat to reach the target.","القياس ناقص. كرّر للوصول للهدف."):
                 L("Follow the counter, then review the reading.","اتبع العدّاد وبعدها راجع القراءة.")),12,progress>=100?teal():muted()));
-            auto line=row(c);S desc=taskName(inspection::target(i));
+            auto line=row(c);
+            inspection::Trial initial;initial.begin(i);
+            S desc=L("Progress   ","التقدّم   ")+inspection::progressText(initial);
             if(hasRun){
                 int high=prev["highest"].toInt();
                 desc=(i==inspection::Activation||i==inspection::Rubber)&&prev["lowest"].toInt()>=0?L("Range   ","المدى   ")+n(prev["lowest"].toInt())+" – "+n(high):
@@ -315,7 +310,9 @@ void extraDiagnostics(QVBoxLayout *v,bool live){
                     L("Flags   ","ملاحظات   ")+n(prev["alerts"].toInt());
             }
             line->addWidget(copyText(supported?desc:L("Not supported","غير مدعوم"),12,prev["alerts"].toInt()?alert():muted()),1);
-            auto b=btn(!hasRun?L("Start","ابدأ"):L("Retry","إعادة"),[this,i]{launch(inspection::target(i),i);});
+            auto b=btn(!hasRun?L("Start","ابدأ"):L("Retry","إعادة"),[this,i]{launchExercise(i);});
+            b->setProperty("exerciseId",i);
+            b->setAccessibleName(b->text()+" · "+inspection::name(i));
             b->setEnabled(supported);b->setIcon(symbol(1,teal()));line->addWidget(b);
         }
     }else if(diagnosticTab==4){
@@ -356,6 +353,7 @@ void extraDiagnostics(QVBoxLayout *v,bool live){
             auto actions=row(log);actions->addWidget(btn(L("Test controls","اختبار الأزرار"),[this]{launch(Controls);},"primary"));
             actions->addWidget(btn(L("Save signals","حفظ الإشارات"),[this]{
                 auto &s=now();auto o=Obj{{"model",s.model},{"usb",str(s.identity.vidpid)},{"events",s.probe.signalLog}};
+                branding::stamp(o);
                 auto f=QFileDialog::getSaveFileName(this,"","PenLab-signals.json","JSON (*.json)");if(!f.isEmpty()&&!put(f,o))info(this,L("Export failed","تعذّر الحفظ"));
             }));actions->addWidget(btn(L("Clear","مسح"),[this]{now().probe.signalLog={};populateDiagnostic();}));
             actions->addStretch();actions->addWidget(label(n(a.probe.signalLog.size())+" / 256",13,teal()));

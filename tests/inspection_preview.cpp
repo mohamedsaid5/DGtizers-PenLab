@@ -4,7 +4,7 @@
 void guidedReplay(S root,bool rtl,bool night){
     QTemporaryDir dir;assert(dir.isValid());storeDir=dir.path();
     {QSettings settings(path("preferences.ini"),QSettings::IniFormat);
-    settings.setValue("ar",rtl);settings.setValue("dark",night);settings.setValue("fold",false);}
+    settings.setValue("serviceBrand",rtl?S("مركز القلم للصيانة"):S("Pen Service Center"));settings.setValue("ar",rtl);settings.setValue("dark",night);settings.setValue("fold",false);}
     Lab l;l.rescan.stop();l.resize(1440,906);l.show();
     Album shots(root,S(rtl?"ar-":"en-")+(night?"dark":"light"));
     auto snap=[&](S name){shots.capture(name,l);};
@@ -45,6 +45,11 @@ void guidedReplay(S root,bool rtl,bool night){
     a.service={{"case","DEMO-0417"},{"complaint",L("Broken strokes near the center","تقطيع الخطوط قرب منتصف السطح")},
         {"technician","PenLab QA"},{"notes",L("Repeat the same path.","إعادة نفس المسار بعد الصيانة.")},{"action",L("Check a second PC","تجربة كمبيوتر آخر")}};
     for(int i=0;i<=6;++i){l.openDiagnostics(i);snap(QStringList{"diagnosis","heatmap","compare","advanced","support","service","events"}[i]);}
+    l.openDiagnostics(0);flush();
+    for(auto scroll:l.diagnosticBody->findChildren<QScrollArea*>())if(scroll->findChild<QWidget*>("drawing-grid")){
+        auto bar=scroll->verticalScrollBar();bar->setValue(bar->maximum());
+    }
+    snap("surface-samples");
     l.mapStyle=1;l.openDiagnostics(1);snap("pressure-map");l.mapStyle=0;
     l.launch(Pressure,inspection::Activation);
     for(int k=0;k<2;++k){pen(.22+.2*k,.5,185);pen(.22+.2*k,.5,0);}
@@ -59,7 +64,7 @@ void guidedReplay(S root,bool rtl,bool night){
     assert(l.writeServicePdf(shots.target+"/customer.pdf",report,true));
     assert(l.writeServicePdf(shots.target+"/technician.pdf",report,false));
     l.reportView->setHtml(l.customerReport(report));snap("customer");
-    l.go(5);snap("preferences");
+    l.go(5);snap("preferences");for(int j=0;j<l.preferencesBook->count();++j){l.preferencesBook->setCurrentIndex(j);snap("setting-"+QString::number(j).rightJustified(2,'0'));}
     l.preferencesBook->setCurrentIndex(6);snap("thresholds");
     l.preferencesBook->setCurrentIndex(8);snap("strip");
     l.devices["2"]=fixture(L"2",L"28BD:0918",L"Star G960S Plus",8191);l.populate();l.selectDevice("2");
@@ -93,8 +98,17 @@ void guidedReplay(S root,bool rtl,bool night){
     l.chooseProfile(4);assert(!l.tasks->item(Controls)->isHidden());
     l.launch(PenKeys);input(l.now(),PenKeys);l.refreshMetrics();snap("pen");
     for(int i=0;i<inspection::Exercises;++i){
+        // Use a model with an actual rear eraser for the eraser exercise.
+        if(i==inspection::Rubber){l.selectDevice("2");assert(l.model().hasTail());}
         auto task=inspection::target(i);l.launch(task,i);auto &active=l.now();
         assert(active.task==task&&active.running&&active.probe.trial.id==i);
+        if(i==inspection::Activation||i==inspection::Release){pen(.23,.48,185);pen(.23,.48,0);}
+        if(i==inspection::Ramp)for(int j=1;j<45;++j)pen(.12+j*.014,.52,230*j);
+        if(i==inspection::Ghost)for(int j=0;j<160;++j)pen(.2+.003*j,.5,0,10);
+        if(i==inspection::Slow)for(int j=0;j<165;++j)pen(.02+.003*j,.5,4000,12);
+        if(i==inspection::Bounce){input(active,Controls);}
+        if(i==inspection::Rubber){Event rear;rear.eraser=rear.pen=rear.raw=rear.contact=true;rear.time=81000;rear.maximum=8191;
+            rear.value=960;active.record(rear,.42,.33,true);rear.time+=5;rear.value=4500;active.record(rear,.58,.56,true);}
         if(i==inspection::Freeze){
             for(int n=0;n<=350;++n)pen(.5+.28*std::sin(n*.013),.49+.19*std::sin(n*.026),3500,10);
         }
@@ -103,14 +117,14 @@ void guidedReplay(S root,bool rtl,bool night){
         }
         if(i==inspection::Fast){pen(.2,.2,4000);pen(.8,.2,6000,60);pen(.8,.2,0);}
         if(i==inspection::Spike)for(int n=0;n<46;++n)pen(.1+n*.012,.42,5000);
-        l.refreshMetrics();flush();
+        if(i==inspection::Edge){pen(.01,.5,1200);pen(.55,.99,1000);}l.refreshMetrics();flush();snap("exercise-"+QString::number(i).rightJustified(2,'0'));
         assert(l.trialRow->isVisible()&&l.canvas->isVisible()&&!l.canvas->grab().isNull());
         if(i==inspection::Freeze)snap("freeze");
         if(i==inspection::Hover)snap("hover");
         if(i==inspection::Fast)snap("fast");
         l.advanceStep();assert(l.page==7&&active.probe.runs.contains(i));
     }
-    assert(l.now().probe.runs.size()==inspection::Exercises);
+    assert(a.probe.runs.size()+xp.probe.runs.size()==inspection::Exercises);
 
     l.resize(940,600);l.openDiagnostics(1);snap("small");l.openDiagnostics(3);snap("small-advanced");
     l.devices.clear();l.populate();assert(l.active.isEmpty());snap("unplugged");

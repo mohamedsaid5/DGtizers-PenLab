@@ -1,16 +1,16 @@
 // Reassembled v18 Qt test layout. The implementation in qt-original retains the original dimensions.
 void fillTasks() {
-    extra=now().profile||pref.value("showAll",true).toBool();
+    extra=!simpleMode&&(now().profile||pref.value("showAll",true).toBool());
     if(basicSwitch){basicSwitch->setChecked(!extra);allSwitch->setChecked(extra);}
     if(allTestsAction){QSignalBlocker b(allTestsAction);allTestsAction->setChecked(extra);}
-    if(settingsAll&&!now().profile){QSignalBlocker b(settingsAll);settingsAll->setChecked(extra);}
+    if(!simpleMode&&settingsAll&&!now().profile){QSignalBlocker b(settingsAll);settingsAll->setChecked(extra);}
     QSignalBlocker block(tasks);
     for (int i=0;i<Count;++i) {
         tasks->item(i)->setHidden(!showTask(i));
         tasks->item(i)->setToolTip(taskName(i)+"   •   "+taskHint(i));
     }
     if(now().probe.trial.id<0 && !extra && !basicTask(now().task)) now().changeTask(Pressure);
-    if(now().profile&&!showTask(now().task)){int first=visibleIndex(0,1);if(first>=0)now().changeTask(first);}
+    if(now().probe.trial.id<0&&(simpleMode||now().profile)&&!showTask(now().task)){int first=visibleIndex(0,1);if(first>=0)now().changeTask(first);}
     tasks->setCurrentRow(now().task);
 }
 void testsPage() {
@@ -66,7 +66,7 @@ void testsPage() {
         detailsOpen=!detailsOpen;
         refreshMetrics();
     });
-    auto result=btn("",[this]{resultPage();});
+    auto result=btn("",[this]{if(simpleMode)openSummary();else resultPage();});
     auto fullButton=iconBtn(7,L("Full screen • F11","ملء الشاشة • F11"),[this]{full(true);});
     fullButton->setMinimumWidth(32);
     fullButton->setMaximumWidth(96);
@@ -87,7 +87,7 @@ void testsPage() {
     serial->setClearButtonEnabled(true);
     serial->setLayoutDirection(Qt::LeftToRight);
     start=btn("",[this]{beginEnd();},"primary");
-    saveBtn=btn("",[this]{save();});
+    saveBtn=btn("",[this]{if(save()&&simpleMode)simpleReadout(model());});
     auto themeButton=btn("",[this]{pref.setValue("followOS",false);pref.setValue("dark",!dark); rebuild();});
     auto langButton=btn("",[this]{pref.setValue("ar",!ar); rebuild();});
     const auto screen=windowHandle()?windowHandle()->screen():QGuiApplication::primaryScreen();
@@ -189,6 +189,7 @@ void testsPage() {
     themeButton->setToolTip(themeButton->text());
     themeButton->setAccessibleName(themeButton->text());
     themeButton->setText("");themeButton->setFixedWidth(39);themeButton->setStyleSheet("padding:0;");
+    simpleWidgets(qobject_cast<QLabel*>(heading),choose,infoButton);
     if(!sessions.contains(active))now().task=tasks->currentRow();
     fillTasks();
 }
@@ -207,7 +208,7 @@ void fitPanels() {
     if(!tasks||!panelScroll||!prepared||focusMode||!rail)return;
     // Match the original widths whenever space allows, keep the canvas usable on smaller monitors.
     int usable=width()-side->width();
-    usbShortcut->setVisible(usable>=785);
+    usbShortcut->setVisible(!simpleMode&&usable>=785);
     guideStatus();
     int panelW=usable>=1050?194:usable>=940?175:usable>=800?158:146;
     rail->setFixedWidth(panelW);
@@ -216,7 +217,7 @@ void fitPanels() {
     int h=qBound(29,(height()-225)/rows,extra?38:43);
     if(tasks->item(0)->sizeHint().height()!=h)
         for(int i=0;i<Count;++i) tasks->item(i)->setSizeHint({110,h});
-    int mid=usable-panelW-(usable>=940?265:usable>=800?226:198)-85;
+    int mid=usable-(simpleMode?0:panelW)-(usable>=940?265:usable>=800?226:198)-85;
     bool compact=mid<465;
     for (int i=0;i<4;i++) {
         auto b=gridTools[i];
@@ -227,8 +228,8 @@ void fitPanels() {
     const int pad=width()<1110?10:15;
     body->setContentsMargins(pad,14,pad,12);
     body->setSpacing(height()<680?7:12);
-    if(grip)grip->setVisible(usable>=980);
-    panelScroll->setFixedWidth(usable>=980?qBound(215,pref.value("panelWidth",265).toInt(),360):usable>=940?265:usable>=800?226:198);
+    if(grip)grip->setVisible(!simpleMode&&usable>=980);
+    panelScroll->setFixedWidth(simpleMode?qBound(206,usable/4,288):usable>=980?qBound(215,pref.value("panelWidth",265).toInt(),360):usable>=940?265:usable>=800?226:198);
     redrawTools();
     fitReadout(now().task);
 }

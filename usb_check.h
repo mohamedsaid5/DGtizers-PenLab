@@ -1,5 +1,6 @@
 #pragma once
 #include "usb_monitor.h"
+#include "branding.h"
 #include <functional>
 #include "usb_guide.h"
 #include "long_watch.h"
@@ -178,13 +179,16 @@ struct UsbCheckState {
             "ثبّت الطرفين وكمّل الرسم لحد نهاية الوقت.");
         return n(p+1)+"/4  ·  "+n((qMax(0,qMin(30000,(p+1)*8000)-ms)+999)/1000)+L(" s   "," ث   ")+instruction;
     }
+    bool hasLoss()const{
+        return std::any_of(runs.begin(),runs.end(),[](const Run& t){
+            return t.result==Result::absent||t.drops>0;
+        });
+    }
     S conclusion()const{
         if(runs.empty())return {};
         const auto &r=last();
         if(!usbcheck::comparable(r.result))return findings(usbcheck::Advice::retry);
-        const bool priorLoss=std::any_of(runs.begin(),runs.end(),[](const Run& t){
-            return t.result==Result::absent||t.drops>0;
-        });
+        const bool priorLoss=hasLoss();
         const bool priorGap=std::any_of(runs.begin(),runs.end(),[](const Run& t){return t.stream.gapCount>0;});
         S line;
         if(r.result==Result::stable&&!priorLoss&&priorGap){
@@ -229,16 +233,18 @@ struct UsbCheckState {
                               {"unresolvedPauseMs",r.stream.pendingGap(r.elapsed)},{"continuousGapCount",r.stream.gapCount},{"maxPenGapMs",r.stream.maxPause},
                               {"penPauses",pauses},{"penEvidence",r.stream.enough()},{"focusLost",r.stream.lostFocus}});
         }
-        return Obj{{"type","PenLab USB observations"},{"reference",labelText},
+        Obj out{{"type","PenLab USB observations"},{"reference",labelText},
                    {"intervalMs",Run::period},{"trials",trials},
                    {"otherPCReported",peer==OtherPC::works?"works":peer==OtherPC::issue?"same_issue":"unknown"},
                    {"finding",conclusion()},
                    {"limits",L("Presence and pen timing only. Brief drops may be missed. Pauses can be voluntary. Movement is prompted, not measured.",
                                "الحركة حسب التعليمات. ممكن تفوت انقطاعات قصيرة أو تظهر فجوات لو وقفت الرسم. القياس مش كهربائي.")}};
+        branding::stamp(out);
+        return out;
     }
     S readable() const {
         const auto o=report();
-        QStringList lines={"PenLab  •  USB",labelText,conclusion(),"",summary(o)};
+        QStringList lines={branding::title("PenLab  •  USB"),labelText,conclusion(),"",summary(o)};
         for(auto v:o["trials"].toArray()){
             auto t=v.toObject();
             lines<<""<<stageName(t["stage"].toInt())+"   "+t["date"].toString()+"   "+t["vidPid"].toString();
@@ -387,6 +393,7 @@ class UsbCheckPage final : public QWidget {
     using Result=usbcheck::Result;
     using OtherPC=usbcheck::OtherPC;
     UsbCheckState &s;
+    const bool simple;
     std::function<QMap<S,Device>()> inventory;
     std::function<S()> active;
     QComboBox *picker=nullptr,*peer=nullptr;
@@ -407,6 +414,7 @@ class UsbCheckPage final : public QWidget {
     QStackedWidget *sections=nullptr;
     void showMode(bool extended){
         if(s.running()&&extended)return;
+        if(simple&&s.watch.running&&!s.running())extended=true;
         s.watch.open=extended;
         quickMode->setChecked(!extended);
         longMode->setChecked(extended);
@@ -496,8 +504,109 @@ class UsbCheckPage final : public QWidget {
         if (s.stage==2)
             return L("Keep the same tablet and good cable. Use a different port directly on this computer, then refresh and check your selection.",
                      "استخدم نفس الجهاز وكابل البيانات السليم. وصّله بمنفذ تاني في نفس الكمبيوتر مباشرة، وحدّث القائمة وراجع الاختيار.");
-        return L("Connect the tablet directly by USB data cable. Keep it powered. Select the device or choose “Device missing” if it stays off the list.",
-                 "وصّل التابلت مباشرة بكابل بيانات وشغّل الجهاز. اختار الجهاز، ولو ما ظهرش بعد التحديث اختار «الجهاز مش ظاهر».");
+        return L("Connect the tablet by USB, select it and press Start. Keep drawing circles and move the cable only when prompted.",
+                 "وصّل التابلت بكابل بيانات، اختاره واضغط ابدأ. ارسم دواير باستمرار وحرّك السلك وقت الطلب بس.");
+    }
+    // Both views share begin/stop, the snapshots and the same saved report.
+    // Simple shows only the current movement and one recommended next action.
+    void simpleInstructions(){
+        const auto &r=s.last();
+        const bool setup=s.configuring,running=s.running();
+        const bool missing=s.selected.isEmpty();
+        const auto unit=inventory().value(s.selected);
+        const bool disconnected=setup&&!missing&&!unit.usb;
+        const bool measuring=running&&!r.blind()&&r.connected;
+        const bool comparing=setup&&s.stage>0;
+        roundTitle->hide();
+        reference->hide();trace->hide();
+        previousStep->hide();nextStep->hide();
+        picker->setVisible(!running);refresh->setVisible(!running);
+        const bool illustrate=(setup&&!missing&&!disconnected)||measuring;
+        guide->setVisible(!s.watch.open&&illustrate);
+        sketch->setVisible(s.illustrated&&illustrate);
+        if(setup)sketch->change(ConnectionSketch::Still);
+        S title,detail;
+        stats->setVisible(running);
+        if(setup){
+            if(disconnected){
+                title=L("Reconnect the tablet","وصّل التابلت تاني");
+                detail=L("Plug it back in, then refresh the list.","وصّله بكابل بيانات واضغط تحديث.");
+            }else if(comparing){
+                title=s.stage==1?L("Change the cable only","غيّر الكابل بس"):L("Change the computer port only","غيّر منفذ الكمبيوتر بس");
+                detail=s.stage==1?
+                    L("Use a data cable you know works. Keep the same tablet and computer port.",
+                      "جرّب كابل بيانات متأكد إنه شغّال. خلّي التابلت ومنفذ الكمبيوتر زي ما هم."):
+                    L("Keep the same tablet and replacement cable. Plug it into a different port on this computer.",
+                      "سيب نفس التابلت والكابل البديل. وصّله بمنفذ تاني في نفس الكمبيوتر.");
+            }else if(missing){
+                title=L("Connect your tablet","وصّل التابلت");
+                detail=L("Use a USB data cable. Choose the tablet above. If it still does not appear, confirm below.",
+                         "وصّله بكابل بيانات واختاره من فوق. لو لسه مش ظاهر أكّد تحت إنك موصّله.");
+            }else{
+                title=L("Check the cable in 30 seconds","جرّب الكابل في ٣٠ ثانية");
+                detail=L("Press Start and draw small circles here. Keep drawing. We’ll tell you when to gently move each end of the cable.",
+                         "اضغط ابدأ وارسم دواير صغيرة هنا من غير ما ترفع القلم. هنقولك إمتى تحرّك كل طرف من السلك برفق.");
+            }
+        }else if(running){
+            stats->setText(longwatch::stamp(qMax(0,30000-r.elapsed+999)));
+            if(r.blind()){
+                title=L("Looking for your tablet","بندور على التابلت");
+                detail=L("Leave it plugged in until the timer ends.","سيبه متوصّل لحد ما العدّاد يخلص.");
+            }else if(!r.connected){
+                title=L("USB disconnected","الجهاز فصل");
+                detail=L("Hold the cable still. We’re waiting for the same tablet.","ثبّت الكابل. مستنيين نفس التابلت يرجع.");
+            }else{
+                int phase=usbcheck::phase(r.elapsed);
+                title=phase==0?L("Start drawing circles","ابدأ ارسم دواير"):
+                    phase==1?L("Move the cable at the tablet","حرّك السلك عند التابلت"):
+                    phase==2?L("Move the cable at the computer","حرّك السلك عند الكمبيوتر"):
+                             L("Hold the cable still again","ثبّت الكابل تاني");
+                detail=phase==0?L("Keep the cable still. Draw small circles on the tablet without lifting the pen.",
+                                   "سيب الكابل ثابت. ارسم دواير صغيرة على التابلت من غير ما ترفع القلم."):
+                    phase==3?L("Keep drawing until the timer ends.","كمّل الدواير لحد ما العدّاد يخلص."):
+                    L("Keep drawing. Gently move only this end of the cable. Do not push or twist the plug.",
+                      "كمّل الرسم وحرّك الطرف ده بس برفق من غير ضغط على الفيشة أو لَيّها.");
+            }
+            S pen=r.stream.down&&!r.stream.pendingGap(r.elapsed)?L("Pen responding","القلم بيستجيب"):
+                r.stream.packets?L("Keep the tip moving","كمّل تحريك السن"):L("Waiting for your pen","مستنيين القلم");
+            flow->setText((r.connected?pen:S())+(r.drops?L("    USB drops  ","    مرات الفصل  ")+n(r.drops):S()));
+        }else{
+            const bool gaps=r.stream.gapCount||r.stream.pendingGap(r.elapsed);
+            title=r.result==Result::stable?L("USB stayed connected","اتصال USB فضل ثابت"):s.status(usbcheck::code(r.result));
+            if(r.result==Result::interrupted)
+                detail=s.stage==0?L("Try a different data cable in the same port. The drop alone cannot identify the cause.",
+                                    "جرّب كابل بيانات تاني في نفس المنفذ. الفصل لوحده ما يحدّدش السبب."):
+                       s.stage==1?L("Keep the replacement cable and try another port on this computer.",
+                                    "سيب الكابل البديل وجرّب منفذ تاني في الكمبيوتر ده."):s.findings(usbcheck::advice(s.runs,s.peer));
+            else if(r.result==Result::stable){
+                if(s.stage>0&&s.hasLoss()){
+                    detail=s.findings(usbcheck::advice(s.runs,s.peer));
+                    if(gaps||!r.stream.enough())detail+=L(" Repeat the pen test with continuous contact.",
+                                                          " أعد اختبار القلم من غير ما ترفع السن.");
+                }else if(s.stage>0)detail=s.conclusion();
+                else if(gaps)detail=L("Pen data paused. Try again while drawing continuously.","بيانات القلم وقفت شوية. أعد الفحص مع رسم متواصل.");
+                else if(!r.stream.enough())detail=L("We need more pen data. Repeat while drawing throughout the check.",
+                                                     "عينات القلم قليلة. أعد الفحص وارسم طول الوقت.");
+                else detail=L("No USB loss or pen gaps were observed. If the issue appears later, try Long watch.",
+                              "ما رصدناش فصل ولا تقطيع في القلم. لو المشكلة بتظهر بعد شوية جرّب المتابعة الطويلة.");
+            }else if(r.result==Result::absent)detail=s.stage==2?s.findings(usbcheck::advice(s.runs,s.peer)):
+                s.stage==1?L("Try another USB port on this computer.","جرّب منفذ تاني في الكمبيوتر ده."):
+                L("Check the power and use a working data cable.","راجع الكهرباء وجرّب كابل بيانات سليم.");
+            else if(r.result==Result::unassigned)detail=L("A USB device appeared. Select your tablet above, then try again.",
+                                                            "ظهر جهاز USB. اختار التابلت من فوق وجرّب تاني.");
+            else detail=L("Repeat the check and wait for the timer to finish.","أعد الفحص واستنى العدّاد يخلص.");
+            S evidence=(s.stage>0?L("This check  ·  ","الفحص الحالي  ·  "):S())+
+                          L("USB drops  ","مرات الفصل  ")+n(r.drops)+L("    Pen pauses  ","    تقطيع القلم  ")+
+                          (r.stream.pendingGap(r.elapsed)?L("Paused at end","البيانات وقفت في النهاية"):
+                           r.stream.enough()||r.stream.gapCount?n(r.stream.gapCount):L("Not measured","بيانات غير كافية"));
+            if(!r.changes.empty()){
+                const int first=r.changes.front().ms;
+                evidence+="\n"+L("First drop at ","أول فصل عند ")+longwatch::stamp(first)+
+                    L("  ·  Prompt at that time: ","  ·  المطلوب وقتها ")+s.phaseName(usbcheck::phase(first));
+            }
+            flow->setText(evidence);
+        }
+        heading->setText(title);message->setText(detail);
     }
     void paintState() {
         if(wasRunning&&!s.running()&&!pendingDevice.isEmpty()&&!s.last().connected&&
@@ -512,7 +621,8 @@ class UsbCheckPage final : public QWidget {
         if(running && !redraw.isActive())redraw.start(250);
         if(!running)redraw.stop();
 
-        guide->setVisible(!s.watch.open);styleConnectionGuide(guide,s.illustrated);
+        if(!simple)guide->setVisible(!s.watch.open);
+        styleConnectionGuide(guide,s.illustrated);
         const bool measuring=!r.blind()||setup;
         auto labelText=s.stage>0?L("Optional comparison · ","مقارنة اختيارية · ")+s.stageName(s.stage):
             L("One 30-second check","فحص واحد مدته ٣٠ ثانية");
@@ -520,7 +630,7 @@ class UsbCheckPage final : public QWidget {
         progress->setVisible(!setup);
         progress->setValue(setup?0:r.elapsed);
         for(int j=0;j<4;j++){
-            auto tile=stages[j];tile->setVisible(measuring&&(!setup||s.illustrated));
+            auto tile=stages[j];tile->setVisible(!simple&&measuring&&(!setup||s.illustrated));
             if(tile->isHidden())continue;
             const int end=qMin(30000,(j+1)*8000);
             const bool current=running&&usbcheck::phase(r.elapsed)==j;
@@ -536,10 +646,10 @@ class UsbCheckPage final : public QWidget {
                     (current?wash():card())+";border-radius:8px;padding:7px 2px;border:1px solid "+(current?teal():edge())+";");
             }
         }
-        previousStep->setVisible(setup&&s.illustrated);nextStep->setVisible(setup&&s.illustrated);
-        sketch->setVisible(running&&!r.blind()&&s.illustrated);
+        previousStep->setVisible(!simple&&setup&&s.illustrated);nextStep->setVisible(!simple&&setup&&s.illustrated);
+        if(!simple)sketch->setVisible(running&&!r.blind()&&s.illustrated);
         if(running)sketch->change(ConnectionSketch::Scene(r.connected?usbcheck::phase(r.elapsed):0));
-        trace->setVisible(!setup||s.illustrated);
+        trace->setVisible(!simple&&(!setup||s.illustrated));
         archives->setVisible(!running&&!s.labelArchive.isEmpty());
         switchTarget->setVisible(running&&!pendingDevice.isEmpty());
         previousStep->setEnabled(trace->lesson>0);nextStep->setEnabled(trace->lesson<2);
@@ -547,7 +657,7 @@ class UsbCheckPage final : public QWidget {
         if(!setup||!s.illustrated)trace->animate.stop();
         const S title=trace->lesson==0?L("Connect","التوصيل"):trace->lesson==1?
             L("Select device","اختار الجهاز"):L("Watch","راقب الاتصال");
-        heading->setText(setup?(s.illustrated?L("Before starting · ","قبل البدء · ")+title:L("Ready","جاهز")):
+        if(!simple)heading->setText(setup?(s.illustrated?L("Before starting · ","قبل البدء · ")+title:L("Ready","جاهز")):
             running?(r.blind()?L("Watching for USB changes","متابعة تغيّرات USB"):
                      r.connected?L("Connected","متصل"):L("Connection lost","انقطع الاتصال")):
                     (r.result==Result::stable?L("USB stayed connected","اتصال USB مستمر"):s.status(usbcheck::code(r.result))));
@@ -555,7 +665,7 @@ class UsbCheckPage final : public QWidget {
             (r.blind()?L("Keep the device plugged in. Wait for Windows to detect it.","سيب الجهاز متوصل واستنى ظهوره في ويندوز."):
              !r.connected?L("Stop moving the cable. Waiting for the same device.","ثبّت السلك. في انتظار رجوع نفس الجهاز."):
              s.movement(r.elapsed)):s.conclusion();
-        if(!setup&&!r.blind()){
+        if(!simple&&!setup&&!r.blind()){
             flow->setText(L("Pen samples  ","عينات القلم  ")+n(r.stream.packets)+L("    ·    Pauses  ","    ·    فجوات  ")+
                 n(r.stream.gapCount)+L("    ·    Longest  ","    ·    أطول فجوة  ")+n(r.stream.maxPause)+" ms"+
                 (running&&r.stream.pendingGap(r.elapsed)?
@@ -579,8 +689,8 @@ class UsbCheckPage final : public QWidget {
         if(setup&&!s.illustrated&&!s.stage&&!s.selected.isEmpty()&&inventory().value(s.selected).usb)
             note=L("Press Start and draw small loops. Follow the live prompts.","اضغط ابدأ وارسم دواير صغيرة واتبع التعليمات المباشرة.");
         if(done&&s.canCompare())note+="  "+L("Optional · repeat with one change only.","اختياري · أعد الفحص مع تغيير حاجة واحدة بس.");
-        message->setText(note);
-        stats->setText(setup?(s.illustrated?fractionStep(trace->lesson):S()):
+        if(!simple)message->setText(note);
+        if(!simple)stats->setText(setup?(s.illustrated?fractionStep(trace->lesson):S()):
                        n(qMin(30,r.elapsed/1000))+L(" / 30 s"," من ٣٠ ث")+
                        (r.blind()?"    ·    "+n(r.reads)+L(" scans"," قراءة"):
                         "    ·    "+n(r.drops)+L(" drops"," فصل")+"    ·    "+n(r.returns)+L(" returns"," رجوع")));
@@ -606,26 +716,34 @@ class UsbCheckPage final : public QWidget {
         again->setVisible(done && s.canCompare());
         clear->setVisible(!running && !s.runs.empty());
         save->setVisible(!running && !s.runs.empty());
+        if(simple)simpleInstructions();
     }
 public:
     void pickMode(bool longer){showMode(longer);}
     UsbCheckPage(UsbCheckState &state,std::function<QMap<S,Device>()> list,
-                 std::function<S()> current,std::function<void()> rescan)
-        :s(state),inventory(std::move(list)),active(std::move(current)) {
+                 std::function<S()> current,std::function<void()> rescan,bool easy=false)
+        :s(state),simple(easy),inventory(std::move(list)),active(std::move(current)) {
         setObjectName("usbCheckPage");
         auto scroll=new QScrollArea;scroll->setWidgetResizable(true);
         auto outer=col(this,0);
         auto modes=row(outer);
         quickMode=btn(L("Quick check · 30 s","فحص سريع · ٣٠ ثانية"),[this]{showMode(false);},"scope");
         longMode=btn(L("Long watch · USB && display","متابعة طويلة · USB والشاشة"),[this]{showMode(true);},"scope");
+        if(simple){
+            quickMode->setText(L("Cable moves · Quick check","لما أحرّك الكابل · فحص سريع"));
+            longMode->setText(L("Stops later · Long watch","بعد شوية · متابعة طويلة"));
+        }
+        quickMode->setObjectName("scope");longMode->setObjectName("scope");
+        quickMode->setAccessibleName(L("Quick check","فحص سريع"));
         for(auto b:{quickMode,longMode}){b->setCheckable(true);modes->addWidget(b,1);}
         longMode->setAccessibleName(L("Long watch","متابعة طويلة"));
         guide=btn("",[this]{s.illustrated=guide->isChecked();paintState();});
-        guide->setCheckable(true);guide->setObjectName("quickGuide");modes->addWidget(guide);
+        guide->setCheckable(true);guide->setObjectName("quickGuide");if(!simple)modes->addWidget(guide);
         auto chooser=para(12,muted());
         chooser->setText(L("Quick check for a cable problem now. Use Long watch if the pen or screen stops after a while.",
             "لو المشكلة مع حركة الكابل اختار الفحص السريع. لو القلم أو الشاشة بيعلقوا بعد فترة اختار متابعة طويلة."));
-        outer->addWidget(chooser);
+        if(simple)chooser->setText(L("When does the tablet stop responding?","إمتى التابلت بيعلّق أو بيفصل؟"));
+        if(simple)outer->insertWidget(0,chooser);else outer->addWidget(chooser);
         sections=new QStackedWidget;outer->addWidget(sections,1);
         sections->addWidget(scroll);
         auto page=new QWidget;scroll->setWidget(page);
@@ -658,16 +776,18 @@ public:
         pick->addWidget(reference,1);
         auto title=row(v);
         heading=label("",18,ink(),700);fix(heading);title->addWidget(heading,1);
-        stats=label("",13,teal(),600);title->addWidget(stats);
+        heading->setObjectName("quickTitle");if(simple)heading->setWordWrap(true);
+        if(simple)title->addWidget(guide);
+        stats=label("",simple?22:13,teal(),600);stats->setObjectName("quickClock");title->addWidget(stats);
         previousStep=iconBtn(8,L("Previous instruction","الشرح السابق"),[this]{trace->lesson=qMax(0,trace->lesson-1);paintState();});
         nextStep=iconBtn(8,L("Next instruction","الشرح التالي"),[this]{trace->lesson=qMin(2,trace->lesson+1);paintState();});
         previousStep->setObjectName("usbPrevStep");nextStep->setObjectName("usbNextStep");
         previousStep->setIcon(ui::icon(ui::Previous,ink()));
         nextStep->setIcon(ui::icon(ui::Next,ink()));
         title->addWidget(previousStep);title->addWidget(nextStep);
-        message=para(14,ink());message->setObjectName("usbLesson");v->addWidget(message);
+        message=para(simple?16:14,ink());message->setObjectName("usbLesson");v->addWidget(message);
         flow=para(13,teal(),600);flow->setObjectName("usbPenFlow");v->addWidget(flow);
-        sketch=new ConnectionSketch;sketch->setObjectName("cableMotion");v->addWidget(sketch);
+        sketch=new ConnectionSketch;sketch->setObjectName("cableMotion");if(!simple)v->addWidget(sketch);
         progress=new QProgressBar;progress->setFixedHeight(6);progress->setTextVisible(false);progress->setRange(0,30000);
         progress->setStyleSheet("QProgressBar{border:0;background:"+edge()+";border-radius:3px}QProgressBar::chunk{background:"+teal()+";border-radius:3px}");
         v->addWidget(progress);
@@ -705,9 +825,15 @@ public:
         save=btn(L("Save report","حفظ التقرير"),[this]{saveReport();});
         ui::adorn(save,ui::Disk,ink(),16);actions->addWidget(save);
         feedback=para(13,muted(),600);v->addWidget(feedback);feedback->hide();
+        if(simple){
+            sketch->setMaximumHeight(185);sketch->setMinimumHeight(112);
+            sketch->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
+            v->addWidget(sketch,1);v->addStretch();
+        }
         auto limits=para(12,muted());
         limits->setText(L("Draw loops for 30 s. Orange marks pen pauses, dips mark USB drops. Timing alone cannot prove a socket fault.",
                           "ارسم دوائر لمدة ٣٠ ثانية. البرتقالي فجوات القلم والنزلة فصل USB. التوقيت وحده ما يثبتش عطل السوكت."));
+        if(simple)limits->setText(L("Do not pull the plug. Short interruptions can be missed.","ما تشدّش الفيشة. الفصل السريع ممكن ما يظهرش."));
         content->addWidget(limits);
         connect(&redraw,&QTimer::timeout,this,[this]{paintState();});
         connect(reference,&QLineEdit::textChanged,this,[this](S value){s.labelText=value.trimmed();});
@@ -725,7 +851,8 @@ public:
             s.selected=key;s.chosen=s.manuallyChosen=true;trace->lesson=1;
             confirm->setChecked(false);showNote({});paintState();
         });
-        watchPage=new longwatch::WatchPage(s.watch,inventory,active,rescan);
+        watchPage=new longwatch::WatchPage(s.watch,inventory,active,rescan,simple,
+            [this](bool running){if(simple)quickMode->setEnabled(!running);});
         sections->addWidget(watchPage);
         showMode(s.watch.open);
     }
@@ -757,9 +884,7 @@ public:
         for(auto i=list.cbegin();i!=list.cend();++i) {
             const auto &d=i.value();
             if(!d.usb)continue;
-            S name=str(d.name);
-            if(name.isEmpty())name="USB";
-            picker->addItem(QChar(0x2066)+n(++index)+"   "+name+"   ·   "+str(d.vidpid)+QChar(0x2069),i.key());
+            picker->addItem(usbPickerCaption(d,++index,simple),i.key());
         }
         int selected=picker->findData(s.selected);
         if (selected<0) {
