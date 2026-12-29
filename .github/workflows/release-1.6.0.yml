@@ -1,0 +1,115 @@
+name: Release PenLab 1.6.0 Beta
+on:
+  push:
+    branches: ['publish/penlab-v1.6.0']
+    paths: ['.github/workflows/release-1.6.0.yml']
+permissions: {}
+concurrency: penlab-release-160
+jobs:
+  publish:
+    if: github.repository == 'mohamedsaid5/DGtizers-PenLab'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    env:
+      SOURCE_COMMIT: ce382ed85d7c68be1ae0e28e98c1e8d49be6db8e
+      TESTED_COMMIT: 00a1ef27c90c5c244303b593591cd4a70663e3cf
+      TESTED_RUN: '52489435710'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.SOURCE_COMMIT }}
+          persist-credentials: false
+      - name: Verify the source inventory, tests and release target
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+          sha256sum --check --quiet SOURCE.sha256
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$SOURCE_COMMIT"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$TESTED_RUN" --jq '.head_sha + " " + .conclusion')" = "$TESTED_COMMIT success"
+          curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/archive/$TESTED_COMMIT.zip" -o "$RUNNER_TEMP/tested.zip"
+          python3 - <<'PY'
+          import os, subprocess, zipfile
+          from pathlib import Path
+          files=set(subprocess.check_output(['git','ls-files','-z']).decode().strip('\0').split('\0'))
+          with zipfile.ZipFile(Path(os.environ["RUNNER_TEMP"])/'tested.zip') as z:
+              paths={p.filename.split('/',1)[1]:p for p in z.infolist() if not p.is_dir()}
+              for f in set(paths)|files:
+                  if f in ('.github/workflows/penlab-1.6.0.yml','SOURCE.sha256','tests/QA-1.6.0.md'):continue
+                  assert f in paths and f in files and z.read(paths[f])==Path(f).read_bytes(),f
+          PY
+      - name: Download the verified Windows workflow output
+        uses: actions/download-artifact@v4
+        with:
+          name: PenLab-1.6.0-Beta
+          path: ${{ runner.temp }}/downloads
+          run-id: ${{ env.TESTED_RUN }}
+          github-token: ${{ github.token }}
+      - name: Check both hashes, publish a new prerelease and leave old tags unchanged
+        working-directory: ${{ runner.temp }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > hashes <<'HASHES'
+          18c89063354b3b65be3e69edac02ca403e734a4f0ac085562fac902432a121b1  PenLab-Setup-1.6.0-Beta.exe
+          c4f4981679d44bdb2b072924b8fa6de3f1566f69085f2dc73678b617adaebdd4  PenLab-1.6.0-Beta.exe
+          HASHES
+          (cd downloads && sha256sum --check ../hashes)
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v1.6.0" --jq '[.[] | select(.ref == "refs/tags/v1.6.0")] | length')" = 0
+          cat > notes.md <<'NOTES'
+          ## PenLab 1.6.0 Beta · Windows 10 / 11 x64
+          
+          [الشرح بالعربي والصور](https://github.com/mohamedsaid5/DGtizers-PenLab/blob/v1.6.0/README-AR.md) · [English guide](https://github.com/mohamedsaid5/DGtizers-PenLab/blob/v1.6.0/README.md) · [Checks and SHA-256](https://github.com/mohamedsaid5/DGtizers-PenLab/blob/v1.6.0/tests/QA-1.6.0.md)
+          
+          **اختار ملف واحد.** اقفل الإصدار القديم واستخدم Setup للتثبيت أو التحديث. لو عايز تجرّب من غير تثبيت، نزّل Portable.
+          
+          - [Setup](https://github.com/mohamedsaid5/DGtizers-PenLab/releases/download/v1.6.0/PenLab-Setup-1.6.0-Beta.exe) installs or updates PenLab for the current Windows account.
+          - [Portable](https://github.com/mohamedsaid5/DGtizers-PenLab/releases/download/v1.6.0/PenLab-1.6.0-Beta.exe) runs without installation.
+          
+          ### تأكيد الأزرار يدويًا
+          
+          - لو الجهاز فيه ١٠ أزرار والخريطة فيها ٨، اضغط **+** مرتين تحت «أزرار». اختبر كل زر واضغط **سليم** أو **فيه عطل**. الاختيار بيتنقل تلقائيًا للعنصر التالي، وتقدر تتراجع عن آخر قرار.
+          - في **أزرار القلم** اختار عدد الأزرار الجانبية وهل فيه استيكة خلفية. لو الزر التاني بيشغّل المسح، اختاره وأكّد استجابته يدويًا. التقرير بيفصل ملاحظاتك عن قراءة الجهاز.
+          
+          ![Manual check with ten keys and a simulated tablet](https://raw.githubusercontent.com/mohamedsaid5/DGtizers-PenLab/v1.6.0/docs/screens/manual-ar.png)
+          
+          ### What's new
+          
+          - Simple mode guides everyday checks. Advanced mode keeps the full maintenance workspace and twelve named exercises. The company name in Settings is optional.
+          - Adjust the manual checklist to the actual number of keys and dials. Works and Fault advance to the next unchecked item. Undo returns to the previous decision.
+          - Pen checks support manual decisions for the tip, side buttons and rear eraser. Explicit secondary barrel reports remain separate from generic erase commands, including when WinTab supplies pressure.
+          - Quick USB check gives one movement prompt at a time. Long watch starts with a five-minute option and an issue marker.
+          
+          Both downloads are unsigned Beta builds. Automated verification uses simulated input. Hardware behavior and installation on Windows still need testing. These packages do not install drivers or remove older Windows services.
+          
+          [Developed by Glitch](https://github.com/mohamedsaid5)
+          NOTES
+          gh release create v1.6.0 --repo "$GITHUB_REPOSITORY" --target "$SOURCE_COMMIT" --prerelease --title "PenLab 1.6.0 Beta" --notes-file notes.md downloads/PenLab-Setup-1.6.0-Beta.exe downloads/PenLab-1.6.0-Beta.exe
+      - name: Verify public downloads and the complete source ZIP without credentials
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          mkdir public
+          cd public
+          for file in PenLab-Setup-1.6.0-Beta.exe PenLab-1.6.0-Beta.exe; do
+            curl -fsSL --max-time 120 --retry-all-errors --retry 5 --retry-delay 4 "https://github.com/$GITHUB_REPOSITORY/releases/download/v1.6.0/$file" -o "$file"
+          done
+          sha256sum --check ../hashes
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 4 "https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/v1.6.0.zip" -o source.zip
+          python3 - <<'PY'
+          import os, subprocess, zipfile
+          from pathlib import Path
+          root=Path(os.environ['GITHUB_WORKSPACE'])
+          files=set(subprocess.check_output(['git','ls-files','-z'],cwd=root).decode().strip('\0').split('\0'))
+          with zipfile.ZipFile('source.zip') as z:
+              members={p.filename.split('/',1)[1]:p for p in z.infolist() if not p.is_dir()}
+              assert files==set(members)
+              for f in files:
+                  assert z.read(members[f])==(root/f).read_bytes(),f
+          print("Verified both downloads and",len(files),"files in tagged source")
+          PY
