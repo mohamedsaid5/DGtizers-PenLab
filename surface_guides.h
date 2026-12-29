@@ -83,8 +83,8 @@ struct SurfaceGuides {
                                         : L("Connect a tablet","وصّل جهاز الرسم"),QColor(ink()),w<300?13:16);
         words({8,y+23,w-16,qMax(23.,qMin(42.,h-y-24))},
               chooseDevice ? L("Use the device list above, then start a test.","اختار من قائمة الأجهزة فوق، وبعدين ابدأ الفحص.")
-              : connected ? L("Choose Model to match its photo.","اختار الموديل لعرض صورته.")
-                        : L("Use a USB data cable or browse the catalog.","استخدم كابل بيانات USB أو افتح الكتالوج"),
+              : connected ? L("The device photo is unavailable.","صورة الجهاز غير متوفرة.")
+                        : L("Use a USB data cable, then select the device above.","استخدم كابل بيانات USB، وبعدين اختار الجهاز من فوق."),
               QColor(muted()),w<320?10:13,false);
     }
 
@@ -346,10 +346,10 @@ struct SurfaceGuides {
         if(model.hasTail())p.drawLine(121,-14,121,14);
         const auto color=[&](int k){return penLive(k)?QColor(alert()):a.penDone(model,k)?QColor(successInk()):QColor(muted());};
         pen(color(0),3);p.drawLine(-152,0,-145,0);
-        int next=-1;
+        int next=a.penSelected?(a.manualDone(PenKeys,model)?-2:a.penFocus):-1;
         for(int k=0;k<=4;++k){
             if(!model.penTarget(k))continue;
-            if(!a.penDone(model,k)&&next<0)next=k;
+            if(!a.penDone(model,k)&&next==-1)next=k;
             const double x=k==0?-150:k==4?133:-79+(k-1)*31;
             if(k>0&&k<4){
                 pen(color(k),1.5);p.setBrush((penLive(k)||a.penDone(model,k))?color(k):paper);
@@ -373,7 +373,7 @@ struct SurfaceGuides {
     }
     void penStatus() {
         QVector<int> buttons{0};
-        for(int k=1;k<=4;k++)if(model.penTarget(k)||a.penDone(model,k)||penLive(k))buttons.append(k);
+        for(int k=1;k<=4;k++)if(model.penTarget(k)||a.penDone(model,k)||penLive(k)||a.penMarks.contains(k)||(!model.knownPen()&&a.penFocus==k))buttons.append(k);
         const double cell=qMin(122.,(w-8)/buttons.size());
         const double left=.5*(w-cell*buttons.size());
         for(int i=0;i<buttons.size();++i){
@@ -386,6 +386,12 @@ struct SurfaceGuides {
             if(live) beacon(c,8,color);
             else if(done){ dot(c,8,color);mark(c,8,paper); }
             else {pen(color,1.5);p.drawEllipse(c,7,7);}
+            if(a.running&&a.probe.trial.id<0&&((a.penSelected&&a.penFocus==k)||a.penMarks.contains(k))){
+                const int mark=a.penMarks.value(k);
+                p.save();p.setBrush(Qt::NoBrush);
+                p.setPen(QPen(QColor(mark<0?"#f0646b":mark>0?"#25c6a0":"#9182ed"),2.3,Qt::DashLine));
+                p.drawEllipse(c,12,12);p.restore();
+            }
             const auto label=k==0?L("Tip","السن"):k==1?L("Side 1","زر ١"):k==2?L("Side 2","زر ٢"):
                 k==3?L("Side 3","زر ٣"):L("Eraser","الممحاة");
             words({c.x()-cell*.5,h-36,cell,23},label,(done||live)?color:QColor(muted()),cell<80?11:12);

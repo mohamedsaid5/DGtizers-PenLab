@@ -105,7 +105,7 @@ summary{color:#126451;cursor:pointer;font-size:14px}details{margin:.3rem 0}.new{
 .sources summary{font-weight:700;font-size:16px}.sources a{color:#0c655c;text-decoration:underline;text-underline-offset:3px}
 .sources p{margin:.7rem 0}.sources blockquote{background:#ecf4f4;font-size:15px;padding:13px 17px;margin:8px auto;border-radius:9px;line-height:1.55}
 </style>
-<header><strong dir="ltr">DGtizers · PenLab 1 Beta 10</strong>
+<header><strong dir="ltr">PenLab</strong>
 <h1>تغطية الأزرار والبكرات</h1>
 <p>من أصل ١٧ موديل كانوا محتاجين عينة إشارة، المحاكاة دلوقتي غطت كل المواضع في ٩، وبعضها في ٥، ولسه ٣ محتاجين دليل يحدد مكان الزر.</p>
 <p>اكتملت محاكاة ١٢٢ مدخلًا من أصل ٢٣٨، بزيادة ٩ عن الإصدار السابق. جرّبنا اختيار الموديل من بيانات الإشارات المتاحة، ثم استجابة مواضع الأزرار والبكرات على الخريطة. لم نجرب أجهزة فعلية على ويندوز.</p>

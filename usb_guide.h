@@ -85,6 +85,15 @@ inline void styleConnectionGuide(QPushButton *button,bool on){
                           ";border-radius:7px;color:"+color+";background:"+(on?wash():card())+"}");
     button->setToolTip(L("Toggle illustrated help without stopping this check.","إظهار أو إخفاء الرسومات من غير إيقاف الفحص."));
 }
+inline S usbPickerCaption(const Device &device,int index,bool simple){
+    S name=str(device.name).trimmed();
+    // Leave unknown devices distinguishable even in the short list.
+    auto id=str(device.vidpid);
+    const bool generic=name.isEmpty()||name.compare("USB",Qt::CaseInsensitive)==0;
+    if(name.isEmpty())name="USB";
+    if(!id.isEmpty()&&(!simple||generic))name+="  ·  "+id;
+    return QChar(0x2066)+n(index)+"   "+name+QChar(0x2069);
+}
 // Consider only likely tablets for automatic selection. Removable storage and
 // other unrelated USB devices must never become the new target on their own.
 inline S nextUsbDevice(const QMap<S,Device> &list,const S &active,const S &old){

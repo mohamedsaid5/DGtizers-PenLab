@@ -308,6 +308,7 @@ struct Endpoint {
     USHORT page = 0, usage = 0;
     bool digitizer = false, touch = false;
     set<int> barrelFixReports, tipReports;
+    map<int,unsigned> barrelValues;
     int length = 0, pressureMax = -1;
     vector<BYTE> mem;
     const Profile *profile = nullptr;
@@ -366,7 +367,7 @@ struct Endpoint {
         }
         // Some tablets share USB/Bluetooth IDs with accessories. The ID
         // alone is insufficient evidence to reinterpret Secondary Tip.
-        if (digitizer && usage == 2 &&
+        if (digitizer &&
             c.NumberInputButtonCaps && c.NumberInputButtonCaps <= 512) {
             USHORT count = c.NumberInputButtonCaps;
             vector<HIDP_BUTTON_CAPS> buttons(count);
@@ -391,6 +392,17 @@ struct Endpoint {
                     if (item.second.mislabelledBarrel(id, tag))
                         barrelFixReports.insert(item.first.first);
                 }
+            }
+        }
+        // HIDP_VALUE_CAPS entries are not returned by HidP_GetUsages.
+        // Cache only unambiguous binary switches for this report ID.
+        if (digitizer && c.NumberInputValueCaps) {
+            for (USHORT u : {0x44,0x5a}) {
+                HIDP_VALUE_CAPS cap{};
+                USHORT found=1;
+                if (HidP_GetSpecificValueCaps(HidP_Input,13,0,u,&cap,&found,descriptor())==HIDP_STATUS_SUCCESS &&
+                    found==1 && cap.IsAbsolute && cap.ReportCount==1 && cap.LogicalMin==0 && cap.LogicalMax==1)
+                    barrelValues[cap.ReportID] |= u==0x44 ? 1u : 2u;
             }
         }
         HIDP_VALUE_CAPS v{};
@@ -687,6 +699,7 @@ struct Report {
     PHIDP_PREPARSED_DATA pp;
     PCHAR data;
     ULONG length;
+    unsigned barrelValues = 0;
     Field field(USHORT pg, USHORT u) {
         if (!pp)
             return {};
@@ -720,11 +733,19 @@ struct Report {
     bool switches(Event &e, bool fixSecondaryTip) {
         bool valid = false;
         auto usagesOn = usages(13, valid);
-        if (!valid)
-            return false;
         packet::PenSwitches pressed;
         for (auto u : usagesOn)
             pressed.include(u);
+        if (barrelValues) {
+            for (USHORT u : {0x44,0x5a}) {
+                if (!(barrelValues & (u==0x44 ? 1u : 2u)))continue;
+                auto value=field(13,u);
+                if (value.present && pressed.barrelValue(u,value.v,value.lo,value.hi,value.absolute))
+                    valid=true;
+            }
+        }
+        if (!valid)
+            return false;
         pressed.apply(e, fixSecondaryTip);
         return true;
     }
@@ -1125,6 +1146,8 @@ struct Engine::Impl {
                 continue;
             if (ep.digitizer) {
                 const bool fixSecondaryTip = ep.barrelFixReports.count(b[0]) != 0;
+                auto barrel=ep.barrelValues.find(b[0]);
+                if (barrel!=ep.barrelValues.end())r.barrelValues=barrel->second;
                 Event e;
                 if (direct && r.direct(e, fixSecondaryTip, ep.tipReports.count(b[0])!=0)) {
                     s.pen(out, e);

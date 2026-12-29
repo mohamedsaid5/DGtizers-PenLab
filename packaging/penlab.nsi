@@ -12,21 +12,25 @@ CRCCheck force
 !define MUI_ICON "assets/studio.ico"
 !define MUI_UNICON "assets/studio.ico"
 !define MUI_ABORTWARNING
-!define PRODUCT "PenLab 1.5.0 Beta"
-!define INSTALLROOT "$LOCALAPPDATA\Programs\DGtizers PenLab Beta"
-!define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\DGtizers.PenLab.Beta1"
+!define PRODUCT "PenLab 1.6.0 Beta"
+!define DEFAULTROOT "$LOCALAPPDATA\Programs\PenLab Beta"
+!define DEFAULTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\PenLab.Beta1"
+; Existing per-user installations are updated in place. These identifiers are
+; for upgrade compatibility only. New installations use neutral paths.
+!define LEGACYROOT "$LOCALAPPDATA\Programs\DGtizers PenLab Beta"
+!define LEGACYKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\DGtizers.PenLab.Beta1"
 Name "${PRODUCT}"
-BrandingText "PenLab   /   1.5.0 Beta"
+BrandingText "PenLab   /   1.6.0 Beta"
 OutFile "${OUTPUT}"
-VIProductVersion "1.5.0.0"
-VIFileVersion "1.5.0.0"
+VIProductVersion "1.6.0.0"
+VIFileVersion "1.6.0.0"
 VIAddVersionKey /LANG=1033 "ProductName" "${PRODUCT}"
-VIAddVersionKey /LANG=1033 "ProductVersion" "1.5.0 Beta"
-VIAddVersionKey /LANG=1033 "FileVersion" "1.5.0.0"
+VIAddVersionKey /LANG=1033 "ProductVersion" "1.6.0 Beta"
+VIAddVersionKey /LANG=1033 "FileVersion" "1.6.0.0"
 VIAddVersionKey /LANG=1033 "LegalCopyright" "PenLab contributors"
 !ifdef PORTABLE
     VIAddVersionKey /LANG=1033 "FileDescription" "PenLab portable launcher"
-    Caption "PenLab 1.5.0 Beta"
+    Caption "PenLab 1.6.0 Beta"
     AutoCloseWindow true
     ShowInstDetails nevershow
     !define MUI_PAGE_HEADER_TEXT "Opening PenLab"
@@ -34,15 +38,15 @@ VIAddVersionKey /LANG=1033 "LegalCopyright" "PenLab contributors"
     !insertmacro MUI_PAGE_INSTFILES
 !else
     VIAddVersionKey /LANG=1033 "FileDescription" "PenLab setup for the current user"
-    InstallDir "${INSTALLROOT}\current"
-    !define MUI_WELCOMEPAGE_TITLE "Install PenLab 1.5.0 Beta"
+    InstallDir "${DEFAULTROOT}\current"
+    !define MUI_WELCOMEPAGE_TITLE "Install PenLab 1.6.0 Beta"
     !define MUI_WELCOMEPAGE_TEXT "Install or repair PenLab for this Windows account. Close PenLab before continuing.$\r$\n$\r$\nSetup uses the local Programs folder. It does not install drivers or start a background service.$\r$\n$\r$\nEarlier editions and their services remain in place. If Windows Security has reported a threat, stop and contact your IT team before continuing."
     !define MUI_WELCOMEPAGE_BUTTON "Install"
     !insertmacro MUI_PAGE_WELCOME
     !insertmacro MUI_PAGE_INSTFILES
     !define MUI_FINISHPAGE_RUN "$INSTDIR\PenLab.exe"
     !define MUI_FINISHPAGE_RUN_NOTCHECKED
-    !define MUI_FINISHPAGE_RUN_TEXT "Open PenLab 1.5.0 Beta"
+    !define MUI_FINISHPAGE_RUN_TEXT "Open PenLab 1.6.0 Beta"
     !insertmacro MUI_PAGE_FINISH
     !insertmacro MUI_UNPAGE_CONFIRM
     !insertmacro MUI_UNPAGE_INSTFILES
@@ -50,7 +54,10 @@ VIAddVersionKey /LANG=1033 "LegalCopyright" "PenLab contributors"
 !insertmacro MUI_LANGUAGE "English"
 
 !ifndef PORTABLE
+Var InstallRoot
+Var RemovalKey
 !macro SetupLock
+    ; Share the installer lock with earlier versions to prevent concurrent updates.
     System::Call 'kernel32::CreateMutexW(p0, i0, w "Local\DGtizers.PenLab.Beta1.Setup") p.r0 ?e'
     Pop $1
     ${If} $0 == 0
@@ -85,8 +92,15 @@ Function .onInit
     ${EndIf}
     !ifndef PORTABLE
         SetShellVarContext current
-        StrCpy $INSTDIR "${INSTALLROOT}\current"
         !insertmacro SetupLock
+        StrCpy $InstallRoot "${DEFAULTROOT}"
+        StrCpy $RemovalKey "${DEFAULTKEY}"
+        ${IfNot} ${FileExists} "${DEFAULTROOT}\current\penlab-beta.marker"
+        ${AndIf} ${FileExists} "${LEGACYROOT}\current\penlab-beta.marker"
+            StrCpy $InstallRoot "${LEGACYROOT}"
+            StrCpy $RemovalKey "${LEGACYKEY}"
+        ${EndIf}
+        StrCpy $INSTDIR "$InstallRoot\current"
     !endif
 FunctionEnd
 
@@ -128,8 +142,8 @@ Section
         Abort
     ${EndIf}
     ClearErrors
-    CreateDirectory "${INSTALLROOT}"
-    GetTempFileName $Pending "${INSTALLROOT}"
+    CreateDirectory "$InstallRoot"
+    GetTempFileName $Pending "$InstallRoot"
     IfErrors prepareFailed
     Delete "$Pending"
     CreateDirectory "$Pending"
@@ -140,10 +154,10 @@ Section
     IfErrors prepareFailed
     WriteUninstaller "$Pending\Uninstall.exe"
     IfErrors prepareFailed
-    SetOutPath "${INSTALLROOT}"
+    SetOutPath "$InstallRoot"
     StrCpy $Previous ""
     ${If} ${FileExists} "$INSTDIR\penlab-beta.marker"
-        GetTempFileName $Previous "${INSTALLROOT}"
+        GetTempFileName $Previous "$InstallRoot"
         IfErrors prepareFailed
         Delete "$Previous"
         Rename "$INSTDIR" "$Previous"
@@ -169,13 +183,13 @@ Section
     ClearErrors
     CreateShortcut "$SMPROGRAMS\PenLab Beta.lnk" "$INSTDIR\PenLab.exe"
     CreateShortcut "$DESKTOP\PenLab Beta.lnk" "$INSTDIR\PenLab.exe"
-    WriteRegStr HKCU "${UNKEY}" "DisplayName" "${PRODUCT}"
-    WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "1.5.0"
-    WriteRegStr HKCU "${UNKEY}" "DisplayIcon" "$INSTDIR\PenLab.exe"
-    WriteRegStr HKCU "${UNKEY}" "InstallLocation" "$INSTDIR"
-    WriteRegStr HKCU "${UNKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
-    WriteRegDWORD HKCU "${UNKEY}" "NoModify" 1
-    WriteRegDWORD HKCU "${UNKEY}" "NoRepair" 1
+    WriteRegStr HKCU "$RemovalKey" "DisplayName" "${PRODUCT}"
+    WriteRegStr HKCU "$RemovalKey" "DisplayVersion" "1.6.0"
+    WriteRegStr HKCU "$RemovalKey" "DisplayIcon" "$INSTDIR\PenLab.exe"
+    WriteRegStr HKCU "$RemovalKey" "InstallLocation" "$INSTDIR"
+    WriteRegStr HKCU "$RemovalKey" "UninstallString" '"$INSTDIR\Uninstall.exe"'
+    WriteRegDWORD HKCU "$RemovalKey" "NoModify" 1
+    WriteRegDWORD HKCU "$RemovalKey" "NoRepair" 1
     ${If} ${Errors}
         MessageBox MB_OK|MB_ICONEXCLAMATION "PenLab is installed in $INSTDIR. A shortcut or the uninstall entry could not be created." /SD IDOK
     ${EndIf}
@@ -188,8 +202,18 @@ SectionEnd
 
 Function un.onInit
     SetShellVarContext current
-    StrCpy $INSTDIR "${INSTALLROOT}\current"
     !insertmacro SetupLock
+    ; NSIS initializes $INSTDIR to the directory of the installed uninstaller.
+    ${If} $INSTDIR == "${DEFAULTROOT}\current"
+        StrCpy $InstallRoot "${DEFAULTROOT}"
+        StrCpy $RemovalKey "${DEFAULTKEY}"
+    ${ElseIf} $INSTDIR == "${LEGACYROOT}\current"
+        StrCpy $InstallRoot "${LEGACYROOT}"
+        StrCpy $RemovalKey "${LEGACYKEY}"
+    ${Else}
+        MessageBox MB_OK|MB_ICONSTOP "Unknown installation folder. No files were removed." /SD IDOK
+        Abort
+    ${EndIf}
     ${IfNot} ${FileExists} "$INSTDIR\penlab-beta.marker"
         MessageBox MB_OK|MB_ICONSTOP "This installation could not be identified. No files were removed." /SD IDOK
         Abort
@@ -200,9 +224,9 @@ Section "Uninstall"
     !insertmacro VerifyClosed
     SetOutPath "$TEMP"
     !insertmacro DeleteKnown "$INSTDIR"
-    RMDir "${INSTALLROOT}"
+    RMDir "$InstallRoot"
     Delete "$SMPROGRAMS\PenLab Beta.lnk"
     Delete "$DESKTOP\PenLab Beta.lnk"
-    DeleteRegKey HKCU "${UNKEY}"
+    DeleteRegKey HKCU "$RemovalKey"
 SectionEnd
 !endif

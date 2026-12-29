@@ -68,9 +68,9 @@ inline QStringList row(Obj o){
     return {f("id"),f("date"),s["case"].toString(),s["technician"].toString(),f("model"),f("serial"),s["labelSerial"].toString(),
         f("result"),f("source"),f("maximum"),f("peak"),f("rate"),f("gaps"),s["complaint"].toString(),s["action"].toString()};
 }
-inline QByteArray sheet(const QVector<Obj> &rows,bool excel){
+inline QByteArray sheet(const QVector<Obj> &rows,bool excel,const S &company={}){
     QByteArray data;
-    if(excel)data=R"(<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="15" width="25" customWidth="1"/></cols><sheetData>)";
+    if(excel)data=R"(<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="16" width="25" customWidth="1"/></cols><sheetData>)";
     else data=QByteArray::fromHex("efbbbf");
     int pos=0;
     auto write=[&](QStringList fields){
@@ -89,10 +89,18 @@ inline QByteArray sheet(const QVector<Obj> &rows,bool excel){
         }
         data+=excel?"</row>":"\r\n";
     };
-    write({"Test ID","Date","Ticket","Technician","Model","Unverified serial","Label serial","Result","Source","Maximum","Peak","Hz","Gaps","Complaint","Action"});
-    for(auto obj:rows)write(row(obj));
+    QStringList headings={"Test ID","Date","Ticket","Technician","Model","Unverified serial","Label serial","Result","Source","Maximum","Peak","Hz","Gaps","Complaint","Action"};
+    if(!company.isEmpty())headings<<"Company";
+    write(headings);
+    for(auto obj:rows){
+        auto cells=row(obj);
+        if(!company.isEmpty())cells<<company;
+        write(cells);
+    }
     if(!excel)return data;
-    data+="</sheetData><autoFilter ref=\"A1:O"+QByteArray::number(pos)+"\"/></worksheet>";
+    data+="</sheetData><autoFilter ref=\"A1:";
+    data+=company.isEmpty()?"O":"P";
+    data+=QByteArray::number(pos)+"\"/></worksheet>";
     return zip({
         {"[Content_Types].xml",R"(<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>)"},
         {"_rels/.rels",R"(<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>)"},

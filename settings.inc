@@ -1,7 +1,9 @@
 // All edits stay local until Apply. A section reset never deletes application data.
 int settingsSection=0;
+QPushButton *applySettings=nullptr;
 QStackedWidget *preferencesBook=nullptr;
 std::function<void()> syncPreferences;
+std::function<bool(int)> pendingMode;
 int readoutPeriod() const {
     return QVector<int>{80,150,250,500}.value(pref.value("readoutPeriod",1).toInt(),150);
 }
@@ -42,7 +44,8 @@ void optionsPage(){
         editors[key]=field;defaults[key]=initial;sections[key]=book->count()-1;
         field->setObjectName("pref_"+key);field->setAccessibleName(title);field->setToolTip(hint);
         auto line=new QFrame;line->setFixedHeight(1);line->setStyleSheet("background:"+edge());section->addWidget(line);
-        auto lineBox=row(section);
+        auto lineHost=new QWidget;section->addWidget(lineHost);auto lineBox=new QHBoxLayout(lineHost);lineBox->setContentsMargins(0,0,0,0);
+        if(simpleMode&&book->count()==1&&key=="startPage"){line->hide();lineHost->hide();}
         auto copy=new QVBoxLayout;copy->setSpacing(3);copy->setContentsMargins(0,6,8,6);
         auto caption=label(title,14,ink(),600);caption->setWordWrap(true);copy->addWidget(caption);
         auto desc=label(hint,12,muted());desc->setWordWrap(true);copy->addWidget(desc);
@@ -57,6 +60,12 @@ void optionsPage(){
         edit(key,title,hint,field,initial);
     };
     add(6,L("Appearance","المظهر"),L("Choose the language and layout for this workstation.","اختار لغة البرنامج وشكل مساحة العمل على الجهاز ده."));
+    pick("experience",L("Interface mode","وضع الاستخدام"),L("Simple shows the essentials. Advanced includes all tests and tools.","المبسّط بيعرض الأساسيات. المتقدم فيه كل الاختبارات والأدوات."),
+         {L("Simple","مبسّط"),L("Advanced","متقدم")},0);
+    auto org=new QLineEdit;org->setFixedWidth(188);org->setMaxLength(64);org->setClearButtonEnabled(true);
+    org->setPlaceholderText(L("Optional","اختياري"));
+    edit("serviceBrand",L("Company name","اسم الشركة"),
+         L("Shown in PenLab and on reports. Clear to remove it.","بيظهر في البرنامج والتقارير. امسح الاسم لو عايز تخفيه."),org,"");
     auto swatches=row(section);swatches->setSpacing(14);
     auto themes=new QButtonGroup(w);
     for(int i:{0,1}){
@@ -153,8 +162,6 @@ void optionsPage(){
     toggle("miniTrace",L("Mini graph","رسم مصغّر"),L("Keep the trace beside the four readings.","عرض المنحنى بجانب الأرقام."),true);
     toggle("expandTrace",L("Large graph","رسم بياني أكبر"),L("Double click the strip to enlarge the trace.","اضغط مرتين على الشريط لتكبير المنحنى."),true);
     add(4,L("Service reports","تقارير الصيانة"),L("Choose what to save and what to include in technical reports.","اختار البيانات المطلوبة في النسخة الفنية وحدد إعدادات الحفظ."));
-    auto org=new QLineEdit;org->setFixedWidth(186);org->setMaxLength(64);
-    edit("serviceBrand",L("Company","اسم الشركة"),L("Header on customer and technical PDFs.","عنوان التقارير المخصصة للعميل والفني."),org,"DGtizers");
     toggle("qr",L("QR code","رمز QR"),L("Encode numeric report IDs only.","الرمز بيحتوي على رقم الفحص بس."),true);
     toggle("includeFindings",L("Findings","التشخيص"),L("Include evidence and recommended checks.","اعرض أسباب الاشتباه والفحص المقترح."),true);
     toggle("reportHeat",L("Heatmap","الخريطة الحرارية"),L("Show observed surface and window maps separately.","عرض بيانات السطح والنافذة بشكل منفصل."),true);
@@ -169,13 +176,23 @@ void optionsPage(){
     toggle("autoRecovery",L("Recovery drafts","مسودات الاسترجاع"),L("Keep a local checkpoint for unsaved sessions.","حفظ مسودة محلية للفحص غير المحفوظ."),true);
     step("recoverySeconds",L("Autosave interval","تكرار الحفظ"),L("Time between recovery checkpoints.","الوقت بين مسودات الاسترجاع."),15,600,60," s");
     toggle("backupReports",L("Report backups","نسخ احتياطي للتقارير"),L("Save an additional local copy for each numeric report ID.","حفظ نسخة محلية إضافية لكل تقرير برقم فحص."),true);
-    add(4,L("About PenLab","عن البرنامج"),"PenLab 1.5.0 Beta   •   Windows x64");
+    add(4,L("About PenLab","عن البرنامج"),"PenLab 1.6.0 Beta   •   Windows x64");
+    if(!branding::company.isEmpty()){
+        auto organization=label(branding::company,16,teal(),600);
+        organization->setObjectName("aboutCompany");organization->setWordWrap(true);fix(organization);
+        section->addWidget(organization);
+    }
     section->addWidget(glitchLink(false),0,Qt::AlignLeading);
     section->addWidget(label("github.com/mohamedsaid5",13,muted()),0,Qt::AlignLeading);
     section->addWidget(btn(L("Source && releases  ↗","السورس والإصدارات  ↗"),[]{
         QDesktopServices::openUrl(QUrl("https://github.com/mohamedsaid5/DGtizers-PenLab"));
     }),0,Qt::AlignLeading);
     links->addStretch();
+    if(simpleMode){
+        query->hide();
+        for(int i=1;i<book->count()-1;++i)group->button(i)->hide();
+        if(settingsSection!=book->count()-1)settingsSection=0;
+    }
     auto note=label(L("Changes take effect after Apply.","اضغط تطبيق لتفعيل التعديلات."),12,muted());fix(note);note->setWordWrap(true);
     auto fields=[=]{
         Obj o;
@@ -183,7 +200,7 @@ void optionsPage(){
             auto f=editors[k];
             if(auto c=qobject_cast<QComboBox*>(f))o[k]=c->currentIndex();
             else if(auto b=qobject_cast<QCheckBox*>(f))o[k]=b->isChecked();
-            else if(auto line=qobject_cast<QLineEdit*>(f))o[k]=line->text().trimmed();
+            else if(auto line=qobject_cast<QLineEdit*>(f))o[k]=k=="serviceBrand"?branding::clean(line->text()):line->text().trimmed();
             else o[k]=qobject_cast<QSpinBox*>(f)->value();
         }
         return o;
@@ -235,6 +252,14 @@ void optionsPage(){
         load(changes);
     };
     syncPreferences();
+    pendingMode=[=](int mode){
+        if(fields()==*baseline)return false;
+        book->setCurrentIndex(0);
+        load(Obj{{"experience",mode}});
+        note->setText(L("Select Apply to save your edits and switch modes.","اضغط تطبيق لحفظ التعديلات وتغيير وضع الاستخدام."));
+        applySettings->setFocus();
+        return true;
+    };
     for(auto field:editors){
         auto dirty=[=]{note->setText(L("Unsaved changes. Select Apply to save.","تعديلات غير محفوظة. اضغط تطبيق للحفظ."));};
         if(auto box=qobject_cast<QComboBox*>(field))connect(box,QOverload<int>::of(&QComboBox::activated),w,dirty);
@@ -243,26 +268,27 @@ void optionsPage(){
         if(auto text=qobject_cast<QLineEdit*>(field))connect(text,&QLineEdit::textEdited,w,dirty);
     }
     for(auto b:themes->buttons())connect(b,&QAbstractButton::clicked,w,[=]{note->setText(L("Select Apply to save the theme.","اضغط تطبيق لحفظ المظهر."));});
-    outer->addWidget(btn(L("Import settings","استيراد الإعدادات"),[=]{
+    if(!simpleMode)outer->addWidget(btn(L("Import settings","استيراد الإعدادات"),[=]{
         auto file=QFileDialog::getOpenFileName(this,"",{},"JSON (*.json)");if(file.isEmpty())return;
         auto o=json(file).object();
         if(o["format"]!="PenLabSettings1"){info(this,L("Invalid settings file","ملف الإعدادات غير صالح"));return;}
         if(o["english"].isBool())o["ar"]=int(!o["english"].toBool());
         load(o);note->setText(L("Review imported settings before applying.","راجع الإعدادات المستوردة قبل التطبيق."));
     }));
-    outer->addWidget(btn(L("Export settings","تصدير الإعدادات"),[=]{
+    if(!simpleMode)outer->addWidget(btn(L("Export settings","تصدير الإعدادات"),[=]{
         auto file=QFileDialog::getSaveFileName(this,"","PenLab-settings.json","JSON (*.json)");if(file.isEmpty())return;
         auto o=fields();o["english"]=!o.take("ar").toInt();o["format"]="PenLabSettings1";
         if(put(file,o))note->setText(L("Settings exported","تم تصدير الإعدادات"));
         else info(this,L("Export failed","تعذّر التصدير"));
     }));
     auto bottom=row(layout);
-    bottom->addWidget(btn(L("Reset section","استعادة القسم"),[=]{load(defaults,book->currentIndex());note->setText(L("Section reset. Apply to save.","تمت استعادة القسم. اضغط تطبيق للحفظ."));}));
-    bottom->addWidget(btn(L("All defaults","استعادة الكل"),[=]{load(defaults);note->setText(L("Defaults restored. Apply to save.","تمت استعادة الكل. اضغط تطبيق للحفظ."));}));
+    if(!simpleMode)bottom->addWidget(btn(L("Reset section","استعادة القسم"),[=]{load(defaults,book->currentIndex());note->setText(L("Section reset. Apply to save.","تمت استعادة القسم. اضغط تطبيق للحفظ."));}));
+    if(!simpleMode)bottom->addWidget(btn(L("All defaults","استعادة الكل"),[=]{load(defaults);note->setText(L("Defaults restored. Apply to save.","تمت استعادة الكل. اضغط تطبيق للحفظ."));}));
     bottom->addWidget(note,1);
-    bottom->addWidget(btn(L("Apply","تطبيق"),[=]{
+    bottom->addWidget(applySettings=btn(L("Apply","تطبيق"),[=]{
         auto obj=fields();
         for(auto k:editors.keys()){
+            if(simpleMode&&(sections[k]!=0||k=="startPage"))continue;
             auto value=obj.value(k);
             if(k=="ar")pref.setValue(k,value.toInt()==1);
             else if(value.isString())pref.setValue(k,value.toString());

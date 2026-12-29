@@ -1,90 +1,109 @@
-# DGtizers PenLab
+# PenLab
 
-**Windows tablet diagnostics** · Windows 10 and 11 x64 · C++17 and Qt 5 · [Developed by Glitch](https://github.com/mohamedsaid5)
+**Drawing tablet diagnostics** · Windows 10 and 11 x64 · C++17 and Qt 5 · [Developed by Glitch](https://github.com/mohamedsaid5)
 
-[**دليل الاستخدام بالعربي**](README-AR.md) · [1.5.0 Beta release](https://github.com/mohamedsaid5/DGtizers-PenLab/releases/tag/v1.5.0) · [Build from source](packaging/BUILD.md)
+[**دليل الاستخدام بالعربي**](README-AR.md) · [1.6.0 Beta release](https://github.com/mohamedsaid5/DGtizers-PenLab/releases/tag/v1.6.0) · [Build from source](packaging/BUILD.md)
 
-Test a drawing tablet, pen display or controller at the workbench. Follow a guided test, inspect the pressure and timing data, then save a local report for the next technician.
+Check a pen, drawing tablet or pen display. **Simple** walks you through the essentials. **Advanced** adds live measurements, diagnostic exercises, the device catalog and report history. Switch modes from the sidebar.
 
-![PenLab recording a variable pressure stroke, with live readings and step guidance](docs/screens/drawing.png)
+![Simple mode with a connected drawing tablet and a guided first test](docs/screens/simple.png)
 
-*The screenshots in this guide show the Qt application running with simulated devices and sample inputs.*
+*Screenshots show the Qt application with simulated devices and sample inputs.*
 
 ## Download one edition
 
 | Windows x64 | When to use it |
 | --- | --- |
-| [**Setup** · 1.5.0 Beta](https://github.com/mohamedsaid5/DGtizers-PenLab/releases/download/v1.5.0/PenLab-Setup-1.5.0-Beta.exe) | Install or update PenLab for your Windows account. Existing Beta preferences and reports stay in place. |
-| [**Portable** · 1.5.0 Beta](https://github.com/mohamedsaid5/DGtizers-PenLab/releases/download/v1.5.0/PenLab-1.5.0-Beta.exe) | Run without installing the app. Settings and history are still saved locally. |
+| [**Setup** · 1.6.0 Beta](https://github.com/mohamedsaid5/DGtizers-PenLab/releases/download/v1.6.0/PenLab-Setup-1.6.0-Beta.exe) | Install or update PenLab for your Windows account. Existing Beta preferences and reports stay in place. |
+| [**Portable** · 1.6.0 Beta](https://github.com/mohamedsaid5/DGtizers-PenLab/releases/download/v1.6.0/PenLab-1.6.0-Beta.exe) | Run without installation. Settings and history are still saved locally. |
 
-Close PenLab before updating or switching editions. Both downloads are unsigned Beta builds. See [file checksums and test scope](tests/QA-1.5.0.md). Neither package installs a driver service or removes services from earlier editions. If Windows Security reports an active threat, leave the affected item blocked and have the workstation checked before using it.
+Close PenLab before updating or switching editions. Both downloads are unsigned Beta builds. See the [release checks and test scope](tests/QA-1.6.0.md). Neither package installs drivers or removes services from earlier editions. If Windows Security reports an active threat, leave the affected item blocked and have the workstation checked before using it.
 
 ## First test
 
-1. Connect the tablet directly with a USB data cable. Open **Tablet test** and select the exact device. Check **Device status** if it is missing.
-2. Choose **Basics** for a short inspection, **All** for the standard list or **Advanced** for individual diagnostic exercises. Press **Start test**. **How to test · On** shows the guide. Turning the guide off keeps the test running.
-3. Follow the highlighted step. The arrows preview other movements. Use the center button to follow live readings again. Previewing a movement never advances the score.
-4. In **Pen switches**, tap the nib and lift it. Hold the pen close to the tablet and press each side switch separately. Test the rear eraser only if fitted. In **Keys & dials**, press and release each hardware key and turn each dial both ways. Return to **Free drawing** and check that the pen still tracks.
-5. Open **Diagnostics** to see unfinished checks and the evidence behind each finding. Use **Result**, then **Save report**. Reopen a saved test in **History**.
+1. Connect the tablet with a USB data cable. Select **Simple → Test** and check the device name. If it is missing, use **Advanced → Device status**.
+2. Press **Start test** and follow the movement shown. Choose **Next** or select a check directly. The available checks depend on the device and can include **Pressure**, **Pen buttons**, **Drawing**, **Surface** and **Tablet keys**.
+3. Open **Summary** to see which responses were recorded. Use **Check** to repeat a step, then **Save report**. Reopen reports in **Advanced → History**.
 
-## Advanced tests and manual controls
+To put your workshop name on the app and reports, go to **Settings → Appearance → Company name** and select **Apply**. Clear the field and apply again to remove the name. The field starts blank.
 
-Select **Advanced** in the test sidebar to switch to the twelve exercises. Select an exercise by name. You can also launch one from Diagnostics. Both paths open the same list, guide, and live counter. For **Edge response**, touch each physical edge with the pen. The four edge readings are counted separately from ordinary grid coverage. If tablet coordinates are unavailable, switch to a compatible input source before repeating the exercise.
+## Check buttons when the map is wrong
 
-Use **Next check** to continue after completing a target. To change exercises earlier, select another name in the sidebar. Use **All exercises** to return to the overview. **Basics** and **All** return to the regular tests.
+### Tablet keys and dials
 
-![Edge response with a dedicated selector, active target and live readings](docs/screens/edge-150.png)
+Open **Tablet keys** in Simple mode or **Keys & dials** in Advanced mode. Start the test and use the manual check if a key lights up in the wrong place or the driver reports only a shortcut.
 
-When the tablet reports a signal without a reliable location, open **Keys & dials**. In **Manual check**, select the physical key or a dial direction, test it in isolation and mark **Works** or **Fault**. The curved arrow clears that decision. The report labels these entries as manual observations. They cannot assign an unknown hardware signal, prove a position, or turn incomplete hardware detection into a pass.
+1. Count the physical keys. If the list shows eight and your tablet has ten, change the key count to **10**. The list now includes keys 9 and 10. The count applies to this session and supports up to 64 keys and 16 dials.
+2. Press and release the selected key. Choose **Works** or **Fault** based on what you observed. PenLab advances to the next unchecked control automatically. Test each dial in both directions if present.
+3. Use the undo arrow to reverse a decision, or select an earlier item to correct it. Leave uncertain items unmarked. After testing, try a stroke in **Drawing**.
 
-![Manual control choices on a simulated tablet](docs/screens/manual-150.png)
+![Manual checks for tablet keys, including keys beyond the original map](docs/screens/manual.png)
 
-## Check an intermittent USB connection
+### Pen buttons and eraser
 
-Select **USB check**, choose the tablet and start the 30-second check. Keep PenLab in front. Draw small continuous loops inside the window with light pressure. Move the cable gently without forcing either plug.
+Open **Pen buttons** in Simple mode or **Pen switches** in Advanced mode. If the supplied pen profile differs from your pen, choose the matching number of side buttons and rear eraser in the layout picker. Check the nib first, then lift it slightly while keeping the pen in range. Press and release each side button separately. Flip the pen to test the rear eraser if fitted.
 
-| Time | Action |
+If button 2 activates erase mode or appears as the nib, select the second side button in the manual check. Choose **Works** or **Fault** for that button, then follow the next prompt. Check the physical eraser separately. An erase command alone cannot identify which part of the pen fired.
+
+![Manual checks for the pen tip, side buttons and eraser](docs/screens/pen.png)
+
+The report keeps manual observations separate from device readings. A manual choice does not change the device map. A missing reading alone does not prove a hardware fault.
+
+## Choose a USB check
+
+### The connection drops when the cable moves
+
+Open **USB check → Cable moves · Quick check** in Simple mode, choose the tablet and press **Start 30 s check**. Draw small continuous circles inside PenLab with light pressure. The timer changes the instructions automatically.
+
+| Time | What to do while drawing |
 | --- | --- |
-| 0–8 s | Hold both ends still to establish a baseline. |
-| 8–16 s | Move the cable near the tablet only. |
-| 16–24 s | Move the cable near the computer only. |
-| 24–30 s | Hold both ends still and keep drawing. |
+| 0–8 s | Keep both ends still. |
+| 8–16 s | Gently move the cable near the tablet. |
+| 16–24 s | Gently move the cable near the computer. |
+| 24–30 s | Hold both ends still again. |
 
-The four timed stages advance automatically. **Compare cable** and **Compare port** are optional new 30-second runs after an issue. Choose one only after changing the requested component on the same tablet. The illustrated guide can be hidden without pausing a measurement.
+Avoid pushing or twisting the plugs. The result distinguishes USB disconnects from pauses in pen data. If the device stays connected and pen data pauses, repeat with continuous pen contact.
 
-![Live timed cable check with a simulated USB interruption](docs/screens/quick-150.png)
+![Quick check showing which end of the cable to move and the remaining time](docs/screens/quick.png)
 
-Use **Save report** for a readable text file or JSON. The graph separates USB disconnects from gaps between pen samples. Windows device notifications supplement 250 ms presence checks when available. A brief interruption can still be missed. Pausing the pen can create a timing gap. PenLab does not measure electrical continuity or verify the movement you made.
+If the connection drops, change one thing per comparison. Each optional comparison starts a fresh 30-second run on the same tablet.
 
 | What changed | What to check next |
 | --- | --- |
-| Stable with a known-good cable on the same port | Retest the original cable. |
-| Stable only after moving the good cable to another port | Check the original computer port or hub. |
-| The same setup works on a second computer | Check the first computer's USB power, ports and driver setup. |
-| The issue follows the tablet to another computer with a good cable | Have the tablet socket and electronics inspected. The test cannot confirm a broken socket by itself. |
-| The device stays present but pen data pauses | Repeat while drawing continuously. Check the pen input source and run **Pen dropouts**. |
+| **Compare cable** is stable with a known-good data cable in the same port | Retest the original cable. |
+| **Compare port** is stable with the replacement cable in a different port | Check the original computer port or hub. |
+| The same setup works on a second computer | Check the first computer's USB power, ports and drivers. |
+| The issue follows the tablet to a second computer with a good cable | Have the tablet socket and electronics inspected. |
 
-## Long watch and device changes
+Use **Save report** for text or JSON. Windows device notifications supplement 250 ms presence checks when available. Short interruptions may be missed. PenLab cannot measure electrical continuity or confirm a broken socket on its own.
 
-Choose **Long watch** if the fault occurs after extended use. Select the USB device, the display or both and set a duration. Use the illustrated steps to rehearse a symptom without saving a test event. Start the watch, use the device normally, and press **Mark now** if the picture freezes, turns black or the pen stops. Mark the recovery separately. Compare these timestamps with the Windows presence checks. The program checks presence once per second and does not inspect screen content.
+### The pen or picture freezes after a while
 
-Once a check is finished, a new tablet can start from a fresh setup. Prior reports are saved in **Connection-checks**. A running check keeps following its original target even when USB drops. If you deliberately switch tablets mid-test, use **Stop and switch to the new tablet**. If Windows reuses the same device identifier, save the report and start a new test manually. Short interruptions should stay in the same record. Select the correct tablet explicitly when several devices are present.
+In Simple mode, choose **USB check → Stops later · Long watch**. Select the tablet and start the five-minute watch. For a longer test or a display problem, use **Change time or add a screen** before starting.
 
-![Long watch guide](docs/screens/watch-150.png)
+1. Use the tablet normally.
+2. Select **I noticed a problem** when the fault occurs. Select **Working again** when the response returns.
+3. Compare your timestamps with USB and display drops in the result. PenLab checks device presence once per second. It cannot see the contents of the display.
 
-## Read the measurements
+![Long watch with the one-click symptom marker](docs/screens/watch.png)
 
-- **Coverage** counts the drawing area and physical tablet separately. F11 expands the canvas. Use 1, 2 or 3 for 48, 192 or 768 cells. Cover the four edges too. Gray means no sample was observed there. Check display mapping before treating a blank region as a dead area.
-- **Advanced** offers twelve exercises. Follow the target and live counter. Review the measurement, repeat it, or continue to the next supported exercise. An incomplete test is left open.
-- **Keys & dials** uses passive input. Opening this page keeps the XPPen SDK closed. A driver may expose only a shortcut or erase mode. Identical signals cannot reliably identify a physical button.
+Advanced mode also lets you choose a symptom and select **Mark now**. Check logs are stored locally in `Connection-checks`. A running check follows its original tablet through a brief disconnect. When deliberately swapping devices, choose **Stop and switch to the new tablet** if offered. If Windows reuses the same identifier, save the report and start a new test manually.
 
-![Fast strokes exercise with three targets and a live counter](docs/screens/speed.png)
+## Advanced tests
+
+In **Advanced** mode, open **Test → Advanced tests** or launch an exercise from **Diagnostics**. Each exercise opens directly with its own name, instructions and progress. The list offers twelve exercises. Choose one supported by your device or use **Next check** when a target is complete. **All exercises** returns to the overview. **Basics** and **All** return to the regular tests.
+
+For **Edge response**, touch the four physical edges. The counter is independent of the coverage grid. If tablet coordinates are unavailable, check the input source and display mapping.
+
+![Edge response with its own selector, target and live readings](docs/screens/edge.png)
+
+**Coverage** tracks drawing-window cells and physical tablet samples separately. You can complete the window grid while some physical edges remain gray. Check the tablet driver's display mapping and try F11 to expand the canvas. In full-screen coverage, press 1, 2 or 3 for 48, 192 or 768 cells.
 
 ## Project resources
 
-[Detailed user reference](docs/REFERENCE.md) · [Device discovery](SENSOR.md) · [Test plan](tests/QA-1.5.0.md) · [Source ZIP](https://github.com/mohamedsaid5/DGtizers-PenLab/archive/refs/tags/v1.5.0.zip) · [Resource provenance](tools/RECOVERY.md)
+[Detailed reference](docs/REFERENCE.md) · [Device discovery](SENSOR.md) · [Source ZIP](https://github.com/mohamedsaid5/DGtizers-PenLab/archive/refs/tags/v1.6.0.zip) · [Resource provenance](tools/RECOVERY.md)
 
-The [Windows packaging guide](packaging/BUILD.md) lists the Debian 13 toolchain and dependencies. From the source root, run the following checks after preparing Qt.
+Prepare Qt and the Debian 13 toolchain using the [Windows packaging guide](packaging/BUILD.md), then run these commands from the source root.
 
 ```bash
 sha256sum --quiet -c SOURCE.sha256

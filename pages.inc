@@ -1,7 +1,7 @@
 // Import compatible preferences once, always leaving the previous product's store untouched.
 void restoreLegacyPreferences() {
     if (demo || pref.contains("legacyChecked")) return;
-    QSettings old("DGtizers","PenLab12");
+    QSettings old(branding::previousPublisher(),"PenLab12");
     for (const S &key : QStringList{"dark","fold","dots","wide","brush","lastTask","display17","pattern17","speed17"})
         if(old.contains(key) && !pref.contains(key))
             pref.setValue(key, old.value(key));
@@ -423,7 +423,7 @@ void editModel(int i) {
     Model m = cat.get(i);
     QDialog dlg(normal);
     dlg.setLayoutDirection(normal->layoutDirection());
-    dlg.setWindowTitle(i < 0 ? L("Add model", "إضافة موديل") : L("Edit model", "تعديل الموديل"));
+    dlg.setWindowTitle(branding::title(i < 0 ? L("Add model", "إضافة موديل") : L("Edit model", "تعديل الموديل")));
     dlg.setMinimumWidth(500);
     auto v = col(&dlg, 18);
     auto f = new QFormLayout;
@@ -664,7 +664,7 @@ void statePage() {
     line->addWidget(btn(L("Copy", "نسخ"), [this] { qApp->clipboard()->setText(inventory->toPlainText()); }));
     line->addWidget(btn(L("IT guide", "دليل مسؤول النظام"), [this] {
         auto d = new QDialog(normal);
-        d->setWindowTitle("PenLab  •  IT");
+        d->setWindowTitle(branding::title("PenLab  •  IT"));
         d->setLayoutDirection(normal->layoutDirection());
         d->setAttribute(Qt::WA_DeleteOnClose);
         d->resize(740, 500);

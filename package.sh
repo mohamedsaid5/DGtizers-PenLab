@@ -15,7 +15,7 @@ qtstage "$stage"
 cp "$app" "$stage/PenLab.exe"
 cp -R assets notices "$stage/"
 if [[ -d IT ]]; then cp -R IT "$stage/"; fi
-printf 'DGtizers.PenLab.Beta1\r\n' > "$stage/penlab-beta.marker"
+printf 'PenLab.Beta1\r\n' > "$stage/penlab-beta.marker"
 python3 - "$stage" > "$work/delete.nsh" <<'PY'
 import pathlib,re,sys
 root=pathlib.Path(sys.argv[1])
@@ -37,14 +37,14 @@ for rel in reversed(dirs):
 PY
 for mode in setup portable; do
     extra=()
-    name=PenLab-Setup-1.5.0-Beta.exe
+    name=PenLab-Setup-1.6.0-Beta.exe
     if [[ "$mode" == portable ]]; then
         extra=(-DPORTABLE)
-        name=PenLab-1.5.0-Beta.exe
+        name=PenLab-1.6.0-Beta.exe
     fi
     makensis -NOCD -V2 "-DSTAGE=$stage" "-DMANIFEST=$work/delete.nsh" "-DOUTPUT=$work/$name" "${extra[@]}" packaging/penlab.nsi
 done
-for name in PenLab-Setup-1.5.0-Beta.exe PenLab-1.5.0-Beta.exe; do
+for name in PenLab-Setup-1.6.0-Beta.exe PenLab-1.6.0-Beta.exe; do
     cp "$work/$name" "$out/"
     sha256sum "$out/$name"
 done

@@ -179,14 +179,15 @@ Obj snapshotFor(const S &key) {
     Arr steps;
     for(int i=0;i<Count;i++){
         bool completed=a.complete(i,m);
-        bool check=(i==Controls && ((completed && !a.controlsPassed(m)) || a.unplaced>0 || !a.down.isEmpty())) ||
+        bool check=a.manualReview(i,m)||(i==Controls && ((completed && !a.controlsPassed(m)) || a.unplaced>0 || !a.down.isEmpty())) ||
                    (i==PenKeys && (!m.knownPen() || a.penMismatch(m) || (a.eraseModeSeen&&m.penTarget(2)&&!a.side2))) ||
                    (i==Dropouts && a.continuity.hasData() && (!a.continuity.done() || a.continuity.flagged())) ||
                    (i==Palm && a.palmReviewed && a.palmStray) ||
                    (i==Coverage && completed && !a.physicalCoverage()) ||
                    (i==Pressure && completed && (!a.rawPressure || (m.rated>0 && a.max-a.low+1!=m.rated)));
-        steps.append(Obj{{"task",i},{"applicable",a.applicable(i,m)},{"shown",profileTask(a,m,i,pref.value("showAll",true).toBool())},
-                         {"progress",qBound(0,a.progress(i,m),100)},{"complete",completed},{"review",check}});
+        steps.append(Obj{{"task",i},{"applicable",a.applicable(i,m)},{"shown",simpleMode?quickTask(i):profileTask(a,m,i,pref.value("showAll",true).toBool())},
+                         {"progress",qBound(0,a.progress(i,m),100)},{"complete",completed},{"review",check},
+                         {"manualComplete",a.manualDone(i,m)},{"manualFault",a.markedFault(i)}});
     }
     if(usb.belongsTo(key) && usb.revision>a.usbRevisionAtReset){
         o["usbCheck"]=usb.report();
@@ -245,8 +246,15 @@ Obj snapshotFor(const S &key) {
     for(auto i=a.operatorMarks.cbegin();i!=a.operatorMarks.cend();++i)
         marks<<Obj{{"id",i.key()},{"status",i.value()>0?"works":"fault"},{"source","operator"}};
     o["manualControls"]=marks;
+    o["manualKeyCount"]=a.keyCount(m);o["manualDialCount"]=a.dialCount(m);
+    o["manualLayoutChanged"]=a.changedLayout(m);
+    Arr penChecks;
+    for(auto i=a.penMarks.cbegin();i!=a.penMarks.cend();++i)
+        penChecks<<Obj{{"id",i.key()},{"status",i.value()>0?"works":"fault"},{"source","operator"}};
+    o["manualPen"]=penChecks;
     o["keys"] = buttons;
     o["dials"] = dials;
+    branding::stamp(o);
     return o;
 }
 // Keep measurements, dates and identifiers ordered correctly in RTL runs.
@@ -255,6 +263,8 @@ S measurement(S value) const {
 }
 S stepDescription(Obj step) const {
     if(!step["applicable"].toBool())return L("Not applicable","لا ينطبق");
+    if(step["manualFault"].toBool())return L("Manual fault","عطل يدوي");
+    if(step["manualComplete"].toBool()&&!step["complete"].toBool())return L("Manual","تأكيد يدوي");
     if(step["review"].toBool())return L("Review","مراجعة");
     if(step["complete"].toBool())return L("Recorded","تم الرصد");
     int pct=step["progress"].toInt();
@@ -308,6 +318,8 @@ S formatReport(Obj o,bool print=false,bool includeSteps=true) {
         b+="</tr></table>";
     }
     if(print)b=serviceHeader(o,false)+b;
+    else if(!branding::company.isEmpty())
+        b="<p dir='"+S(ar?"rtl":"ltr")+"' style='color:"+teal()+"'><b>"+escape(branding::company)+"</b></p>"+b;
     b+=serviceBody(o,false,print);
     if(o.value("interrupted").toBool())
         b+="<p><b>"+L("Device disconnected","الجهاز اتفصل")+"</b> &nbsp; "+
@@ -444,17 +456,6 @@ S formatReport(Obj o,bool print=false,bool includeSteps=true) {
             item(L("Last hardware ID","آخر إشارة مؤكدة"),f("lastHardware"));
     }
     if(o["sdkTransitions"].toInt()>0)item(L("XPPen SDK · transitions","XPPen SDK · ضغط ورفع"),f("sdkTransitions"));
-    if(!o["manualControls"].toArray().isEmpty()){
-        QStringList good,bad;
-        for(auto v:o["manualControls"].toArray()){
-            const auto mark=v.toObject();const int id=mark["id"].toInt();
-            if(id<1||id>216)continue;
-            if(mark["status"]=="fault")bad<<controlCaption(id);
-            else if(mark["status"]=="works")good<<controlCaption(id);
-        }
-        if(!good.isEmpty())item(L("Manual · works","سليم بتأكيد يدوي"),good.join("  ·  "));
-        if(!bad.isEmpty())item(L("Manual · fault","عطل بتأكيد يدوي"),bad.join("  ·  "));
-    }
     if(o["unplaced"].toInt()>0)item(L("Signals without a confirmed location","إشارات بدون مكان مؤكد"),f("unplaced"));
     if(!o["metrics"].toString().isEmpty())b+="<p>"+escape(o["metrics"].toString()).replace("\n","<br>")+"</p>";
 
@@ -701,7 +702,7 @@ void history() {
     }
     appendDrafts(ids);
     QStringList files = {path("tests.jsonl"), legacy() + "/tests.jsonl",
-                         QDir::homePath() + "/AppData/Local/DGtizers/PenLab12/tests.jsonl"};
+                         QDir::homePath() + "/AppData/Local/" + branding::previousPublisher() + "/PenLab12/tests.jsonl"};
     files << pref.value("legacyFile").toString();
     files.removeDuplicates();
     for (S file : files) {

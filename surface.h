@@ -183,7 +183,7 @@ class Surface : public QWidget {
                 pulse(pt,!a.panel.testing&&trusted&&(flash||(!dial&&a.down.contains(dataId))),
                       !a.panel.testing&&trusted&&(dial?a.dir.value(dataId)==3:a.up.contains(dataId)),
                       m.position()?n(i+1):"·",trusted?a.spin.value(dataId)*.35*(rawId<0?-1:1):0.,dial);
-                if(!a.panel.testing&&a.task==Controls&&a.probe.trial.id<0&&m.position()&&!a.ambig){
+                if(!a.panel.testing&&a.task==Controls&&a.probe.trial.id<0&&m.position()&&!a.ambig&&!a.changedLayout(m)){
                     // Segmented outer rings distinguish human observations
                     // from the filled circles driven by HID events.
                     const auto manual=[&](int control,int start,int span){
@@ -249,6 +249,22 @@ class Surface : public QWidget {
         if (a.task == PenKeys) {
             SurfaceGuides{p,a,m,double(width()),double(height()),full}.penStatus();
         } else if (map) {
+            if(a.running&&a.probe.trial.id<0&&!a.panel.testing&&(a.changedLayout(m)||!m.position()||a.ambig)&&a.keyCount(m)){
+                // A count override does not create coordinates for unmapped keys.
+                const int count=a.keyCount(m),cols=qMin(count,qMax(1,(width()-12)/31));
+                const int first=qBound(1,a.operatorFocus<=count?a.operatorFocus-cols/2:1,count-cols+1);
+                double pitch=qMin(38.,(width()-10.)/cols);
+                for(int item=0;item<cols;item++){
+                    const int key=first+item,mark=a.operatorMarks.value(key);
+                    QRectF rect((width()-pitch*cols)/2+(ar?cols-1-item:item)*pitch+2,height()-39,pitch-4,29);
+                    p.save();p.setPen(QPen(QColor(a.operatorFocus==key?teal():muted()),a.operatorFocus==key?2:1));
+                    p.setBrush(QColor(mark>0?"#147565":mark<0?"#ac3842":card()));p.drawRoundedRect(rect,6,6);p.restore();
+                    textAt(p,rect,n(key),mark?S("#ffffff"):ink(),12);
+                }
+                textAt(p,QRectF(4,height()-72,width()-8,30),a.signalText().isEmpty()?
+                    L("Manual order · positions unverified","ترتيب يدوي · أماكن الأزرار غير مؤكدة"):a.signalText(),teal(),13);
+                return;
+            }
             if(m.penTap()){
                 textAt(p,QRectF(5,height()-70,width()-10,31),
                     L("Zones touched   ","مناطق تم لمسها   ")+n(a.tapped.size())+" / "+n(m.keys),teal(),13);
