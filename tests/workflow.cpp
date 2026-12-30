@@ -20,7 +20,12 @@ int main(int argc,char**argv) {
  assert(record["grid"].toString().at(4)=='1' && record["name"].toString()=="XPPen Star G960S Plus");
  assert(record["ink"].toString().size()>50);
  auto html=l.formatReport(record);
- assert(html.count("data:image/png")==3);
+ // The three original images are independent of the catalog photo.
+ assert(html.count("data:image/png")==4 && html.contains("Reference photo"));
+ l.pref.setValue("reportModelPhoto",false);
+ auto withoutPhoto=l.formatReport(record);
+ assert(withoutPhoto.count("data:image/png")==3 && !withoutPhoto.contains("Reference photo"));
+ l.pref.remove("reportModelPhoto");
  assert(l.save());a.peak=16101;assert(l.save());l.history();assert(l.records.size()==1&&l.records[0]["peak"].toInt()==16101);
  auto old=l.normalizeReport({{"date","2026-09-09"},{"name","ABC"},{"max",8191},{"grid","00"},{"maxTilt",22},{"dial1",3}});
  assert(old["maximum"].toInt()==8191 && old["tilt"].toInt()==22 && old["model"].toString()=="ABC" && old["dials"].toArray()[0].toInt()==3);
