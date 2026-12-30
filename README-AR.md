@@ -1,6 +1,6 @@
-# PenLab 2.0 Beta
+# PenLab 2.0 Beta · دليل الاستخدام
 
-**Windows 10 / 11 x64** · [Developed by Glitch](https://github.com/mohamedsaid5) · [English](README.md)
+[الصفحة الرئيسية](README.md) · **Windows 10 / 11 x64** · [Developed by Glitch](https://github.com/mohamedsaid5) · [English](README-EN.md)
 
 [تثبيت أو تحديث](https://github.com/mohamedsaid5/DGtizers-PenLab/releases/download/v2.0.0/PenLab-Setup-2.0.0-Beta.exe) · [تشغيل بدون تثبيت](https://github.com/mohamedsaid5/DGtizers-PenLab/releases/download/v2.0.0/PenLab-2.0.0-Beta.exe) · [معرض عربي](https://github.com/mohamedsaid5/DGtizers-PenLab/releases/download/v2.0.0/PenLab-2.0-Gallery-AR.pdf) · [المعرض الإنجليزي](https://github.com/mohamedsaid5/DGtizers-PenLab/releases/download/v2.0.0/PenLab-2.0-Gallery-EN.pdf) · [المصادر](https://github.com/mohamedsaid5/DGtizers-PenLab/releases/download/v2.0.0/Sources.txt) · [الكود المصدري](https://github.com/mohamedsaid5/DGtizers-PenLab/archive/refs/tags/v2.0.0.zip)
 
