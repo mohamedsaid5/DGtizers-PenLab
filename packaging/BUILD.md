@@ -1,4 +1,4 @@
-# Windows package build · PenLab 1.6.0 Beta
+# Windows package build · PenLab 1.6.1 Beta
 
 Build the Windows x64 app and both launchers on Debian 13 x86-64 using MinGW-w64 GCC 14 POSIX, Qt 5.15.2 and NSIS 3.11. Compilation and automated checks run on Linux. Use a Windows workstation for the installation and hardware checks below.
 
@@ -17,13 +17,13 @@ The archive is pinned by SHA-256 in the preparation script. To use a local archi
 
 ## Tablet controls
 
-The 1.6.0 packages use passive tablet input. No XPPen library, SDK download or DLL environment variable is required. See [historical adapter notes](../SDK.md) for the retired integration.
+The 1.6.1 packages use passive tablet input. No XPPen library, SDK download or DLL environment variable is required. See [historical adapter notes](../SDK.md) for the retired integration.
 
 ## Building
 
 Open gui/test_guide.ui with Qt Designer to edit the interactive controls. If edited, run bash tools/compile-ui.sh before building. Set QT_UIC to a Qt 5 uic binary when using a non-standard path. The generated header is included with the form. Tests verify both correspond, then exercise the UI using the offscreen Qt platform. The portable package and Setup are Windows x64 builds of the same Qt application. Use bash test.sh with LAB_SHOTS set to a writable directory if you wish to retain diagnostic screenshots.
 
-Run the following commands from the project root. The build creates PenLab-1.6.0-Beta-Source.zip and both uncompressed Windows packages in dist. The source backup follows the SOURCE.sha256 file inventory and recomputes the hashes of the source contents. When adding or deleting files, update the inventory before building. The verifier checks the 1.6.0.0 file versions and compares the two Windows payloads.
+Run the following commands from the project root. The build creates PenLab-1.6.1-Beta-Source.zip and both uncompressed Windows packages in dist. The source backup follows the SOURCE.sha256 file inventory and recomputes the hashes of the source contents. When adding or deleting files, update the inventory before building. The verifier checks the 1.6.1.0 file versions and compares the two Windows payloads.
 
     sha256sum --quiet -c SOURCE.sha256
     bash test.sh
@@ -61,3 +61,12 @@ The portable launcher uses a session-specific NSIS temporary directory and waits
 8. Compare a USB quick check and a long watch against deliberate device changes. Confirm which tablet and display the report identifies. Verify the display patterns and timing on a real panel.
 
 Static package checks cannot validate hardware, antivirus, installer or runtime behavior.
+
+## Offline gallery
+
+The repository contains the gallery assets. A normal build needs no downloads from product sites. To reimport the Match portion, check out [PenLab Match 1.2.1](https://github.com/mohamedsaid5/PenLab-Match/tree/v1.2.1) and run the following commands.
+
+    python3 tools/import_gallery.py /path/to/PenLab-Match
+    python3 tools/test_gallery.py
+
+The importer checks all reused JPEGs against the original catalog bytes. The separate HD photos are listed in assets/gallery/hd.json. Update SOURCE.sha256 when changing the inventory. Keep the original recovery files and checks intact. New gallery entries never grant additional hardware support.

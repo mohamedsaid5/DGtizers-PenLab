@@ -13,7 +13,7 @@ def release_version(executable):
         info, = pe.VS_FIXEDFILEINFO
         version = (info.FileVersionMS >> 16, info.FileVersionMS & 65535,
                    info.FileVersionLS >> 16, info.FileVersionLS & 65535)
-        assert version == (1, 6, 0, 0), (executable.name, version)
+        assert version == (1, 6, 1, 0), (executable.name, version)
 
 def symbols(root):
     files={path.name.casefold(): pefile.PE(str(path),fast_load=True,max_symbol_exports=65535) for path in root.rglob("*") if path.suffix.casefold() in (".dll",".exe")}
@@ -59,6 +59,14 @@ def packaged(archive,dest):
     for face in ("Inter-Regular.otf","Inter-SemiBold.otf","Inter-Bold.otf","Inter-Medium.otf","NotoSansArabic-Regular.ttf","NotoSansArabic-Bold.ttf"):
         assert (root/"assets/fonts"/face).stat().st_size>0
     assert (root/"assets/studio.ico").is_file()
+    # The two payloads could be equally incomplete. Compare the photos and
+    # calibration assets to the source tree as well as to one another.
+    source = Path(__file__).resolve().parents[1]
+    for folder in ("assets","notices","IT"):
+        for file in (source/folder).rglob("*"):
+            if file.is_file():
+                name = file.relative_to(source)
+                assert (root/name).read_bytes()==file.read_bytes(), name
     if "Setup" not in archive.name:
         symbols(root)
     return {p.relative_to(root).as_posix():sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}
@@ -66,8 +74,8 @@ def packaged(archive,dest):
 if __name__=="__main__":
     folder=(Path(sys.argv[1]) if len(sys.argv)>1 else Path("dist")).resolve()
     with TemporaryDirectory() as temp:
-        first=packaged(folder/'PenLab-1.6.0-Beta.exe',Path(temp)/'portable')
-        second=packaged(folder/'PenLab-Setup-1.6.0-Beta.exe',Path(temp)/'installer')
+        first=packaged(folder/'PenLab-1.6.1-Beta.exe',Path(temp)/'portable')
+        second=packaged(folder/'PenLab-Setup-1.6.1-Beta.exe',Path(temp)/'installer')
         assert first==second,(first.keys()^second.keys())
         if len(sys.argv)>2:
             assert first["PenLab.exe"]==sha256(Path(sys.argv[2]).read_bytes()).hexdigest()

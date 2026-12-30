@@ -3,7 +3,7 @@
 // Pen IDs are stored separately: 0 nib, 1..3 side switches, 4 rear eraser.
 QWidget *manualBox=nullptr,*manualSizes=nullptr;
 QComboBox *manualControl=nullptr;
-QPushButton *manualGood=nullptr,*manualBad=nullptr,*manualUndo=nullptr;
+QPushButton *manualPhotos=nullptr,*manualGood=nullptr,*manualBad=nullptr,*manualUndo=nullptr;
 QPushButton *fewer[2]={},*more[2]={};
 QLabel *manualHint=nullptr,*manualCount=nullptr,*manualSize[2]={};
 S manualOwner;
@@ -105,6 +105,8 @@ void createManual(QVBoxLayout *parent){
         actions->addWidget(b,b==manualUndo?0:1);
     }
     manualHint=label("",12,muted());manualHint->setWordWrap(true);fix(manualHint);v->addWidget(manualHint);
+    manualPhotos=btn(L("Pen photos","صور الأقلام"),[this]{showPhotos(model(),true);});
+    manualPhotos->setMinimumHeight(30);v->addWidget(manualPhotos);
     parent->insertWidget(1,penLayoutChoice);
     parent->insertWidget(2,manualBox);manualBox->hide();
     connect(manualControl,QOverload<int>::of(&QComboBox::currentIndexChanged),this,[this](int i){
@@ -120,6 +122,7 @@ void updateManual(const Session &s,const Model &m){
     const bool visible=s.running&&(pen||s.task==Controls)&&s.probe.trial.id<0&&!detailsOpen&&
         devices.contains(active)&&Session::applicable(s.task,m)&&!s.panel.testing;
     manualBox->setVisible(visible);
+    manualPhotos->setVisible(visible&&pen);
     if(!visible)return;
     QSignalBlocker block(manualControl);
     const int k=s.keyCount(m),d=s.dialCount(m);

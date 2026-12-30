@@ -176,7 +176,7 @@ void optionsPage(){
     toggle("autoRecovery",L("Recovery drafts","مسودات الاسترجاع"),L("Keep a local checkpoint for unsaved sessions.","حفظ مسودة محلية للفحص غير المحفوظ."),true);
     step("recoverySeconds",L("Autosave interval","تكرار الحفظ"),L("Time between recovery checkpoints.","الوقت بين مسودات الاسترجاع."),15,600,60," s");
     toggle("backupReports",L("Report backups","نسخ احتياطي للتقارير"),L("Save an additional local copy for each numeric report ID.","حفظ نسخة محلية إضافية لكل تقرير برقم فحص."),true);
-    add(4,L("About PenLab","عن البرنامج"),"PenLab 1.6.0 Beta   •   Windows x64");
+    add(4,L("About PenLab","عن البرنامج"),"PenLab 1.6.1 Beta   •   Windows x64");
     if(!branding::company.isEmpty()){
         auto organization=label(branding::company,16,teal(),600);
         organization->setObjectName("aboutCompany");organization->setWordWrap(true);fix(organization);

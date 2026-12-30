@@ -2,7 +2,7 @@
 
 **Drawing tablet diagnostics** · Windows 10 and 11 x64 · C++17 and Qt 5 · [Developed by Glitch](https://github.com/mohamedsaid5)
 
-[**دليل الاستخدام بالعربي**](README-AR.md) · [1.6.0 Beta release](https://github.com/mohamedsaid5/DGtizers-PenLab/releases/tag/v1.6.0) · [Build from source](packaging/BUILD.md)
+[**دليل الاستخدام بالعربي**](README-AR.md) · [1.6.1 Beta release](https://github.com/mohamedsaid5/DGtizers-PenLab/releases/tag/v1.6.1) · [Build from source](packaging/BUILD.md)
 
 Check a pen, drawing tablet or pen display. **Simple** walks you through the essentials. **Advanced** adds live measurements, diagnostic exercises, the device catalog and report history. Switch modes from the sidebar.
 
@@ -14,10 +14,22 @@ Check a pen, drawing tablet or pen display. **Simple** walks you through the ess
 
 | Windows x64 | When to use it |
 | --- | --- |
-| [**Setup** · 1.6.0 Beta](https://github.com/mohamedsaid5/DGtizers-PenLab/releases/download/v1.6.0/PenLab-Setup-1.6.0-Beta.exe) | Install or update PenLab for your Windows account. Existing Beta preferences and reports stay in place. |
-| [**Portable** · 1.6.0 Beta](https://github.com/mohamedsaid5/DGtizers-PenLab/releases/download/v1.6.0/PenLab-1.6.0-Beta.exe) | Run without installation. Settings and history are still saved locally. |
+| [**Setup** · 1.6.1 Beta](https://github.com/mohamedsaid5/DGtizers-PenLab/releases/download/v1.6.1/PenLab-Setup-1.6.1-Beta.exe) | Install or update PenLab for your Windows account. Existing Beta preferences and reports stay in place. |
+| [**Portable** · 1.6.1 Beta](https://github.com/mohamedsaid5/DGtizers-PenLab/releases/download/v1.6.1/PenLab-1.6.1-Beta.exe) | Run without installation. Settings and history are still saved locally. |
 
-Close PenLab before updating or switching editions. Both downloads are unsigned Beta builds. See the [release checks and test scope](tests/QA-1.6.0.md). Neither package installs drivers or removes services from earlier editions. If Windows Security reports an active threat, leave the affected item blocked and have the workstation checked before using it.
+Close PenLab before updating or switching editions. Both downloads are unsigned Beta builds. See the [release checks and test scope](tests/QA-1.6.1.md). Neither package installs drivers or removes services from earlier editions. If Windows Security reports an active threat, leave the affected item blocked and have the workstation checked before using it.
+
+## Device and pen photos
+
+In Simple mode, open **Photos**. In Advanced mode, select a **Catalog** entry and open **Device & pen photos**. You can also click a tablet image in **Device status** or use **Pen photos** during the pen switch test.
+
+1. Search for a model, such as `G960S+`. Use the menu above the photo to select `PH2` and read the identification notes.
+2. For a loose pen, choose **Pens**, search for its code and look for **Next photo**. Try `Pro Pen Slim` to see grip and button differences.
+3. Use the mouse wheel or the zoom buttons, drag to pan, then select **Fit** to reset.
+
+The offline gallery includes photos of all 105 pens and 366 of 370 device entries. The diagnostic catalog retains 238 entries, 192 with updated photos. Gallery entries do not add USB detection or testing support. Check the exact revision before choosing a replacement pen.
+
+![PH2 pen photo for Star G960S Plus](docs/screens/gallery-pen-en.png)
 
 ## First test
 
@@ -101,7 +113,7 @@ For **Edge response**, touch the four physical edges. The counter is independent
 
 ## Project resources
 
-[Detailed reference](docs/REFERENCE.md) · [Device discovery](SENSOR.md) · [Source ZIP](https://github.com/mohamedsaid5/DGtizers-PenLab/archive/refs/tags/v1.6.0.zip) · [Resource provenance](tools/RECOVERY.md)
+[Detailed reference](docs/REFERENCE.md) · [Device discovery](SENSOR.md) · [Source ZIP](https://github.com/mohamedsaid5/DGtizers-PenLab/archive/refs/tags/v1.6.1.zip) · [Resource provenance](tools/RECOVERY.md)
 
 Prepare Qt and the Debian 13 toolchain using the [Windows packaging guide](packaging/BUILD.md), then run these commands from the source root.
 

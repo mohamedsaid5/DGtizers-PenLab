@@ -185,6 +185,7 @@ static void info(QWidget *w, S s) {
 #include "findings.h"
 #include "service_export.h"
 #include <QMenu>
+#include "photo_browser.h"
 struct Lab : QWidget, QAbstractNativeEventFilter {
     UsbCheckState usb;
     UsbCheckPage *usbPage=nullptr;
@@ -434,7 +435,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         prepared = false;
         applyExperience();
         branding::load(pref);
-        setWindowTitle(branding::title("PenLab 1.6.0 Beta"));
+        setWindowTitle(branding::title("PenLab 1.6.1 Beta"));
         ar = pref.value("ar", false).toBool();
         dark = pref.value("followOS",false).toBool()?qApp->palette().color(QPalette::Window).lightness()<128:pref.value("dark", false).toBool();
         fold = pref.value("fold", QGuiApplication::primaryScreen()->availableGeometry().width()<1080).toBool();
@@ -499,8 +500,12 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         divide();
         S names[]={L("Test","الفحص"),L("Display test","اختبار الشاشة"),L("Catalog","الكتالوج"),
                    L("History","السجل"),L("Device status","حالة الأجهزة"),L("Settings","الإعدادات"),L("USB check","فحص USB"),L("Diagnostics","التشخيص")};
+        if(simpleMode)names[2]=L("Photos","الصور");
         for(int i=0;i<8;++i){
-            auto b=btn(fold?"":"  "+names[i],[this,i]{go(i);},"nav");
+            auto b=btn(fold?"":"  "+names[i],[this,i]{
+                if(simpleMode&&i==2)showPhotos(model());
+                else go(i);
+            },"nav");
             b->setIcon(symbol(i==7?5:i==6?11:i+1,"#b4b5c3"));
             b->setIconSize({20,20});
             b->setToolTip(names[i]);b->setAccessibleName(names[i]);
@@ -509,7 +514,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         for(int i:{0,7,6,1,4})panelCol->addWidget(nav[i]);
         if(!simpleMode)divide();
         for(int i:{2,3})panelCol->addWidget(nav[i]);
-        if(simpleMode)for(int i:{7,4,2,3})nav[i]->hide();
+        if(simpleMode)for(int i:{7,4,3})nav[i]->hide();
         panelCol->addStretch();
         panelCol->addWidget(nav[5]);panelCol->addWidget(foldButton);
         divide();foot=glitchLink(true);

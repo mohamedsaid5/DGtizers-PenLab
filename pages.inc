@@ -195,6 +195,10 @@ void openDriverPage(const S &url) {
         info(normal,L("Link copied. Open it in a browser. ","تم نسخ الرابط. افتحه في المتصفح. ")+url);
     }
 }
+void showPhotos(const Model &m,bool pen=false){
+    photos::Browser browser(this,m,pen);
+    browser.exec();
+}
 void displayDetails() {
     auto it = gallery->currentItem();
     if (!it) {
@@ -232,6 +236,12 @@ void catalogPage() {
     r->addWidget(search, 1);
     removed = new Toggle(L("Deleted models", "الموديلات المحذوفة"));
     r->addWidget(removed);
+    auto pictures=btn(L("Device & pen photos","صور الأجهزة والأقلام"),[this]{
+        auto item=gallery->currentItem();
+        showPhotos(item?cat.get(item->data(Qt::UserRole).toInt()):Model());
+    });
+    pictures->setProperty("photoLibrary",true);
+    r->addWidget(pictures);
     r->addWidget(btn(L("Compatibility","دعم الموديل"),[this]{
         catalogSupport=gallery->currentItem()?gallery->currentItem()->data(Qt::UserRole).toInt():-1;
         openDiagnostics(4);
@@ -572,7 +582,7 @@ void deviceInfo() {
                 auto url=QUrl("modelpic:"+n(listed));
                 inventory->document()->addResource(QTextDocument::ImageResource,url,tile.toImage());
                 photo="<td valign='middle' align='center' width='158'><p dir='ltr' align='center' style='margin:0'>"
-                      "<img width='124' height='79' src='"+url.toString()+"'></p></td>";
+                      "<a href='photo:"+n(listed-1)+"'><img width='124' height='79' src='"+url.toString()+"'></a></p></td>";
             }
         }
         if(photo.isEmpty()&&pref.value("devicePhotos",true).toBool()){
@@ -705,10 +715,16 @@ void statePage() {
     inventory->setWordWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
     inventory->document()->setDocumentMargin(10);
     connect(inventory,&QTextBrowser::anchorClicked,w,[this](QUrl url){
-        if(url.scheme()!="inspect" && url.scheme()!="download")return;
+        if(url.scheme()!="inspect" && url.scheme()!="download" && url.scheme()!="photo")return;
         bool valid=false;
         const auto key=inventoryKeys.value(url.path().toInt(&valid));
         if(!valid||key.isEmpty()||!devices.contains(key))return;
+        if(url.scheme()=="photo"){
+            bool amb=false;
+            const auto id=sessions.contains(key)&&sessions[key].manual?sessions[key].model:cat.identify(devices.value(key),amb);
+            if(id>=0)showPhotos(cat.get(id));
+            return;
+        }
         if(url.scheme()=="download"){
             bool amb=false;auto d=devices.value(key);
             auto s=sessions.contains(key)?&sessions[key]:nullptr;

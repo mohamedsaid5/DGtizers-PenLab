@@ -25,7 +25,7 @@ Use **Settings → Appearance → Company name** and select **Apply**. Leave the
 
 The application opens these pages on request. It does not download or launch vendor installers, use a company file share, or invoke PowerShell.
 
-See the [release checks](../tests/QA-1.6.0.md) and the [replay results for each model](../tests/catalog-1.3.0.csv).
+See the [release checks](../tests/QA-1.6.1.md) and the [replay results for each model](../tests/catalog-1.3.0.csv).
 
 See [device evidence and acceptance tests](../OEM.md) for Wacom, XP-Pen, Huion, UGEE, VEIKK and DigiDraw changes. On Turing Smart S/M, tap each marked spot in the top strip and lift. The count measures locations only. Check shortcut execution separately.
 
@@ -80,7 +80,7 @@ To reproduce the review album, set PHOTO_SHOTS to a separate directory when runn
 
 ```bash
 PHOTO_SHOTS=/tmp/penlab-photos bash test.sh
-python3 tools/review.py /tmp/penlab-ui /tmp/penlab-photos dist/PenLab-1.6.0-Beta-UI.zip
+python3 tools/review.py /tmp/penlab-ui /tmp/penlab-photos dist/PenLab-1.6.1-Beta-UI.zip
 ```
 
 The tests run native Qt widgets with synthetic USB identities, pen input and saved reports in isolated test directories. They cover four language/theme combinations, all test modes and open selectors. The optional byte comparison with the old executable needs an original binary. No original executable, private reports, workstation preferences or demo input is shipped in the Windows application.

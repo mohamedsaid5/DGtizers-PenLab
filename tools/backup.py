@@ -5,7 +5,7 @@ from tempfile import NamedTemporaryFile
 from zipfile import ZipFile, ZIP_DEFLATED
 import sys
 root=Path(__file__).resolve().parents[1]
-dest=Path(sys.argv[1]) if len(sys.argv)>1 else root/'dist'/'PenLab-1.6.0-Beta-Source.zip'
+dest=Path(sys.argv[1]) if len(sys.argv)>1 else root/'dist'/'PenLab-1.6.1-Beta-Source.zip'
 dest.parent.mkdir(exist_ok=True,parents=True)
 # Use the checked-in source inventory even when rebuilding from an extracted
 # source ZIP without Git. Exclude private notes and scratch files by default.
@@ -30,7 +30,9 @@ for needed in ('tests/release160.cpp','tests/pen_input.cpp','branding.h','experi
                'tests/coaching.cpp','tests/pad.cpp','tests/usb_check.cpp','tests/usb_monitor.cpp',
                'start.inc','pages.inc','reports.inc','surface.h','tests/workflow.cpp','tests/lab.inc','penlab.ico','surface_guides.h','tests/canvas.cpp','tests/interaction.cpp','tests/tests_reports.cpp','tests/steps.cpp','tools/compile-ui.sh'):
     assert needed in files,needed
-assert len([s for s in files if s.endswith('.jpg')])==463
+assert len([s for s in files if s.endswith('.jpg') and not s.startswith('assets/gallery/')])==463
+assert 'photo_browser.h' in files and "assets/gallery/catalog.json" in files and "assets/gallery/hd.json" in files
+assert len([s for s in files if s.startswith('assets/gallery/') and s.endswith('.jpg')])>=311
 hashes=[]
 with NamedTemporaryFile(dir=dest.parent,delete=False) as tmp:
     name=Path(tmp.name)

@@ -199,6 +199,17 @@ struct Model {
         return (rated ? n(rated) : na()) + (revision ? L(" · check revision", " · راجع الإصدار") : "");
     }
 };
+// Full-size gallery assets never replace the calibrated button/pen maps.
+static S catalogPhoto(int id) {
+    const auto hd=assets+"/gallery/hd-"+n(id)+".jpg";
+    if(QFileInfo(hd).isFile())return hd;
+    const auto png=assets+"/gallery/hd-"+n(id)+".png";
+    if(QFileInfo(png).isFile())return png;
+    // Same physical edition and code as the desktop catalog.
+    if(id==215 && QFileInfo(assets+"/gallery/1127.jpg").isFile())
+        return assets+"/gallery/1127.jpg";
+    return assets+"/data/"+n(id)+".jpg";
+}
 struct Catalog {
     QVector<Model> list;
     Obj edit;
@@ -223,7 +234,7 @@ struct Catalog {
             if (m.usb.isEmpty())
                 for (auto &c:sensor::packet::xpPanels)
                     if (c.index==i) m.usb=S::fromWCharArray(c.id);
-            m.photo = assets + "/data/" + n(i) + ".jpg";
+            m.photo = catalogPhoto(i);
             S pic = o["image"].toString();
             if (pic.contains(QRegularExpression("^[0-9a-f]{32}\\.png$")) && QFile::exists(path(pic)))
                 m.photo = path(pic);

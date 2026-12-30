@@ -1,7 +1,7 @@
 101 ICON "assets/studio.ico"
 1 VERSIONINFO
-FILEVERSION 1,6,0,0
-PRODUCTVERSION 1,6,0,0
+FILEVERSION 1,6,1,0
+PRODUCTVERSION 1,6,1,0
 FILEFLAGS 2
 FILEOS 0x40004
 FILETYPE 1
@@ -10,10 +10,10 @@ BEGIN
  BEGIN
  BLOCK "040904b0"
  BEGIN
- VALUE "ProductName","PenLab 1.6.0 Beta"
+ VALUE "ProductName","PenLab 1.6.1 Beta"
  VALUE "FileDescription","PenLab tablet diagnostics"
- VALUE "FileVersion","1.6.0.0"
- VALUE "ProductVersion","1.6.0 Beta"
+ VALUE "FileVersion","1.6.1.0"
+ VALUE "ProductVersion","1.6.1 Beta"
  END
  END
  BLOCK "VarFileInfo"

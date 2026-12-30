@@ -1,0 +1,1148 @@
+{
+  "0": {
+    "name": "XPPen Star G960S Plus",
+    "source": "https://dgtizers.eg/xppen-star-g960s-plus",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/G960sPlus/XP-Pen-G960s-plus-Graphic-Drawing-Painting-Tablet-Pen-1024x1024.jpg",
+    "file": "hd-0.jpg"
+  },
+  "1": {
+    "name": "Huion INSPIROY HS610",
+    "source": "https://dgtizers.eg/huion-inspiroy-hs610",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion_HS610_Graphic_Drawing_Tablet-1024x1024.jpg",
+    "file": "hd-1.jpg"
+  },
+  "2": {
+    "name": "XPPen Deco 01 V2 - black",
+    "source": "https://dgtizers.eg/xppen-deco-01-v2",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/xp-pen-deco-01-v2-graphic-tablet-1024x1024.jpg",
+    "file": "hd-2.jpg"
+  },
+  "3": {
+    "name": "XPPen Deco mini7",
+    "source": "https://dgtizers.eg/xppen-deco-mini7",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/xp-pen-deco-mini7-graphic-tablet-1024x1024.jpg",
+    "file": "hd-3.jpg"
+  },
+  "4": {
+    "name": "UGEE M908 Graphic Tablet",
+    "source": "https://dgtizers.eg/ugee-drawing-tablet-m908",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/ugee/graphic%20tablet/m908/M908.1-1024x1024.jpg",
+    "file": "hd-4.jpg"
+  },
+  "5": {
+    "name": "XPPen Deco mini7 V2",
+    "source": "https://dgtizers.eg/xppen-deco-mini7-v2",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/xppen-deco-mini7-v2/xppen-deco-mini7-v2-1024x1024.jpg",
+    "file": "hd-5.jpg"
+  },
+  "6": {
+    "name": "XPPen Deco 640",
+    "source": "https://dgtizers.eg/xppen-deco-640",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/DECO-640/DECO-640.0-1024x1024.jpg",
+    "file": "hd-6.jpg"
+  },
+  "7": {
+    "name": "XPPen Deco Fun XS (Black)",
+    "source": "https://dgtizers.eg/xppen-deco-fun-xs-black",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/DECO-FUN/xs-black/xppen-deco-fun-xs-green-1024x1024.jpeg",
+    "file": "hd-7.jpg"
+  },
+  "8": {
+    "name": "XPPen Deco 01 V3 - BLACK",
+    "source": "https://dgtizers.eg/xppen-deco-01-v3-black",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/xp-pen-deco-01-v2-graphic-tablet-1024x1024.jpg",
+    "file": "hd-8.jpg"
+  },
+  "9": {
+    "name": "DIGIDRAW Turing Lite Pen Tablet - T611",
+    "source": "https://dgtizers.eg/digidraw-turing-lite-pen-tablet-t611",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/DIGIDRAW/TABLETS/LITE-T611/TURING%20LITE-T611%20-1024x1024.png",
+    "file": "hd-9.png"
+  },
+  "10": {
+    "name": "DIGIDRAW Drawing Tablet Turing Smart M",
+    "source": "https://dgtizers.eg/digidraw-drawing-tablet-turing-smart-m",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/DIGIDRAW/TABLETS/TW610/DIGIDRAW-TW610-Creative-Pen-Tablet-PRODUCT-1024x1024.png",
+    "file": "hd-10.png"
+  },
+  "11": {
+    "name": "VEIKK Creator VK640 V2",
+    "source": "https://dgtizers.eg/veikk-creator-vk640-v2",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/VEIKK/VK640-V2/veikk-vk640-V2-1024x1024.jpg",
+    "file": "hd-11.jpg"
+  },
+  "12": {
+    "name": "DIGIDRAW Turing Lite Pen Tablet - T411",
+    "source": "https://dgtizers.eg/digidraw-turing-lite-pen-tablet-t411",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/DIGIDRAW/TABLETS/LITE-T411/TURING%20LITE-T411%20-1024x1024.png",
+    "file": "hd-12.png"
+  },
+  "13": {
+    "name": "DIGIDRAW Drawing Tablet Turing Basic S",
+    "source": "https://dgtizers.eg/digidraw-drawing-tablet-turing-basic-s",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/DIGIDRAW/TABLETS/T410/digidraw-t410_-1024x1024.jpg",
+    "file": "hd-13.jpg"
+  },
+  "14": {
+    "name": "DIGIDRAW Drawing Tablet Turing Smart S",
+    "source": "https://dgtizers.eg/digidraw-drawing-tablet-turing-smart-s",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/DIGIDRAW/TABLETS/TW410/TW410-1024x1024.jpg",
+    "file": "hd-14.jpg"
+  },
+  "15": {
+    "name": "BOSTO T1060K Graphics Tablet",
+    "source": "https://dgtizers.eg/bosto-t1060k-graphics-tablet",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/bosto/graphic%20tablet/T1060K/1060K-1024x1024.jpg",
+    "file": "hd-15.jpg"
+  },
+  "16": {
+    "name": "XPPen Deco Fun S (Black)",
+    "source": "https://dgtizers.eg/xppen-deco-fun-s-black",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/DECO-FUN/s-black/deco.fun.s.bk.1-1024x1024.jpeg",
+    "file": "hd-16.jpg"
+  },
+  "17": {
+    "name": "VEIKK Creator VK1060",
+    "source": "https://dgtizers.eg/veikk-creator-vk1060",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/VEIKK/VK1060-V2/vk1060-v2-1024x1024.jpg",
+    "file": "hd-17.jpg"
+  },
+  "18": {
+    "name": "BOSTO T430K Graphics Tablet",
+    "source": "https://dgtizers.eg/bosto-t430k-graphics-tablet",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/bosto/graphic%20tablet/T430k/430k-1024x1024.jpg",
+    "file": "hd-18.jpg"
+  },
+  "19": {
+    "name": "DIGIDRAW Drawing Tablet Turing Basic M",
+    "source": "https://dgtizers.eg/digidraw-drawing-tablet-turing-basic-m",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/DIGIDRAW/TABLETS/T610/T610.1-1024x1024.jpg",
+    "file": "hd-19.jpg"
+  },
+  "20": {
+    "name": "BOSTO T640K Graphics Tablet",
+    "source": "https://dgtizers.eg/bosto-t640k-graphics-tablet-1",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/bosto/graphic%20tablet/T640k/640K-1024x1024.jpg",
+    "file": "hd-20.jpg"
+  },
+  "21": {
+    "name": "VEIKK Creator Pop VK430",
+    "source": "https://dgtizers.eg/veikk-creator-pop-vk430",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/VEIKK/VK430-V2/VEIKK%20Creator%20Pop%20VK430-1024x1024.jpg",
+    "file": "hd-21.jpg"
+  },
+  "22": {
+    "name": "Wacom Intuos CTL-6100 (Medium/Black)",
+    "source": "https://dgtizers.eg/wacom-intuos-ctl-6100-mediumblack",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/wacom-intuos-ctl-6100-mediumblack-ctl-6100k0-1024x1024.jpg",
+    "file": "hd-22.jpg"
+  },
+  "23": {
+    "name": "Wacom Intuos CTL-4100K (Small/Black)",
+    "source": "https://dgtizers.eg/wacom-intuos-ctl-4100k-small-black",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/wacom-intuos-ctl-4100-smallblack-ctl-4100k0-1024x1024.jpg",
+    "file": "hd-23.jpg"
+  },
+  "24": {
+    "name": "Wacom Intuos CTL-4100WLK-N Bluetooth (Small/Black)",
+    "source": "https://dgtizers.eg/wacom-intuos-ctl-4100wlk-n-bluetooth-small-black",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom-Intuos-CTL-4100WLK-1024x1024.jpg",
+    "file": "hd-24.jpg"
+  },
+  "25": {
+    "name": "Huion INSPIROY HS611 (Space Grey)",
+    "source": "https://dgtizers.eg/huion-inspiroy-hs611-space-grey",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion_HS611_Graphic_Drawing_Tablet-1024x1024.jpg",
+    "file": "hd-25.jpg"
+  },
+  "26": {
+    "name": "Huion Inspiroy 2 S (H641P)",
+    "source": "https://dgtizers.eg/huion-inspiroy-2-s-h641p",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/Inspiroy%202%20L/Inspiroy2%20S/Inspiroy2S.1-1024x1024.jpg",
+    "file": "hd-26.jpg"
+  },
+  "27": {
+    "name": "XPPen Deco Fun L (Black)",
+    "source": "https://dgtizers.eg/xppen-deco-fun-l-black",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/DECO-FUN/L-BLACK/FUN.L-1024x1024.jpg",
+    "file": "hd-27.jpg"
+  },
+  "28": {
+    "name": "Huion Inspiroy Frego S",
+    "source": "https://dgtizers.eg/huion-inspiroy-frego-s",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/GRAPHIC-TABLET/Inspiroy-Frego-S/Frego.S.1-1024x1024.jpg",
+    "file": "hd-28.jpg"
+  },
+  "29": {
+    "name": "Huion Inspiroy Frego M",
+    "source": "https://dgtizers.eg/huion-inspiroy-frego-m-1",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/GRAPHIC-TABLET/Inspiroy%20Frego%20M/Frego.M.1-1024x1024.jpg",
+    "file": "hd-29.jpg"
+  },
+  "30": {
+    "name": "Huion Inspiroy RTE-100",
+    "source": "https://dgtizers.eg/huion-inspiroy-rte-100",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/RTE-100/rte-100-pen-tablet-1-1024x1024.jpeg",
+    "file": "hd-30.jpg"
+  },
+  "31": {
+    "name": "Wacom One pen tablet medium",
+    "source": "https://dgtizers.eg/wacom-one-m-bluetooth-creative-pen-tablet",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom/wacom%20one%20/WACOM-ONE-M-S/8-1024x1024.jpg",
+    "file": "hd-31.jpg"
+  },
+  "32": {
+    "name": "Huion Inspiroy 2 M (H951P)",
+    "source": "https://dgtizers.eg/huion-inspiroy-2-m-h951p",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/Inspiroy%202%20L/Inspiroy%202M/Inspiroy%202.m.1%20-1024x1024.jpg",
+    "file": "hd-32.jpg"
+  },
+  "33": {
+    "name": "Wacom Intuos CTL-4100WLE-N Bluetooth (Small/Pistachio)",
+    "source": "https://dgtizers.eg/wacom-intuos-ctl-4100wle-n-bluetooth-smallpistachio",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom-Intuos-CTL-4100WLE-1024x1024.jpg",
+    "file": "hd-33.jpg"
+  },
+  "34": {
+    "name": "XPPen Deco 01 V3 - PINK",
+    "source": "https://dgtizers.eg/xppen-deco-01-v3-pink",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/Deco/01V3/01V3-PINK/DECO%2001V3-PINK-1024x1024.jpg",
+    "file": "hd-34.jpg"
+  },
+  "35": {
+    "name": "Huion INSPIROY H1060P",
+    "source": "https://dgtizers.eg/huion-inspiroy-h1060p",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/GRAPHIC-TABLET/H1060P/H1060P-1024x1024.jpg",
+    "file": "hd-35.jpg"
+  },
+  "36": {
+    "name": "XPPen Deco 01 V3 - GREEN",
+    "source": "https://dgtizers.eg/xppen-deco-01-v3-green",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/Deco/01V3/01V3-GREEN/01v3-green-1024x1024.jpg",
+    "file": "hd-36.jpg"
+  },
+  "37": {
+    "name": "Wacom One pen tablet small",
+    "source": "https://dgtizers.eg/wacom-one-s-bluetooth-creative-pen-tablet-small",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom/wacom%20one%20/Wacom-One-S/Wacom%20One%20Small_Overhead%20view_pen%20on%20the%20right_without%20cabel-1024x1024.jpg",
+    "file": "hd-37.jpg"
+  },
+  "38": {
+    "name": "Wacom Intuos Pro S (2025) - PTK470",
+    "source": "https://dgtizers.eg/wacom-intuos-pro-s-2025-ptk470",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom/wacom-intuos-pro-s-m-l/small/wacomintuospro.s.1-1024x1024.jpg",
+    "file": "hd-38.jpg"
+  },
+  "39": {
+    "name": "XPPen Deco Pro XLW (Gen 2)",
+    "source": "https://dgtizers.eg/xppen-deco-pro-xlw-gen-2",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/deco-pro-gen2/deco%20pro%20gen2%20XLW-1024x1024.jpg",
+    "file": "hd-39.jpg"
+  },
+  "40": {
+    "name": "Wacom Intuos Pro M (2025) - PTK670",
+    "source": "https://dgtizers.eg/wacom-intuos-pro-m-2025-ptk670",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom/wacom-intuos-pro-s-m-l/Medium/wacomintuospro.M.1-1024x1024.jpg",
+    "file": "hd-40.jpg"
+  },
+  "41": {
+    "name": "Huion Inspiroy H420X",
+    "source": "https://dgtizers.eg/huion-inspiroy-h420x",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/H420X/pen-tablet-inspitoy-h420x-00-1024x1024.jpg",
+    "file": "hd-41.jpg"
+  },
+  "42": {
+    "name": "Wacom Intuos Pro PTH-660-N (Medium, Black)",
+    "source": "https://dgtizers.eg/wacom-intuos-pro-pth-660-n-medium-black",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom-Intous-Pro-PTH-660-N-1024x1024.jpg",
+    "file": "hd-42.jpg"
+  },
+  "43": {
+    "name": "Wacom Intuos Pro L (2025) - PTK870",
+    "source": "https://dgtizers.eg/wacom-intuos-pro-l-2025-ptk870",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom/wacom-intuos-pro-s-m-l/large/wacomintuospro.L.1-1024x1024.jpg",
+    "file": "hd-43.jpg"
+  },
+  "44": {
+    "name": "Huion Inspiroy 2 L (H1061P)",
+    "source": "https://dgtizers.eg/huion-inspiroy-2-l-h1061p",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/Inspiroy%202%20L/Inspiroy%202%20L/Inspiroy%202.1-1024x1024.jpg",
+    "file": "hd-44.jpg"
+  },
+  "45": {
+    "name": "XPPen Deco Pro MW (Gen 2)",
+    "source": "https://dgtizers.eg/xppen-deco-pro-mw-gen-2",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/deco-pro-gen2/deco%20pro%20gen2%20mw-1024x1024.jpg",
+    "file": "hd-45.jpg"
+  },
+  "46": {
+    "name": "XPPen Deco Pro LW (Gen 2)",
+    "source": "https://dgtizers.eg/xppen-deco-pro-lw-gen-2",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/deco-pro-gen2/deco%20pro%20gen2%20lw-1024x1024.jpg",
+    "file": "hd-46.jpg"
+  },
+  "48": {
+    "name": "Xencelabs Pen Tablet M -BPH1212W-A",
+    "source": "https://dgtizers.eg/xencelabs-pen-tablet-m-bph1212w-a-1-1",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Xencelabs%20/graphic%20tablet%20/Pen%20Tablet%20Medium%20BPH1212W-A/xencelabs-1024x1024.jpg",
+    "file": "hd-48.jpg"
+  },
+  "49": {
+    "name": "Xencelabs Pen Tablet Medium Education Pack - BPH1212W-A (10 Pcs)",
+    "source": "https://dgtizers.eg/xencelabs-pen-tablet-medium-education-pack-bph1212w-a",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Xencelabs%20/graphic%20tablet%20/Tablet%20Education%20Pack%20/education_pack.1-1024x1024.jpeg",
+    "file": "hd-49.jpg"
+  },
+  "50": {
+    "name": "BOSTO BT-101C Pen tablet monitor - Gray",
+    "source": "https://dgtizers.eg/bosto-bt-101c-pen-tablet-monitor-gray",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/bosto/pen-display/BT-101C/1-1024x1024.jpg",
+    "file": "hd-50.jpg"
+  },
+  "51": {
+    "name": "Huion Kamvas 16 (Gen 3) - With Stand",
+    "source": "https://dgtizers.eg/huion-kamvas-16-gen-3-with-stand",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/KAMVAS/kamvas16.gen3/k16.gen3.1-1024x1024.jpg",
+    "file": "hd-51.jpg"
+  },
+  "52": {
+    "name": "XPPen Artist Pro 16 (Gen 2)",
+    "source": "https://dgtizers.eg/xppen-artist-pro-16-gen-2",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/artist-pro/2nd-gen/Artist.Pro14-2Gen/Artist.Pro14-2Gen.2-1024x1024.jpeg",
+    "file": "hd-52.jpg"
+  },
+  "54": {
+    "name": "DIGIDRAW Turing 14 2.5K",
+    "source": "https://dgtizers.eg/digidraw-turing-14-2-5k",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/DIGIDRAW/MONITOR/TURING-14/71jZ7roMH5L._AC_SL1500_-1024x1024.jpg",
+    "file": "hd-54.jpg"
+  },
+  "55": {
+    "name": "XPPen Artist Pro 14 (Gen 2)",
+    "source": "https://dgtizers.eg/xppen-artist-pro-14-gen-2",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/artist-pro/2nd-gen/Artist.Pro14-2Gen/Artist.Pro14-2Gen.2-1024x1024.jpeg",
+    "file": "hd-55.jpg"
+  },
+  "56": {
+    "name": "Wacom Cintiq 16",
+    "source": "https://dgtizers.eg/wacom-cintiq-16",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom-Cintiq-16-DTK1660-K0-Pen-Display-tablet-1024x1024.jpg",
+    "file": "hd-56.jpg"
+  },
+  "57": {
+    "name": "XPPen Artist Pro 19 (Gen 2) 4k",
+    "source": "https://dgtizers.eg/xppen-artist-pro-19-gen-2-4k",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/artist-pro/2nd-gen/Artist-Pro-19-Gen2/XPPen-Artist-Pro-19-Gen2-Main-1024x1024.jpg",
+    "file": "hd-57.jpg"
+  },
+  "58": {
+    "name": "XPPen Artist 22 Plus (16K) Pressure Levels",
+    "source": "https://dgtizers.eg/xppen-artist-22-plus-16k-pressure-levels",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/ARTIST/artist-22plus/artist-22plus.1-1024x1024.jpg",
+    "file": "hd-58.jpg"
+  },
+  "60": {
+    "name": "Wacom One Pen Display 14",
+    "source": "https://dgtizers.eg/wacom-one-pen-display-14",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom/Monitor/wacom-one-14/wacom-one-14-dtc141w0-main_1-1024x1024.webp",
+    "file": "hd-60.png"
+  },
+  "61": {
+    "name": "UGEE UE16 Graphic Display",
+    "source": "https://dgtizers.eg/ugee-drawing-monitor-ue16",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/ugee/%20Drawing%20Monitor/ue16/ue16.1-1024x1024.jpg",
+    "file": "hd-61.jpg"
+  },
+  "62": {
+    "name": "Huion Kamvas Pro 12",
+    "source": "https://dgtizers.eg/huion-kamvas-pro-12",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/1_10_10-1024x1024.jpg",
+    "file": "hd-62.jpg"
+  },
+  "63": {
+    "name": "DIGIDRAW Turing Pro 19 touch - 4K",
+    "source": "https://dgtizers.eg/digidraw-turing-pro-19-touch-4k",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/DIGIDRAW/MONITOR/TURING-PRO19-TOUCH/DIGIDRAW-TURING.PRO19-T.1-1024x1024.jpg",
+    "file": "hd-63.jpg"
+  },
+  "64": {
+    "name": "Wacom One 12 pen display",
+    "source": "https://dgtizers.eg/wacom-one-pen-display-12",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom/wacom%20one%20/wacom.one12/wacom%20one%2012-1024x1024.jpg",
+    "file": "hd-64.jpg"
+  },
+  "65": {
+    "name": "Huion Kamvas 13 (Gen 3) - with Stand",
+    "source": "https://dgtizers.eg/huion-kamvas-13-gen-3-with-stand",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/KAMVAS/kamvas13-gen3/huion-kamvas-13-gen-3-pen-display-01-1024x1024.webp",
+    "file": "hd-65.png"
+  },
+  "66": {
+    "name": "XPPen Artist Ultra 16 - 4K OLED",
+    "source": "https://dgtizers.eg/xppen-artist-ultra-16-4k-oled",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/ARTIST/ULTRA-16/ArtistUltra16-1024x1024.jpg",
+    "file": "hd-66.jpg"
+  },
+  "67": {
+    "name": "XPPen Artist Pro 24 (Gen2) Drawing Display - 4K",
+    "source": "https://dgtizers.eg/xppen-artist-pro-24-gen2-drawing-display-4k",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Drawing-Display/Gen2/ArtistPro24-Gen2-4K/ARTISTPRO24-GEN2.4K-1024x1024.jpg",
+    "file": "hd-67.jpg"
+  },
+  "69": {
+    "name": "XPPen Artist 16 (2nd Gen) - Le Petit Prince Edition",
+    "source": "https://dgtizers.eg/xppen-artist-16-2nd-gen-le-petit-prince-edition",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/ARTIST/Le%20Petit%20Prince%20Edition/16LePetit-Prince-Edition/Artist%2016%202nd%20Le%20Petit%20Prince%20Edition.1-1024x1024.jpg",
+    "file": "hd-69.jpg"
+  },
+  "71": {
+    "name": "Wacom One 13 touch pen display",
+    "source": "https://dgtizers.eg/wacom-one-pen-display-13-touch",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom/wacom%20one%20/wacom.one.13.touch/wacom-one-pen-display-13-touch.-1024x1024.jpeg",
+    "file": "hd-71.jpg"
+  },
+  "72": {
+    "name": "Wacom Cintiq 16 (2025) - DTK168",
+    "source": "https://dgtizers.eg/wacom-cintiq-16-2025-dtk168",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom/CINTIQ/Cintiq16-2025/cintiq%2016.1-1024x1024.jpg",
+    "file": "hd-72.jpg"
+  },
+  "73": {
+    "name": "UGEE UE12 PLUS Graphic Display",
+    "source": "https://dgtizers.eg/ugee-11-9-drawing-monitor-ue12-plus",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/ugee/%20Drawing%20Monitor/UE12%20PLUS/UE12%20PLUS.1-1024x1024.jpg",
+    "file": "hd-73.jpg"
+  },
+  "74": {
+    "name": "Bosto P70 7\" Portable Multi-Touch Pen Display with Folio Leather Case & 16K Stylus – Premium Gift Box",
+    "source": "https://dgtizers.eg/bosto-p70-7-portable-multi-touch-pen-display-with-folio-leather-case-16k-stylus-–-premium-gift-box",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/bosto/pen-display/P70/2-1024x1024.png",
+    "file": "hd-74.png"
+  },
+  "76": {
+    "name": "Wacom Movink 13 Pen Touch",
+    "source": "https://dgtizers.eg/wacom-movink-13",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom/Monitor/Movink13/Movink13-1024x1024.jpg",
+    "file": "hd-76.jpg"
+  },
+  "77": {
+    "name": "Wacom Cintiq 24 (2025) - DTK246",
+    "source": "https://dgtizers.eg/wacom-cintiq-24-2025-dtk246",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom/CINTIQ/cintiq-24-2025/Wacom-Cintiq-24-1-1024x1024.jpg",
+    "file": "hd-77.jpg"
+  },
+  "78": {
+    "name": "Huion Kamvas Pro 16 (2.5K)",
+    "source": "https://dgtizers.eg/huion-kamvas-pro-16-2-5k",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/KAMVAS/Kamvas-pro-16-2.5k/Kamvas%20pro16-2.5k-1-1024x1024.jpg",
+    "file": "hd-78.jpg"
+  },
+  "79": {
+    "name": "XPPen Wireless Shortcut Remote - ACK05",
+    "source": "https://dgtizers.eg/xppen-wireless-shortcut-remote-ack05",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Accessories/XP-PEN%20/ACK05/ACK05.1AC-1024x1024.jpeg",
+    "file": "hd-79.jpg"
+  },
+  "80": {
+    "name": "XPPen Magic Pro 13 Professional Drawing Pad (all in one)",
+    "source": "https://dgtizers.eg/xppen-magic-pro-13-professional-drawing-pad-all-in-one",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/ALL-IN-ONE/MAGIC-PRO-13/Magic-Pro13.1-1024x1024.jpg",
+    "file": "hd-80.jpg"
+  },
+  "81": {
+    "name": "XPPen Star G960S",
+    "source": "https://dgtizers.eg/xppen-star-g960s",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen-G960s-Graphic-Drawing-Painting-Tablet-Pen-1024x1024.jpg",
+    "file": "hd-81.jpg"
+  },
+  "82": {
+    "name": "XPPen Star G640S",
+    "source": "https://dgtizers.eg/xppen-star-g640s",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/xp-pen-star-g640s-starg640s-1024x1024.jpg",
+    "file": "hd-82.jpg"
+  },
+  "83": {
+    "name": "XPPen Star G640",
+    "source": "https://dgtizers.eg/xppen-star-g640",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/xp-pen-star-g640-starg640-1024x1024.jpg",
+    "file": "hd-83.jpg"
+  },
+  "84": {
+    "name": "XPPen Star G540",
+    "source": "https://dgtizers.eg/xppen-star-g540",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/xp-pen-star-g540-starg540-1024x1024.jpg",
+    "file": "hd-84.jpg"
+  },
+  "85": {
+    "name": "XPPen Star G430S",
+    "source": "https://dgtizers.eg/xppen-star-g430s",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/xp-pen-star-g430s-starg430s-1024x1024.jpg",
+    "file": "hd-85.jpg"
+  },
+  "86": {
+    "name": "XPPen Star 06C",
+    "source": "https://dgtizers.eg/xppen-star-06c",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/xp-pen-star-06c-star06c-1024x1024.jpg",
+    "file": "hd-86.jpg"
+  },
+  "87": {
+    "name": "XPPen Deco Pro SW",
+    "source": "https://dgtizers.eg/xppen-deco-pro-sw",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/xp-pen-deco-pro-graphic-tablet-1024x1024.jpg",
+    "file": "hd-87.jpg"
+  },
+  "88": {
+    "name": "XPPen Deco Pro MW",
+    "source": "https://dgtizers.eg/xppen-deco-pro-mw",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/deco-pro-mw%20/xppen-deco-pro.b-1024x1024.jpeg",
+    "file": "hd-88.jpg"
+  },
+  "89": {
+    "name": "XPPen Deco Pro (Small)",
+    "source": "https://dgtizers.eg/xppen-deco-pro-small",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/xp-pen-deco-pro-graphic-tablet-1024x1024.jpg",
+    "file": "hd-89.jpg"
+  },
+  "90": {
+    "name": "XPPen Deco Pro (Medium)",
+    "source": "https://dgtizers.eg/xppen-deco-pro-medium",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/xp-pen-deco-pro-graphic-tablet-1024x1024.jpg",
+    "file": "hd-90.jpg"
+  },
+  "91": {
+    "name": "XPPen Deco MW-pink",
+    "source": "https://dgtizers.eg/xppen-deco-mw-pink",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/wireless/deco-mw-pink/pink%20-1024x1024.jpeg",
+    "file": "hd-91.jpg"
+  },
+  "92": {
+    "name": "XPPen Deco MW-Blue",
+    "source": "https://dgtizers.eg/xppen-deco-mw-blue",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/wireless/deco-mw-blue/blue-1024x1024.jpeg",
+    "file": "hd-92.jpg"
+  },
+  "93": {
+    "name": "XPPen Deco MW-Black",
+    "source": "https://dgtizers.eg/xppen-deco-mw-black",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/wireless/deco-mw-black/deco-mw-1024x1024.png",
+    "file": "hd-93.png"
+  },
+  "94": {
+    "name": "XPPen Deco MW- Green",
+    "source": "https://dgtizers.eg/xppen-deco-mw-green",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/wireless/deco-mw-green/green%20-1024x1024.jpeg",
+    "file": "hd-94.jpg"
+  },
+  "95": {
+    "name": "XPPen Deco mini4",
+    "source": "https://dgtizers.eg/xppen-deco-mini4",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/xp-pen-deco-mini4-graphic-tablet-1024x1024.jpg",
+    "file": "hd-95.jpg"
+  },
+  "96": {
+    "name": "XPPen Deco M - pink",
+    "source": "https://dgtizers.eg/xppen-deco-m-pink",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/DECO-M/PINK/Deco-M-pink.1%20-1024x1024.jpeg",
+    "file": "hd-96.jpg"
+  },
+  "97": {
+    "name": "XPPen Deco M - Green",
+    "source": "https://dgtizers.eg/xppen-deco-m-green",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/DECO-M/green%20/deco.m.g.0-1024x1024.jpeg",
+    "file": "hd-97.jpg"
+  },
+  "98": {
+    "name": "XPPen Deco M - Blue",
+    "source": "https://dgtizers.eg/xppen-deco-m-blue",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/DECO-M/BLUE/Deco-M-Blue.1-1024x1024.jpeg",
+    "file": "hd-98.jpg"
+  },
+  "99": {
+    "name": "XPPen Deco M - Black",
+    "source": "https://dgtizers.eg/xppen-deco-m-black",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/DECO-M/deco%20m-1024x1024.png",
+    "file": "hd-99.png"
+  },
+  "100": {
+    "name": "XPPen Deco LW - Pink",
+    "source": "https://dgtizers.eg/xppen-deco-lw-pink",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/wireless/deco-lw-pink/deco-lw-p.1-1024x1024.jpeg",
+    "file": "hd-100.jpg"
+  },
+  "101": {
+    "name": "XPPen Deco LW - Green",
+    "source": "https://dgtizers.eg/xppen-deco-lw-green",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/wireless/deco-lw-green/green-1024x1024.jpeg",
+    "file": "hd-101.jpg"
+  },
+  "102": {
+    "name": "XPPen Deco LW - Blue",
+    "source": "https://dgtizers.eg/xppen-deco-lw-blue",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/wireless/deco-lw-blue/blue-1024x1024.jpeg",
+    "file": "hd-102.jpg"
+  },
+  "103": {
+    "name": "XPPen Deco LW - Black",
+    "source": "https://dgtizers.eg/xppen-deco-lw-black",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/wireless/deco-lw-black/black%20-1024x1024.jpeg",
+    "file": "hd-103.jpg"
+  },
+  "104": {
+    "name": "XPPen Deco L- Black",
+    "source": "https://dgtizers.eg/xppen-deco-l-black",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/Deco%20L/Deco-L(1)-1024x1024.jpg",
+    "file": "hd-104.jpg"
+  },
+  "105": {
+    "name": "XPPen Deco L - Pink",
+    "source": "https://dgtizers.eg/xppen-deco-l-pink",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/Deco%20L/PINK/Deco-L-Pink.1-1024x1024.jpeg",
+    "file": "hd-105.jpg"
+  },
+  "106": {
+    "name": "XPPen Deco L - Blue",
+    "source": "https://dgtizers.eg/xppen-deco-l-blue",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/Deco%20L/BLUE/Deco-L-Blue.1-1024x1024.jpeg",
+    "file": "hd-106.jpg"
+  },
+  "107": {
+    "name": "XPPen Deco Fun XS (Space Blue)",
+    "source": "https://dgtizers.eg/xppen-deco-fun-xs-blue",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/DECO-FUN/XS-BLUE/XPPen-deco-fun-blue-1024x1024.jpeg",
+    "file": "hd-107.jpg"
+  },
+  "108": {
+    "name": "XPPen Deco Fun XS (Green)",
+    "source": "https://dgtizers.eg/xppen-deco-fun-xs-green",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/DECO-FUN/xs-green/deco-fun-xs-g-1024x1024.jpeg",
+    "file": "hd-108.jpg"
+  },
+  "109": {
+    "name": "XPPen Deco Fun XS (Carmine Red)",
+    "source": "https://dgtizers.eg/xppen-deco-fun-xs-carmine-red",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/DECO-FUN/XS-RED/Deco%20Fun%20XS.1-1024x1024.jpg",
+    "file": "hd-109.jpg"
+  },
+  "110": {
+    "name": "XPPen Deco Fun S (Space Blue)",
+    "source": "https://dgtizers.eg/xppen-deco-fun-s-space-blue",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/DECO-FUN/S-BLUE/XPPen-deco-fun-blue-1024x1024.jpeg",
+    "file": "hd-110.jpg"
+  },
+  "111": {
+    "name": "XPPen Deco Fun S (Green)",
+    "source": "https://dgtizers.eg/xppen-deco-fun-s-green",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/DECO-FUN/s-green/deco.funs.g-1024x1024.jpeg",
+    "file": "hd-111.jpg"
+  },
+  "112": {
+    "name": "XPPen Deco Fun S (Carmine Red)",
+    "source": "https://dgtizers.eg/xppen-deco-fun-s-carmine-red",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/DECO-FUN/S-RED/XXpen-deco-fun-Red-1024x1024.jpeg",
+    "file": "hd-112.jpg"
+  },
+  "113": {
+    "name": "XPPen Deco 02",
+    "source": "https://dgtizers.eg/xppen-deco-02",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/xp-pen-deco-02-deco02-1024x1024.jpg",
+    "file": "hd-113.jpg"
+  },
+  "114": {
+    "name": "XPPen Deco 01 V2 - Pink",
+    "source": "https://dgtizers.eg/xppen-deco-01-v2-pink",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/Deco/DECO-01V2-P/DECO-01V2-1024x1024.jpeg",
+    "file": "hd-114.jpg"
+  },
+  "115": {
+    "name": "XPPen Deco 01 V2 - Green",
+    "source": "https://dgtizers.eg/xppen-deco-01-v2-green",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Deco/Deco/Deco01v2-GREEN/Deco01v2.1-1024x1024.jpeg",
+    "file": "hd-115.jpg"
+  },
+  "116": {
+    "name": "Xencelabs Pen Tablet Medium Bundle",
+    "source": "https://dgtizers.eg/xencelabs-pen-tablet-medium-bundle",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Xencelabs%20/Xencelabs%20Pen%20Tablet%20Medium%20Bundle/BUNDLE-1-1024x1024.jpeg",
+    "file": "hd-116.jpg"
+  },
+  "117": {
+    "name": "Wacom Intuos Pro PTH-860N (Large, Black)",
+    "source": "https://dgtizers.eg/wacom-intuos-pro-pth-860n-large-black",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom/Wacom%20Intuos%20Pro%20Creative%20Pen%20Tablet%20(Large)/Wacom%20Intuos%20Pro%20Creative%20Pen%20Tablet%20(Large).1-1024x1024.jpg",
+    "file": "hd-117.jpg"
+  },
+  "118": {
+    "name": "Wacom Intuos Pro PTH-460K0B (Small, Black, 2019)",
+    "source": "https://dgtizers.eg/wacom-intuos-pro-pth-460k0b-small-black-2019",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom-Intous-Pro-PTH-460-1024x1024.jpg",
+    "file": "hd-118.jpg"
+  },
+  "119": {
+    "name": "Wacom Intuos Pro Paper Edition PTH-860P (Large, Black)",
+    "source": "https://dgtizers.eg/wacom-intuos-pro-paper-edition-pth-860p-large-black",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom-Intuos-Pro-Paper-Edition-PTH-860P-1024x1024.jpg",
+    "file": "hd-119.jpg"
+  },
+  "120": {
+    "name": "Wacom Intuos Pro Paper Edition PTH-660P (Medium, Black)",
+    "source": "https://dgtizers.eg/wacom-intuos-pro-paper-edition-pth-660p-medium-black",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom-Intuos-Pro-Paper-Edition-PTH-660P-1024x1024.jpg",
+    "file": "hd-120.jpg"
+  },
+  "122": {
+    "name": "Wacom Intuos CTL-6100WLK-N Bluetooth (Medium/Black)",
+    "source": "https://dgtizers.eg/wacom-intuos-ctl-6100wlk-n-bluetooth-medium-black",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom-Intuos-CTL-6100WLK-1024x1024.jpg",
+    "file": "hd-122.jpg"
+  },
+  "123": {
+    "name": "Wacom Intuos CTL-6100WLE-N Bluetooth (Medium/Pistachio)",
+    "source": "https://dgtizers.eg/wacom-intuos-ctl-6100wle-n-bluetooth-mediumpistachio",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom-Intuos-CTL-6100WLE-1024x1024.jpg",
+    "file": "hd-123.jpg"
+  },
+  "124": {
+    "name": "VEIKK Voila L",
+    "source": "https://dgtizers.eg/veikk-voila-l",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/VEIKK/Voila-L/VEIKK%20Voila%20L.1-1024x1024.jpeg",
+    "file": "hd-124.jpg"
+  },
+  "125": {
+    "name": "VEIKK VK640",
+    "source": "https://dgtizers.eg/veikk-vk640",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/VEIKK/VK640/VEIKK-VK640-graphic-drawing-tablet-1024x1024.jpg",
+    "file": "hd-125.jpg"
+  },
+  "126": {
+    "name": "ugee 8\" Bluetooth Drawing Tablet Q8W",
+    "source": "https://dgtizers.eg/ugee-8-bluetooth-drawing-tablet-q8w",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/ugee/graphic%20tablet/Q8W/Q8W.1-1024x1024.jpg",
+    "file": "hd-126.jpg"
+  },
+  "127": {
+    "name": "ugee 6.5″ Drawing Tablet S640 - red",
+    "source": "https://dgtizers.eg/ugee-6-5″-drawing-tablet-s640-red",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/ugee/graphic%20tablet/S640/red/ugee.s640-1024x1024.jpeg",
+    "file": "hd-127.jpg"
+  },
+  "128": {
+    "name": "ugee 6.5″ Drawing Tablet S640 - Purple",
+    "source": "https://dgtizers.eg/ugee-6-5″-drawing-tablet-s640-purple",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/ugee/graphic%20tablet/S640/Purple/ugee.s640.1-1024x1024.jpg",
+    "file": "hd-128.jpg"
+  },
+  "129": {
+    "name": "ugee 6.5″ Drawing Tablet S640",
+    "source": "https://dgtizers.eg/ugee-6-5″-drawing-tablet-s640",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/ugee/graphic%20tablet/S640/S640.1-1024x1024.jpg",
+    "file": "hd-129.jpg"
+  },
+  "130": {
+    "name": "ugee 6\" Mobile Drawing Tablet Q6",
+    "source": "https://dgtizers.eg/ugee-6-mobile-drawing-tablet-q6-1-1",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/ugee/graphic%20tablet/UGEE-Q6/Q6.0-1024x1024.jpg",
+    "file": "hd-130.jpg"
+  },
+  "131": {
+    "name": "One by Wacom Small - CTL-472-N",
+    "source": "https://dgtizers.eg/one-by-wacom-ctl-472-small-black-red",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/New-One-by-Wacom-CTL-472-CTL-672-Digital-Graphic-Drawing-Tablet-Pad-Small-Medium-2048-1024x1024.jpg",
+    "file": "hd-131.jpg"
+  },
+  "132": {
+    "name": "One by Wacom Medium - CTL-672-N",
+    "source": "https://dgtizers.eg/one-by-wacom-ctl-672-mediumblack-red",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/New-One-by-Wacom-CTL-472-CTL-672-Digital-Graphic-Drawing-Tablet-Pad-Small-Medium-2048-1024x1024.jpg",
+    "file": "hd-132.jpg"
+  },
+  "133": {
+    "name": "Huion WH1409 V2",
+    "source": "https://dgtizers.eg/huion-wh1409-v2",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/huion-wh1409-wh1409_2nd-1024x1024.jpg",
+    "file": "hd-133.jpg"
+  },
+  "134": {
+    "name": "Huion WH1409",
+    "source": "https://dgtizers.eg/huion-wh1409",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/huion-wh1409-wh1409_2nd-1024x1024.jpg",
+    "file": "hd-134.jpg"
+  },
+  "135": {
+    "name": "Huion Note X10",
+    "source": "https://dgtizers.eg/huion-note-x10",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/SMART-NOTE/X10/huion-note-smart-notebook-1-1024x1024.jpg",
+    "file": "hd-135.jpg"
+  },
+  "136": {
+    "name": "Huion New 1060 PLUS",
+    "source": "https://dgtizers.eg/huion-new-1060-plus",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/huion-new-1060-plus-new-1060-plus_2nd-1024x1024.jpg",
+    "file": "hd-136.jpg"
+  },
+  "137": {
+    "name": "Huion Inspiroy RTS-300",
+    "source": "https://dgtizers.eg/huion-inspiroy-rts-300",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/RTS-300/Huion-Inspiroy-RTS-300-graphic-drawing-tablet-1024x1024.jpg",
+    "file": "hd-137.jpg"
+  },
+  "138": {
+    "name": "Huion Inspiroy RTP-700",
+    "source": "https://dgtizers.eg/huion-inspiroy-rtp-700",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/rtp-700/Huion-Inspiroy-RTP-700-graphic-drawing-tablet-1024x1024.jpg",
+    "file": "hd-138.jpg"
+  },
+  "139": {
+    "name": "Huion Inspiroy RTM-500",
+    "source": "https://dgtizers.eg/huion-inspiroy-rtm-500",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/RTM-500/Huion-Inspiroy-RTM-500-graphic-drawing-tablet-1024x1024.jpg",
+    "file": "hd-139.jpg"
+  },
+  "140": {
+    "name": "Huion Inspiroy Keydial KD200",
+    "source": "https://dgtizers.eg/huion-inspiroy-keydial-kd200",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Accessories/HUION/kd200/KD200.1-1024x1024.jpg",
+    "file": "hd-140.jpg"
+  },
+  "141": {
+    "name": "Huion Inspiroy H610X",
+    "source": "https://dgtizers.eg/huion-inspiroy-h610x",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/H610x/huion-inspiroy-h610x-1-1024x1024.jpg",
+    "file": "hd-141.jpg"
+  },
+  "142": {
+    "name": "Huion Inspiroy H580X",
+    "source": "https://dgtizers.eg/huion-inspiroy-h580x",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/H580X/huion-inspiroy-h580x-1-1024x1024.jpg",
+    "file": "hd-142.jpg"
+  },
+  "143": {
+    "name": "Huion Inspiroy H1161",
+    "source": "https://dgtizers.eg/huion-inspiroy-h1161",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion_H1161_Graphic_Drawing_Tablet-1024x1024.png",
+    "file": "hd-143.png"
+  },
+  "144": {
+    "name": "Huion Inspiroy Giano G930L- black",
+    "source": "https://dgtizers.eg/huion-inspiroy-giano-g930l-black",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/wireless/Giano-G930L/Giano-G930L.1-1024x1024.jpeg",
+    "file": "hd-144.jpg"
+  },
+  "145": {
+    "name": "HUION Inspiroy Drawing Tablet (H950P)",
+    "source": "https://dgtizers.eg/huion-inspiroy-drawing-tablet-h950p",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/GRAPHIC-TABLET/Inspiroy-H950P/Inspiroy%20H950P-1024x1024.jpg",
+    "file": "hd-145.jpg"
+  },
+  "146": {
+    "name": "Huion Inspiroy Dial Q620M - black",
+    "source": "https://dgtizers.eg/huion-inspiroy-dial-q620m-black",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/wireless/Inspiroy-Dial-Q620M/Inspiroy-Dial-Q620M.1-1024x1024.jpg",
+    "file": "hd-146.jpg"
+  },
+  "147": {
+    "name": "Huion Inspiroy Dial 2 Q630M - black",
+    "source": "https://dgtizers.eg/huion-inspiroy-dial-2-q630m-black",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/wireless/Inspiroy.Dial.2.Q630M/Inspiroy-Dial2-Q630M-1024x1024.jpg",
+    "file": "hd-147.jpg"
+  },
+  "148": {
+    "name": "HUION HS64 Chips&Co - Special Edition",
+    "source": "https://dgtizers.eg/huion-hs64-chipsco-special-edition",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion_HS64_Special_Edition_Graphic_Drawing_Tablet-1024x1024.jpg",
+    "file": "hd-148.jpg"
+  },
+  "149": {
+    "name": "HUION HS64",
+    "source": "https://dgtizers.eg/huion-hs64",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion_HS64_Graphic_Drawing_Tablet-1024x1024.jpg",
+    "file": "hd-149.jpg"
+  },
+  "150": {
+    "name": "Huion H610PRO",
+    "source": "https://dgtizers.eg/huion-h610pro",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/huion-h610pro-h610pro_2nd-1024x1024.jpg",
+    "file": "hd-150.jpg"
+  },
+  "151": {
+    "name": "Huion H58L",
+    "source": "https://dgtizers.eg/huion-h58l",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/huion-h58l-h58l_2nd-1024x1024.jpg",
+    "file": "hd-151.jpg"
+  },
+  "152": {
+    "name": "Huion H420",
+    "source": "https://dgtizers.eg/huion-h420",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/huion-h420-h420_2nd-1024x1024.jpg",
+    "file": "hd-152.jpg"
+  },
+  "154": {
+    "name": "XPPen Artist Ultra 14",
+    "source": "https://dgtizers.eg/xppen-artist-ultra-14",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/ARTIST/Ultra-14/Ultra14.1-1024x1024.jpg",
+    "file": "hd-154.jpg"
+  },
+  "155": {
+    "name": "XPPen Innovator Display 16",
+    "source": "https://dgtizers.eg/xppen-innovator-display-16",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen-Innovator-16-15-6-inch-Graphics-Tablet-Graphics-display-Drawing-Board-Monitor-88-NTSC-1024x1024.jpg",
+    "file": "hd-155.jpg"
+  },
+  "187": {
+    "name": "Xencelabs Pen Display 24",
+    "source": "https://dgtizers.eg/xencelabs-pen-display-24",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Xencelabs%20/pen%20monitor%20/24%20-1024x1024.jpeg",
+    "file": "hd-187.jpg"
+  },
+  "188": {
+    "name": "Xencelabs Pen Display 16 Essentials",
+    "source": "https://dgtizers.eg/xencelabs-pen-display-16-essentials",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Xencelabs%20/pen%20monitor%20/Pen-Display-16/xencelabs16display.E.1-1024x1024.jpg",
+    "file": "hd-188.jpg"
+  },
+  "189": {
+    "name": "Wacom One 2019 (Gen1)",
+    "source": "https://dgtizers.eg/wacom-one-2019-gen1",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom-One-DTC133W0A-1024x1024.jpg",
+    "file": "hd-189.jpg"
+  },
+  "190": {
+    "name": "Wacom Cintiq Pro 27 with stand",
+    "source": "https://dgtizers.eg/wacom-cintiq-pro-27",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom/cintiq-pro/Cintiq-Pro24/Cintiq%20Pro%2024-1024x1024.jpeg",
+    "file": "hd-190.jpg"
+  },
+  "191": {
+    "name": "Wacom Cintiq Pro 24 - touch",
+    "source": "https://dgtizers.eg/wacom-cintiq-pro-24-touch",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom/cintiq-pro/cintiq-pro-24-touch/cintiq%20pro%2024-t-1024x1024.jpeg",
+    "file": "hd-191.jpg"
+  },
+  "192": {
+    "name": "Wacom Cintiq Pro 24",
+    "source": "https://dgtizers.eg/wacom-cintiq-pro-24",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom/cintiq-pro/Cintiq-Pro24/Cintiq%20Pro%2024-1024x1024.jpeg",
+    "file": "hd-192.jpg"
+  },
+  "193": {
+    "name": "Wacom Cintiq Pro 16",
+    "source": "https://dgtizers.eg/wacom-cintiq-pro-16",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom/cintiq-pro/Cintiq-pro16/Cintiq-pro16.1-1024x1024.jpeg",
+    "file": "hd-193.jpg"
+  },
+  "194": {
+    "name": "Wacom Cintiq 22",
+    "source": "https://dgtizers.eg/wacom-cintiq-22",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom-Cintiq-22-DTK2260-K0-Pen-Display-tablet-1024x1024.jpg",
+    "file": "hd-194.jpg"
+  },
+  "195": {
+    "name": "Huion Kamvas RDS-220",
+    "source": "https://dgtizers.eg/huion-kamvas-rds-220",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/KAMVAS-RDS-220/RDS-220.1-1024x1024.jpg",
+    "file": "hd-195.jpg"
+  },
+  "196": {
+    "name": "Huion Kamvas RDS-160",
+    "source": "https://dgtizers.eg/huion-kamvas-rds-160",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/RDS-160/RDS160-1-1024x1024.jpeg",
+    "file": "hd-196.jpg"
+  },
+  "197": {
+    "name": "Huion Kamvas Pro 24(4K)",
+    "source": "https://dgtizers.eg/huion-kamvas-pro-24-4k",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/Kamvas-Pro-24-(4K)/kamvas-pro-24-4k.1-1024x1024.jpeg",
+    "file": "hd-197.jpg"
+  },
+  "198": {
+    "name": "Huion Kamvas Pro 24",
+    "source": "https://dgtizers.eg/huion-kamvas-pro-24",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/kamvas-pro-24-pen-display-01-1024x1024.jpg",
+    "file": "hd-198.jpg"
+  },
+  "199": {
+    "name": "Huion Kamvas Pro 22 (2019)",
+    "source": "https://dgtizers.eg/huion-kamvas-pro-22-2019",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/kamvas-pro-22-gt-221v2-1024x1024.jpg",
+    "file": "hd-199.jpg"
+  },
+  "200": {
+    "name": "Huion Kamvas Pro 20 (2019)",
+    "source": "https://dgtizers.eg/huion-kamvas-pro-20-2019",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/kamvas-pro-20-gt-192-1024x1024.jpg",
+    "file": "hd-200.jpg"
+  },
+  "201": {
+    "name": "Huion Kamvas Pro 16 (4K) - Silvery Frost",
+    "source": "https://dgtizers.eg/huion-kamvas-pro-16-4k-silvery-frost",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/kamvas-16-Pro-4K/1-1024x1024.jpg",
+    "file": "hd-201.jpg"
+  },
+  "202": {
+    "name": "Huion Kamvas Pro 16",
+    "source": "https://dgtizers.eg/huion-kamvas-pro-16",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/1_10_19-1024x1024.jpg",
+    "file": "hd-202.jpg"
+  },
+  "203": {
+    "name": "Huion Kamvas Pro 13 (2.5K)",
+    "source": "https://dgtizers.eg/huion-kamvas-pro-13-2-5k",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/KAMVAS/Kamvas-Pro-13(2.5K)/Kamvas%20Pro%2013(2.5K).1-1024x1024.jpg",
+    "file": "hd-203.jpg"
+  },
+  "204": {
+    "name": "Huion Kamvas Pro 13",
+    "source": "https://dgtizers.eg/huion-kamvas-pro-13",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/kamvas-pro-13-gt-133-1024x1024.jpg",
+    "file": "hd-204.jpg"
+  },
+  "205": {
+    "name": "Huion Kamvas GT-221 Pro",
+    "source": "https://dgtizers.eg/huion-kamvas-gt-221-pro",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/kamvas-gt-221-pro-gt-221-pro_2nd-1024x1024.jpg",
+    "file": "hd-205.jpg"
+  },
+  "206": {
+    "name": "Huion Kamvas GT-191 V2",
+    "source": "https://dgtizers.eg/huion-kamvas-gt-191-v2",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/kamvas-gt-191-v2-gt-191v2-1024x1024.jpg",
+    "file": "hd-206.jpg"
+  },
+  "207": {
+    "name": "Huion Kamvas 24 Plus",
+    "source": "https://dgtizers.eg/huion-kamvas-24-plus",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/KAMVAS-24-PLUS/kamvas%2024%20plus.1-1024x1024.jpg",
+    "file": "hd-207.jpg"
+  },
+  "208": {
+    "name": "Huion Kamvas 22 Plus",
+    "source": "https://dgtizers.eg/huion-kamvas-22-plus",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/kamvas-22plus/kamvas-pro-22-plus-pen-display-1024x1024.jpg",
+    "file": "hd-208.jpg"
+  },
+  "209": {
+    "name": "Wacom MovinkPad Pro 14 (All-in-one)",
+    "source": "https://dgtizers.eg/wacom-movinkpad-pro-14-all-in-one",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom/ALL-IN-ONE/MOVINK-PAD-PRO-14/wacom-movinkpad-pro-14-main.1-1024x1024.jpg",
+    "file": "hd-209.jpg"
+  },
+  "210": {
+    "name": "Wacom MovinkPad 11 (All-in-one)",
+    "source": "https://dgtizers.eg/wacom-movinkpad-11-all-in-one",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom/ALL-IN-ONE/MOVINK-PAD-11/Movinkpad11.1-1024x1024.jpg",
+    "file": "hd-210.jpg"
+  },
+  "211": {
+    "name": "XPPen Magic Note Pad",
+    "source": "https://dgtizers.eg/xppen-magic-note-pad",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Magic-Note-Pad/ezgif.com-webp-to-jpg-converter-1024x1024.jpg",
+    "file": "hd-211.jpg"
+  },
+  "212": {
+    "name": "XPPen Magic Drawing Pad (all in one tablet)",
+    "source": "https://dgtizers.eg/xppen-magic-drawing-pad-all-in-one-tablet",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/XP-Pen/Magic%20Drawing%20Pad%20(all%20in%20one%20tablet)/magic-drawing-pad.0-1024x1024.jpg",
+    "file": "hd-212.jpg"
+  },
+  "213": {
+    "name": "ugee UT3 Drawing pad",
+    "source": "https://dgtizers.eg/ugee-ut3-drawing-pad",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/ugee/%20Drawing%20Monitor/ut3/UT3.0-1024x1024.jpg",
+    "file": "hd-213.jpg"
+  },
+  "216": {
+    "name": "Huion Kamvas Studio 24 (ALL in One )",
+    "source": "https://dgtizers.eg/huion-kamvas-studio-24-all-in-one",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/kamvas-studio/Kamvas-Studio24/Kamvas-Studio24-0-1024x1024.jpeg",
+    "file": "hd-216.jpg"
+  },
+  "217": {
+    "name": "Huion Kamvas Studio 16 (ALL in One )",
+    "source": "https://dgtizers.eg/huion-kamvas-studio-16-all-in-one",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/kamvas-studio/kamvas-studio16/kamvas-studio16.1-1024x1024.jpeg",
+    "file": "hd-217.jpg"
+  },
+  "218": {
+    "name": "Huion Kamvas 22",
+    "source": "https://dgtizers.eg/huion-kamvas-22",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/KAMVAS/kamvas22/kamvas22-1024x1024.jpg",
+    "file": "hd-218.jpg"
+  },
+  "219": {
+    "name": "Huion Kamvas 20",
+    "source": "https://dgtizers.eg/huion-kamvas-20",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/kamvas-20-pen-display_1__1-1024x1024.png",
+    "file": "hd-219.png"
+  },
+  "220": {
+    "name": "Huion Kamvas 16 (Gen 3) - Without Stand",
+    "source": "https://dgtizers.eg/huion-kamvas-16-gen-3-without-stand",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/KAMVAS/kamvas16.gen3/k16.gen3.1-1024x1024.jpg",
+    "file": "hd-220.jpg"
+  },
+  "221": {
+    "name": "Huion Kamvas 16 (2021) - Without Stand",
+    "source": "https://dgtizers.eg/huion-kamvas-16-2021",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Huion/kamvas-16-2021/kamvas-16-2021-pen-display-1024x1024.jpg",
+    "file": "hd-221.jpg"
+  },
+  "222": {
+    "name": "Huion Kamvas 13 - Without Stand",
+    "source": "https://dgtizers.eg/huion-kamvas-13",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/kamvas-13-pen-display-1024x1024.jpg",
+    "file": "hd-222.jpg"
+  },
+  "223": {
+    "name": "Huion GT185",
+    "source": "https://dgtizers.eg/huion-gt185",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/huion-gt185-gt185_2nd-1024x1024.jpg",
+    "file": "hd-223.jpg"
+  },
+  "224": {
+    "name": "Huion GT-220 v2",
+    "source": "https://dgtizers.eg/huion-gt-220-v2",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/huion-gt-220-v2-gt-220-v2_2nd-1024x1024.jpg",
+    "file": "hd-224.jpg"
+  },
+  "225": {
+    "name": "Huion GT-156 V2",
+    "source": "https://dgtizers.eg/huion-gt-156-v2",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/huion-gt-156-v2-gt-156-v2-1024x1024.jpg",
+    "file": "hd-225.jpg"
+  },
+  "226": {
+    "name": "Huion GT-156",
+    "source": "https://dgtizers.eg/huion-gt-156",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/huion-gt-156-gt-156_2nd-1024x1024.jpg",
+    "file": "hd-226.jpg"
+  },
+  "227": {
+    "name": "Bosto BT-X7 Pen Display - Touch",
+    "source": "https://dgtizers.eg/bosto-bt-x7-pen-display-touch",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/bosto/BST-X7/6-1024x1024.jpg",
+    "file": "hd-227.jpg"
+  },
+  "228": {
+    "name": "BOSTO BT-101C Pen tablet monitor - blue",
+    "source": "https://dgtizers.eg/bosto-bt-101c-pen-tablet-monitor-blue",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/bosto/pen-display/BT-101C/1-1024x1024.jpg",
+    "file": "hd-228.jpg"
+  },
+  "229": {
+    "name": "Huion Kamvas GT-191",
+    "source": "https://dgtizers.eg/huion-kamvas-gt-191",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/kamvas-gt-191-gt-191-1024x1024.jpg",
+    "file": "hd-229.jpg"
+  },
+  "230": {
+    "name": "Wacom Signature Pad for Business / STU-500",
+    "source": "https://dgtizers.eg/wacom-signature-pad-for-business-stu-500",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom/STU500/stu500-1024x1024.jpg",
+    "file": "hd-230.jpg"
+  },
+  "231": {
+    "name": "Wacom DTU-1031X Interactive Pen Display (International Warranty)",
+    "source": "https://dgtizers.eg/wacom-dtu-1031x-interactive-pen-display-international-warranty",
+    "image": "https://dgtizers.eg/image/cache/catalog/product/Wacom/Monitor/DTU-1031X%20/DTU-1031X-1024x1024.jpg",
+    "file": "hd-231.jpg"
+  }
+}
