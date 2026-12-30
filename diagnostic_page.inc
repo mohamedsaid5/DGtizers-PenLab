@@ -97,6 +97,7 @@ void diagnosticPage(){
     auto host=new QWidget;stack->addWidget(host);diagnosticLayout=col(host,0);
     auto r=row(diagnosticLayout);
     diagnosticDevice=label("",14,ink(),600);fix(diagnosticDevice);r->addWidget(diagnosticDevice,1);
+    r->addWidget(btn(L("Choose symptom","اختار المشكلة"),[this]{symptoms();}));
     r->addWidget(btn(L("Back to tests","رجوع للفحص"),[this]{go(0);}));
     r->addWidget(btn(L("Record details","بيانات الصيانة"),[this]{openDiagnostics(5);}));
     auto modes=frame();diagnosticLayout->addWidget(modes);

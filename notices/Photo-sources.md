@@ -1,4 +1,4 @@
-# PenLab 1.6.1 photo credits
+# PenLab 2.0.0 photo credits
 
 PenLab uses manufacturer and retailer product photos to identify models. All trademarks and product imagery belong to their respective owners.
 

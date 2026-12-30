@@ -90,26 +90,26 @@ static S answer(bool value) {
     return value ? L("Observed", "تم الرصد") : L("Not observed", "لم يُرصد");
 }
 static S bg() {
-    return dark ? "#101114" : "#f5f6f8";
+    return dark ? "#10161d" : "#f5f6f8";
 }
 static S card() {
-    return dark ? "#1a1b20" : "#ffffff";
+    return dark ? "#1a222c" : "#ffffff";
 }
 static S ink() {
     return dark ? "#f7f8f8" : "#1c1d24";
 }
 static S muted() {
-    return dark ? "#a6a8b5" : "#606373";
+    return dark ? "#b3c0cf" : "#606373";
 }
 static S edge() {
-    return dark ? "#303138" : "#e3e4e9";
+    return dark ? "#303c49" : "#e3e4e9";
 }
 static S teal() {
-    return dark ? "#aeb5ff" : "#5059b9";
+    return dark ? "#72daca" : "#156c69";
 }
 static S successInk(){return dark?"#64d6ac":"#087956";}
 static S wash() {
-    return dark ? "#30324c" : "#ecedff";
+    return dark ? "#1c383b" : "#dff5f0";
 }
 static S alert() {
     return dark ? "#ffc581" : "#a75913";

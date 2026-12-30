@@ -105,7 +105,7 @@ void createManual(QVBoxLayout *parent){
         actions->addWidget(b,b==manualUndo?0:1);
     }
     manualHint=label("",12,muted());manualHint->setWordWrap(true);fix(manualHint);v->addWidget(manualHint);
-    manualPhotos=btn(L("Pen photos","صور الأقلام"),[this]{showPhotos(model(),true);});
+    manualPhotos=btn(L("Find a pen","القلم المناسب"),[this]{showPhotos(model(),true);});
     manualPhotos->setMinimumHeight(30);v->addWidget(manualPhotos);
     parent->insertWidget(1,penLayoutChoice);
     parent->insertWidget(2,manualBox);manualBox->hide();

@@ -51,6 +51,7 @@ S serviceHeader(const Obj &o,bool customer){
         (customer?L("Customer report","تقرير العميل"):L("Technical inspection","تقرير الفحص الفني"))+
         "</td><td align='right'>"+qr+"</td></tr></table><hr>";
 }
+#include "case_card.inc"
 S serviceBody(const Obj &o,bool customer,bool print){
     auto s=o.value("service").toObject();auto e=o.value("evidence").toObject();
     const S heading=print?"#353961":teal();
@@ -59,9 +60,10 @@ S serviceBody(const Obj &o,bool customer,bool print){
         auto value=s.value(key).toString().trimmed();if(!value.isEmpty())html+="<p><b>"+name+"</b>  "+escape(value)+"</p>";
     };
     if(o.value("draft").toBool())html+="<p><b>"+L("Recovery draft · incomplete","مسودة استرجاع · فحص غير مكتمل")+"</b></p>";
+    html+=caseCard(o,print);
     item("case",L("Ticket","رقم الطلب"));item("technician",L("Technician","الفني"));
-    item("labelSerial",L("Printed serial","سيريال الملصق"));item("complaint",L("Complaint","الشكوى"));
-    item("action",L("Recommended action","الإجراء المقترح"));
+    item("labelSerial",L("Printed serial","سيريال الملصق"));
+
     for(bool pen:{false,true}){
         auto marks=o.value(pen?"manualPen":"manualControls").toArray();
         if(marks.isEmpty()&&(pen||!o["manualLayoutChanged"].toBool()))continue;
@@ -113,11 +115,11 @@ S serviceBody(const Obj &o,bool customer,bool print){
     }
     return html;
 }
-S customerReport(const Obj &o){
+S customerReport(const Obj &o,bool print=false){
     S title=escape(o.value("model").toString());
     return "<div dir='"+S(ar?"rtl":"ltr")+"'>"+serviceHeader(o,true)+"<h2>"+title+"</h2><p>"+
         escape(o["date"].toString())+"   #"+escape(o["id"].toVariant().toString())+
-        "</p><h3>"+reportState(o["result"].toString())+"</h3>"+serviceBody(o,true,true)+stepSummary(o,true)+
+        "</p>"+serviceBody(o,true,print)+stepSummary(o,print)+
         "<p>"+L("Results apply only to the checks recorded above.","النتيجة تخص الاختبارات المسجلة في التقرير بس.")+"</p></div>";
 }
 bool writeServicePdf(const S &name,const Obj &o,bool customer){
@@ -126,7 +128,7 @@ bool writeServicePdf(const S &name,const Obj &o,bool customer){
         QPdfWriter pdf(&f);pdf.setResolution(144);pdf.setPageSize(QPageSize(QPageSize::A4));
         pdf.setTitle(branding::title());
         QTextDocument doc;doc.setDefaultFont(QFont(ar?"Noto Sans Arabic":"Inter",10));
-        doc.setHtml(customer?customerReport(o):formatReport(o,true));doc.print(&pdf);
+        doc.setHtml(customer?customerReport(o,true):formatReport(o,true));doc.print(&pdf);
     }
     return f.commit();
 }

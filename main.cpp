@@ -85,6 +85,8 @@ static QIcon symbol(int i, S c) {
                 line(x, y, x, y == 4 ? 10 : 16);
             }
         break;
+    case 12:
+        line(3,12,13,3);line(13,3,23,12);line(6,10,6,22);line(20,10,20,22);line(6,22,20,22);box(11,15,4,7);break;
     case 8:
         p.drawArc(4, 4, 18, 18, 120 * 16, 296 * 16);
         line(16, 3, 20, 6);
@@ -263,6 +265,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
     SignalGraph *graph=nullptr;
     QWidget *otherHead=nullptr;
     bool detailsOpen=false;
+#include "home.inc"
 #include "experience.inc"
 #include "draw_tools.inc"
 #include "manual.inc"
@@ -289,7 +292,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         root->setContentsMargins(0, 0, 0, 0);
         rebuild();
         if(pref.value("rememberWindow",true).toBool())restoreGeometry(pref.value("window").toByteArray());
-        go(simpleMode?0:qBound(0,pref.value("startPage",0).toInt(),6));
+        go(demo?0:(simpleMode?8:qBound(0,pref.value("startPage",8).toInt(),8)));
         engine.attach((void *)winId());
         qApp->installNativeEventFilter(this);
         qApp->installEventFilter(this);
@@ -388,7 +391,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         return b;
     }
     QCheckBox *settingsFold=nullptr;
-    bool loaded[8]={};
+    bool loaded[9]={};
     // Keep the live canvas, packet stream, all child pages and their focus intact.
     void foldSidebar(bool value) {
         fold=value;
@@ -411,6 +414,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         loaded[i]=true;
         QWidget *slot=stack->widget(i);
         switch(i) {
+        case 8:homePage();break;
         case 1:displayPage();break;
         case 2:catalogPage();break;
         case 3:historyPage();break;
@@ -429,13 +433,14 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         stack->insertWidget(i,w);
     }
     void rebuild() {
+        plan={};routeStrip=nullptr;homeName=nullptr;drawer=nullptr;
         const bool replacing=normal!=nullptr;
         if(focusMode)full(false);
         setUpdatesEnabled(false);
         prepared = false;
         applyExperience();
         branding::load(pref);
-        setWindowTitle(branding::title("PenLab 1.6.1 Beta"));
+        setWindowTitle(branding::title("PenLab 2.0.0 Beta"));
         ar = pref.value("ar", false).toBool();
         dark = pref.value("followOS",false).toBool()?qApp->palette().color(QPalette::Window).lightness()<128:pref.value("dark", false).toBool();
         fold = pref.value("fold", QGuiApplication::primaryScreen()->availableGeometry().width()<1080).toBool();
@@ -459,9 +464,9 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         normal->setLayoutDirection(ar ? Qt::RightToLeft : Qt::LeftToRight);
         normal->setObjectName("workArea");
         normal->setAttribute(Qt::WA_StyledBackground);
-        S sheet=theme();int fontPx=qBound(12,pref.value("fontPx",13).toInt(),16);
+        S sheet=theme();int fontPx=qBound(12,pref.value("fontPx",14).toInt(),16);
         int controls=pref.value("densityUI",0).toInt();
-        sheet.replace("font-size:13px;color:"+ink()+";}","font-size:"+n(fontPx)+"px;color:"+ink()+";}");
+        sheet.replace("font-size:14px;color:"+ink()+";}","font-size:"+n(fontPx)+"px;color:"+ink()+";}");
         if(controls==2)sheet+="QComboBox,QLineEdit,QSpinBox,QPushButton#nav,QPushButton#chosen{min-height:40px;} QPushButton{padding:0 14px;}";
         if(controls==1)sheet+="QComboBox,QLineEdit,QSpinBox{min-height:27px;} QPushButton{padding:0 6px;}";
         normal->setStyleSheet(sheet+"QWidget#workArea{background-color:"+bg()+";}");
@@ -499,22 +504,21 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         auto divide=[&]{panelCol->addSpacing(6);auto sep=new QFrame;sep->setObjectName("divider");panelCol->addWidget(sep);panelCol->addSpacing(6);};
         divide();
         S names[]={L("Test","الفحص"),L("Display test","اختبار الشاشة"),L("Catalog","الكتالوج"),
-                   L("History","السجل"),L("Device status","حالة الأجهزة"),L("Settings","الإعدادات"),L("USB check","فحص USB"),L("Diagnostics","التشخيص")};
-        if(simpleMode)names[2]=L("Photos","الصور");
-        for(int i=0;i<8;++i){
+                   L("History","السجل"),L("Device status","حالة الأجهزة"),L("Settings","الإعدادات"),L("USB check","فحص USB"),L("Diagnostics","التشخيص"),L("Home","الرئيسية")};
+
+        for(int i=0;i<9;++i){
             auto b=btn(fold?"":"  "+names[i],[this,i]{
-                if(simpleMode&&i==2)showPhotos(model());
-                else go(i);
+                go(i);
             },"nav");
-            b->setIcon(symbol(i==7?5:i==6?11:i+1,"#b4b5c3"));
+            b->setIcon(symbol(i==8?12:i==7?5:i==6?11:i+1,"#b4b5c3"));
             b->setIconSize({20,20});
             b->setToolTip(names[i]);b->setAccessibleName(names[i]);
             nav<<b;
         }
-        for(int i:{0,7,6,1,4})panelCol->addWidget(nav[i]);
+        for(int i:{8,0,7,6,1,4})panelCol->addWidget(nav[i]);
         if(!simpleMode)divide();
         for(int i:{2,3})panelCol->addWidget(nav[i]);
-        if(simpleMode)for(int i:{7,4,3})nav[i]->hide();
+        if(simpleMode)for(int i:{7,4})nav[i]->hide();
         panelCol->addStretch();
         panelCol->addWidget(nav[5]);panelCol->addWidget(foldButton);
         divide();foot=glitchLink(true);
@@ -554,7 +558,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         panelActions->insertWidget(0,interruptionAction);
         updateInterruptionAction();
         loaded[0]=true;
-        for(int i=1;i<8;++i)stack->addWidget(new QWidget);
+        for(int i=1;i<9;++i)stack->addWidget(new QWidget);
         prepared=true;
         fitPanels();
         populate(replacing);
@@ -579,7 +583,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             const S style=i==j?"chosen":"nav";
             if(b->objectName()==style)continue;
             b->setObjectName(style);
-            b->setIcon(symbol(j==7?5:j==6?11:j+1,i==j?"#c5cbff":"#b4b5c3"));
+            b->setIcon(symbol(j==8?12:j==7?5:j==6?11:j+1,i==j?"#c5cbff":"#b4b5c3"));
             b->style()->unpolish(b);
             b->style()->polish(b);
         }
@@ -598,6 +602,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         }
         if (i == 4)
             deviceInfo();
+        if(i==8)updateHome();
         if(i==7)populateDiagnostic();
         if(i==6)usbPage->sync();
         if(i==5&&syncPreferences)syncPreferences();
@@ -762,11 +767,13 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             canvas->s=&now();canvas->model=model();canvas->invalidate();
         }
         for(const auto &key:removedKeys)sessions.remove(key);
+        if(page==8)updateHome();
         if(page==7&&!restyle)populateDiagnostic();
         if(page==3 && !restyle && (lost || (interrupted && reviewStack->currentIndex()==0)))
             history();
     }
     void selectDevice(S key) {
+        if(key!=active&&plan.symptom>=0)cancelRoute();
         if(!key.isEmpty() && (!devices.contains(key)||deviceList->findData(key)<0))return;
         if(!key.isEmpty())awaitingChoice=false;
         if(deviceList->currentData().toString()!=key){
@@ -878,6 +885,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         detailsOpen=false;
     }
     void selectTask(int i) {
+        if(!keepRoute&&plan.symptom>=0)cancelRoute();
         previewIndex=-1;
         if(i<0 || i>=Count)return;
         now().probe.finish();
@@ -1064,6 +1072,16 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         updateCoach(a,m);
         if(trialRow)trialTick();
         if(simpleMode)simpleReadout(m);
+        if(!simpleMode&&stageHint){
+            const bool show=howTo->isChecked()&&!detailsOpen&&a.running&&height()>=670&&a.probe.trial.id<0;
+            stageHint->setVisible(show);
+            if(show){
+                auto msg=taskHint(a.task);
+                for(const auto &step:instructionsFor(a,m))if(!step.recorded){msg=step.text;break;}
+                if(stageHint->text()!=msg)stageHint->setText(msg);
+            }
+        }
+        refreshRoute();
         serial->setEnabled((!active.isEmpty()||a.model>=0) && !guarded());
         if(page==0 && a.task==Controls)syncPad();
         if(a.task==Controls || a.task==PenKeys)canvas->update();

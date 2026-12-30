@@ -2,56 +2,77 @@
 #include "visual_audit.cpp"
 int main(int argc,char **argv){
     QApplication app(argc,argv);app.setStyle("Fusion");demo=true;assets=QDir::currentPath()+"/assets";
+    installStudioFonts();
     for(bool rtl:{true,false}){
         QTemporaryDir dir;assert(dir.isValid());storeDir=dir.path();
         { QSettings options(path("preferences.ini"),QSettings::IniFormat);
           options.setValue("ar",rtl);options.setValue("dark",rtl);options.setValue("experience",0);
           options.setValue("fold",false); }
-        Lab lab;lab.rescan.stop();lab.resize(1366,810);lab.show();flush();
+        Lab l;l.rescan.stop();l.resize(1440,890);l.show();flush();
         auto folder=qEnvironmentVariable("LAB_SHOTS");
         auto shot=[&](QWidget *w,S name){
-            flush();
-            if(!folder.isEmpty())assert(w->grab().save(folder+"/gallery-"+name+(rtl?"-ar":"-en")+".png"));
+            flush();if(folder.isEmpty())return;
+            QEventLoop loop;QTimer::singleShot(name=="device"?1750:900,&loop,&QEventLoop::quit);loop.exec();
+            assert(w->grab().save(folder+"/unified-"+name+(rtl?"-ar":"-en")+".png"));
         };
-        assert(lab.nav[2]->isVisible()&&lab.simpleMode);
-        auto original=lab.now().model;
-        bool opened=false;
-        QTimer::singleShot(70,[&]{
-            auto w=qobject_cast<QDialog*>(QApplication::activeModalWidget());assert(w);
-            assert(w->findChild<QListWidget*>()->count()==370);opened=true;w->reject();
-        });
-        lab.nav[2]->click();assert(opened&&lab.now().model==original);
-        lab.useAdvanced->click();lab.go(2);flush();lab.search->setText("G960S+");flush();
-        assert(lab.gallery->currentItem()->data(Qt::UserRole).toInt()==0);
-        auto button=[&](QWidget *w,S text)->QPushButton*{
-            for(auto b:w->findChildren<QPushButton*>())if(b->text()==text)return b;
-            qFatal("button missing");
+        auto modal=[&](S name){
+            QTimer::singleShot(100,&l,[&,name]{
+                auto w=qobject_cast<QDialog*>(QApplication::activeModalWidget());assert(w);shot(w,name);w->accept();
+            });
         };
-        QTimer::singleShot(100,[&]{
-            auto w=qobject_cast<QDialog*>(QApplication::activeModalWidget());assert(w);
-            auto selector=w->findChild<QComboBox*>();assert(selector->count()==2);
-            auto v=static_cast<photos::View*>(w->findChild<QGraphicsView*>());
-            assert(v->sceneRect().width()==1024);shot(w,"device");
-            selector->setCurrentIndex(1);flush();assert(selector->currentText().contains("PH2"));
-            assert(qMax(v->sceneRect().width(),v->sceneRect().height())>=1000);
-            v->zoom(2);assert(v->magnification()==2);v->zoom(0);shot(w,"pen");
-            auto q=w->findChild<QLineEdit*>();q->setText("unmatched12345");flush();
-            assert(!v->isVisible()&&!selector->isVisible());
-            q->setText(rtl?"PD١٦٢٠":"PD1620");flush();assert(v->sceneRect().width()==1442);
-            button(w,L("Pens","الأقلام"))->click();flush();assert(w->findChild<QListWidget*>()->count()==105);
-            q->setText("Pro Pen Slim");flush();
-            assert(!selector->isVisible());button(w,L("Next photo","صورة تانية"))->click();flush();
-            w->resize(790,510);flush();assert(w->width()<=790&&w->height()<=510);
-            shot(w,"angle");w->reject();
-        });
-        button(&lab,L("Device & pen photos","صور الأجهزة والأقلام"))->click();
-        assert(lab.now().model==original&&!lab.now().running);
-        photos::Browser ambiguous(&lab,lab.cat.get(230));
-        assert(ambiguous.findChild<QComboBox*>()->count()==1);
-        photos::Browser firstPen(&lab,lab.cat.get(0),true);
-        assert(firstPen.findChild<QComboBox*>()->currentText().contains("PH2"));
-        photos::Browser custom(&lab,Model(),true);
-        assert(custom.findChild<QListWidget*>()->count()==105);
+        l.now().strokes.push_back({.1,.1,.5,true,false});
+        auto original=l.now().model;
+        l.nav[2]->click();flush();assert(l.page==2&&l.simpleMode&&!l.manageCatalog->isVisible());
+        assert(l.gallery->count()==486);
+        int forward=0,reverse=0;
+        for(int id=0;id<l.library.rows.size();++id){
+            const auto &e=l.library.rows.at(id);
+            for(const auto &a:e.links){
+                const auto &other=l.library.rows.at(a.target);
+                assert(e.pen!=other.pen);
+                bool found=false;
+                for(const auto &b:other.links)if(b.target==id&&b.note==a.note&&a.retailer==b.retailer)found=true;
+                assert(found);
+                if(e.pen)++reverse;else ++forward;
+            }
+        }
+        assert(forward==602&&reverse==602);
+        shot(&l,"all");
+        l.search->setText("G960S+");flush();
+        assert(l.gallery->count()==1&&l.profileId()==0&&l.details->toPlainText().contains("PH2"));
+        assert(l.picture->sceneRect().width()==1024);
+        l.details->anchorClicked(QUrl("match:370"));flush();assert(l.entryId()==370);
+        assert(l.details->toPlainText().contains("Artist Pro 16TP"));
+        assert(l.profileId()==-1&&!l.useProfile->isVisible());shot(&l,"pen");
+        l.chooseModel();assert(l.page==2&&l.now().model==original);
+        l.nextAngle->click();assert(l.angle==1);
+        l.picture->zoom(2);assert(l.picture->magnification()==2);
+        modal("zoom");l.expandPhoto->click();
+        l.returnLink->click();assert(l.profileId()==0&&l.search->text()=="G960S+");
+        l.search->setText("unmatched12345");flush();assert(!l.gallery->count()&&!l.picture->isVisible());
+        l.search->setText(rtl?"PD١٦٢٠":"PD1620");flush();assert(l.picture->sceneRect().width()==1442);
+        l.search->clear();l.scopeBtn[2]->click();assert(l.gallery->count()==105);
+        l.search->setText("PH02");assert(l.entryId()==370);l.compareAction->click();
+        l.search->setText("PH3");assert(l.entryId()==371);modal("compare");l.compareAction->click();assert(l.pinnedPen<0);
+        l.showPhotos(l.cat.get(230));assert(l.profileId()==230&&l.library.rows[l.entryId()].links.isEmpty());
+        l.showPhotos(l.cat.get(0),true);assert(l.entryId()==370);
+        assert(l.now().model==original&&l.now().strokes.size()==1);
+        l.useAdvanced->click();flush();assert(l.page==2&&!l.simpleMode);
+        l.showPhotos(l.cat.get(2));assert(l.profileId()==2);shot(&l,"device");
+        l.showPhotos(l.cat.get(109));assert(l.profileId()==109&&l.variants->count()==4);
+        l.variants->setCurrentIndex(0);assert(l.profileId()==7);
+        l.search->setText("PD1620");assert(l.profileId()<0&&!l.useProfile->isVisible());
+        l.showPhotos(l.cat.get(0));assert(l.profileId()==0&&l.useProfile->isVisible());
+        l.resize(1024,680);flush();shot(&l,"compact");
+        l.showPhotos(l.cat.get(0),true);shot(&l,"smallpen");
+        l.scopeBtn[0]->click();assert(l.gallery->count()==486);
+        l.foldSidebar(true);l.resize(850,590);flush();assert(l.width()==850&&l.height()==590);
+        assert(l.commitModel(0,Obj{{"deleted",true}}));
+        l.removed->setChecked(true);assert(l.gallery->count()==1&&l.profileId()==0&&!l.useProfile->isVisible());
+        assert(l.commitModel(0,Obj{{"deleted",false}}));
+        l.removed->setChecked(false);
+        assert(l.commitModel(238,Obj{{"name","Custom tablet"},{"code","LOCAL-XYZ"}}));
+        l.search->setText("LOCAL-XYZ");assert(l.gallery->count()==1&&l.profileId()==238&&l.library.rows[l.entryId()].links.isEmpty());
     }
-    qInfo()<<"Gallery, model links, pen details, alternate views, zoom and session isolation passed.";
+    qInfo()<<"PASS unified catalog, 602 links each way, zoom, pen comparison, session, variants, deletion, restore, custom device, RTL and LTR.";
 }

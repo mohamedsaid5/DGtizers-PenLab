@@ -1,33 +1,38 @@
-# PenLab
+# PenLab 2.0 Beta
 
-**Drawing tablet diagnostics** · Windows 10 and 11 x64 · C++17 and Qt 5 · [Developed by Glitch](https://github.com/mohamedsaid5)
+**Windows 10 / 11 x64** · [Developed by Glitch](https://github.com/mohamedsaid5) · [العربية](README-AR.md)
 
-[**دليل الاستخدام بالعربي**](README-AR.md) · [1.6.1 Beta release](https://github.com/mohamedsaid5/DGtizers-PenLab/releases/tag/v1.6.1) · [Build from source](packaging/BUILD.md)
+[Setup](https://github.com/mohamedsaid5/DGtizers-PenLab/releases/download/v2.0.0/PenLab-Setup-2.0.0-Beta.exe) · [Portable](https://github.com/mohamedsaid5/DGtizers-PenLab/releases/download/v2.0.0/PenLab-2.0.0-Beta.exe) · [Arabic gallery](https://github.com/mohamedsaid5/DGtizers-PenLab/releases/download/v2.0.0/PenLab-2.0-Gallery-AR.pdf) · [English gallery](https://github.com/mohamedsaid5/DGtizers-PenLab/releases/download/v2.0.0/PenLab-2.0-Gallery-EN.pdf) · [Sources](https://github.com/mohamedsaid5/DGtizers-PenLab/releases/download/v2.0.0/Sources.txt) · [Source code](https://github.com/mohamedsaid5/DGtizers-PenLab/archive/refs/tags/v2.0.0.zip)
 
-Check a pen, drawing tablet or pen display. **Simple** walks you through the essentials. **Advanced** adds live measurements, diagnostic exercises, the device catalog and report history. Switch modes from the sidebar.
+Close PenLab and choose one edition. Use Setup to update an installed copy. Both Beta executables are unsigned. Gallery screenshots use simulated devices and sample data.
 
-![Simple mode with a connected drawing tablet and a guided first test](docs/screens/simple.png)
+![Home with a simulated tablet](docs/screens/home-en.png)
 
-*Screenshots show the Qt application with simulated devices and sample inputs.*
+## Start here
 
-## Download one edition
+- Choose **Test device** or **Choose a symptom**. Symptom routes show the relevant tests before switching to Advanced when required. Skipped checks stay incomplete. Use **Tests** to collapse the list and **Metrics** for details.
+- Open **Find a pen → Identify pen** and select known features. Missing information is separated from matching features. Always check the precise device revision.
+- Star any model, revisit the last 12 searches or clear the list locally. Select a device, press **Compare**, select another device and choose **Compare now**.
+- Enter a ticket, complaint and action under **Diagnostics → Service** before saving. The customer report can include a reference photo and a recommendation. Review both before sharing. Technician notes and private repair photos remain on the technical report.
 
-| Windows x64 | When to use it |
-| --- | --- |
-| [**Setup** · 1.6.1 Beta](https://github.com/mohamedsaid5/DGtizers-PenLab/releases/download/v1.6.1/PenLab-Setup-1.6.1-Beta.exe) | Install or update PenLab for your Windows account. Existing Beta preferences and reports stay in place. |
-| [**Portable** · 1.6.1 Beta](https://github.com/mohamedsaid5/DGtizers-PenLab/releases/download/v1.6.1/PenLab-1.6.1-Beta.exe) | Run without installation. Settings and history are still saved locally. |
+![Pen finder](docs/screens/finder-en.png)
 
-Close PenLab before updating or switching editions. Both downloads are unsigned Beta builds. See the [release checks and test scope](tests/QA-1.6.1.md). Neither package installs drivers or removes services from earlier editions. If Windows Security reports an active threat, leave the affected item blocked and have the workstation checked before using it.
+## Offline catalog updates
 
-## Device and pen photos
+In Advanced, use **Catalog → Manage → Update from Match folder** and select an extracted PenLab Match project or its web folder. It needs catalog.json, guide.json and images. Check the counts before importing. Data is staged in a new local directory before switching. Use **Use bundled catalog** to revert. This is a manual import. It never writes to the mobile application or changes diagnostic profile mappings.
 
-In Simple mode, open **Photos**. In Advanced mode, select a **Catalog** entry and open **Device & pen photos**. You can also click a tablet image in **Device status** or use **Pen photos** during the pen switch test.
+[Data and test notes](tests/QA-2.0.md) · [Build instructions](packaging/BUILD.md)
 
-1. Search for a model, such as `G960S+`. Use the menu above the photo to select `PH2` and read the identification notes.
-2. For a loose pen, choose **Pens**, search for its code and look for **Next photo**. Try `Pro Pen Slim` to see grip and button differences.
-3. Use the mouse wheel or the zoom buttons, drag to pan, then select **Fit** to reset.
+## Unified catalog
 
-The offline gallery includes photos of all 105 pens and 366 of 370 device entries. The diagnostic catalog retains 238 entries, 192 with updated photos. Gallery entries do not add USB detection or testing support. Check the exact revision before choosing a replacement pen.
+Open **Catalog** in either mode, even with no hardware connected.
+
+1. Search for a tablet, pen, model or USB ID. Try `G960S+`, follow **XPPen PH2** under compatible pens and select a device on the pen card. Use **Back** to restore your search.
+2. Select **Pens** to narrow a search. Double-click a card or use **Enlarge**, then zoom with the wheel, pan by dragging and select **Next photo** when available.
+3. Choose **Compare pens**, select the second pen and click the comparison button. Try `PH2` and `PH3`. Check the precise revision and any retailer warning before ordering.
+4. In Advanced, select the edition if needed and choose **Use for test** to change the active profile. Use **Manage** to add, edit, remove or restore profiles. Browsing alone leaves the current selection intact.
+
+The local Match snapshot has 370 tablet entries, 105 pens, and 602 bidirectional pairings. All pens and 366 tablet entries have photos. The diagnostic layer has 238 profiles including 227 mapped to Match and 11 standalone entries for controllers or unresolved revisions. Reference-only records cannot be applied as test profiles.
 
 ![PH2 pen photo for Star G960S Plus](docs/screens/gallery-pen-en.png)
 
@@ -113,7 +118,7 @@ For **Edge response**, touch the four physical edges. The counter is independent
 
 ## Project resources
 
-[Detailed reference](docs/REFERENCE.md) · [Device discovery](SENSOR.md) · [Source ZIP](https://github.com/mohamedsaid5/DGtizers-PenLab/archive/refs/tags/v1.6.1.zip) · [Resource provenance](tools/RECOVERY.md)
+[Detailed reference](docs/REFERENCE.md) · [Device discovery](SENSOR.md) · [Preview checks](tests/QA-2.0.md) · [Resource provenance](tools/RECOVERY.md)
 
 Prepare Qt and the Debian 13 toolchain using the [Windows packaging guide](packaging/BUILD.md), then run these commands from the source root.
 

@@ -7,7 +7,8 @@ void redrawTools(){
     if(simpleMode){sketchTools->hide();rail->hide();canvas->zoom=1.;return;}
     bool drawing=now().task==Draw&&now().running;
     sketchTools->setVisible(drawing&&pref.value("drawToolbar",true).toBool()&&height()>=660);
-    rail->setVisible(!drawing||!expandDraw||sketchTools->isHidden());
+    rail->setVisible(!expandDraw);
+    if(drawer)drawer->setChecked(!expandDraw);
     if(!drawing)canvas->zoom=1.;
     zoomValue->setText(n(qRound(canvas->zoom*100))+"%");
 }
@@ -33,7 +34,6 @@ void initSketch(){
     auto compact=[&](S caption,S desc,std::function<void()> f){
         auto b=btn(caption,f);b->setToolTip(desc);b->setAccessibleName(desc);b->setFixedSize(35,30);b->setStyleSheet("font-size:16px;padding:0;");r->addWidget(b);return b;
     };
-    compact("",L("Show or hide tests","إظهار وإخفاء الاختبارات"),[this]{expandDraw=!expandDraw;redrawTools();})->setIcon(symbol(3,teal()));
     compact("↶",L("Undo stroke","تراجع عن الخط"),[this]{undoDraw(false);});
     compact("↷",L("Redo stroke","إعادة الخط"),[this]{undoDraw(true);});
     r->addStretch();

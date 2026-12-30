@@ -113,7 +113,7 @@ Obj snapshotFor(const S &key) {
           {"serialSource", !a.serial.isEmpty() ? "Manual" : d.serial.empty() ? "" : !d.hidSerial.empty() ? "HID?" : "USB?"},
           {"serialConflict", !d.hidSerial.empty() && !d.usbSerial.empty() && d.hidSerial!=d.usbSerial},
           {"verified", false},
-          {"model", m.id < 0 ? str(d.name) : m.name},
+          {"referenceId",m.id},{"model", m.id < 0 ? str(d.name) : m.name},
           {"usb", str(d.vidpid)},
           {"driver", str(d.driver)},{"driverProvider",str(d.driverProvider)},{"driverVersion",str(d.driverVersion)},
           {"driverDate",str(d.driverDate)},{"driverService",str(d.driverService)},
@@ -285,7 +285,8 @@ S stepSummary(Obj o, bool print) const {
         }
         auto shade=step["review"].toBool()?(print?"#85480F":alert()):
                      step["complete"].toBool()?(print?"#087956":successInk()):(print?"#536875":muted());
-        rows+="<tr><td width='63%'>"+escape(taskName(i))+"</td><td style='color:"+shade+"'>"+stepDescription(step)+"</td></tr>";
+        const S mark=step["review"].toBool()?"!":step["complete"].toBool()?"✓":"–";
+        rows+="<tr><td width='63%'><b style='color:"+S(shade)+"'>"+mark+"</b> &nbsp; "+escape(taskName(i))+"</td><td style='color:"+shade+"'>"+stepDescription(step)+"</td></tr>";
     }
     if(!total)return {};
     S summary="<h3>"+L("Steps recorded","خطوات مسجّلة")+" &nbsp; "+measurement(n(done)+" / "+n(total))+"</h3>";

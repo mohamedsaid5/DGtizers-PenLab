@@ -24,7 +24,7 @@ void applyExperience(){
     if(!simpleMode||prior!=simpleMode){simpleReview=false;summaryOwner.clear();}
     if(simpleMode!=prior && wt){wintab.close();wt=false;now().running=false;now().endStroke();}
     if(!simpleMode)return;
-    if(page!=0&&page!=1&&page!=5&&page!=6)page=0;
+    if(page!=0&&page!=1&&page!=2&&page!=3&&page!=8&&page!=5&&page!=6)page=0;
     if(settingsSection!=0&&prior!=simpleMode)settingsSection=0;
     detailsOpen=false;previewIndex=-1;
     for(auto &s:sessions){
@@ -54,7 +54,7 @@ void makeModeSwitch(QVBoxLayout *box){
         b->setCheckable(true);b->setChecked((i==0)==simpleMode);group->addButton(b);
         b->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);b->setFixedHeight(29);
         b->setStyleSheet("QPushButton{background:transparent;color:#c2c6db;border:0;padding:0 1px;font-size:12px;border-radius:6px;}"
-            "QPushButton:hover{background:#353947;color:white}QPushButton:checked{background:#565fc3;color:white;font-weight:600}");
+            "QPushButton:hover{background:#353947;color:white}QPushButton:checked{background:#216c73;color:white;font-weight:600}");
         line->addWidget(b,1);
         if(i)useAdvanced=b;else useSimple=b;
     }
@@ -123,7 +123,8 @@ void simpleWidgets(QLabel *heading,QPushButton *choose,QPushButton *infoButton){
     auto sideCol=static_cast<QVBoxLayout*>(serial->parentWidget()->layout());
     simpleHint=label("",14,ink(),500);simpleHint->setWordWrap(true);fix(simpleHint);
     simpleHint->setObjectName("simpleInstruction");
-    sideCol->insertWidget(sideCol->indexOf(coachVisual),simpleHint);
+    drawingCol->insertWidget(drawingCol->indexOf(canvas),simpleHint);
+    simpleHint->setStyleSheet("font-size:15px;font-weight:600;padding:6px 10px;background:"+wash()+";color:"+ink()+";border-radius:8px;");
     panelScroll->widget()->setMinimumHeight(0);
     gridTools[3]->setText(L("Summary","الملخّص"));
     gridTools[3]->setProperty("caption",gridTools[3]->text());
@@ -172,7 +173,7 @@ void simpleReadout(const Model &m){
     simpleHeading->setText(simpleReview?L("Your results","نتيجة الفحص"):L("Check your tablet","افحص جهازك"));
     if(simpleReview){
         summaryTitle->setText(L("Checks recorded   ","الاختبارات المسجّلة   ")+fraction(done,total));
-        summaryDetails->setText(savedClock.isValid()&&!a.dirty?L("Saved. Open History in Advanced mode to read the report.","اتحفظ التقرير. افتح السجل في الوضع المتقدم لمراجعته."):
+        summaryDetails->setText(savedClock.isValid()&&!a.dirty?L("Saved. Open History to read the report.","اتحفظ التقرير. افتح السجل لمراجعته."):
           L("Choose Check to repeat any step. Missing readings alone do not prove a fault.",
             "تقدر تعيد أي اختبار من هنا. غياب القراءة لوحده ما يثبتش وجود عطل."));
         return;
@@ -181,6 +182,7 @@ void simpleReadout(const Model &m){
     vendorQuick->hide();checkLayout->hide();helpDriver->hide();tracePen->hide();tryPen->hide();
     gridTools[1]->hide();gridTools[2]->hide();gridTools[3]->setVisible(!a.id.isEmpty());
     if(!a.running)gridTools[4]->hide();
+    simpleHint->setVisible(live&&!simpleReview);
     if(!live){
         subtitle->setText(L("Getting started","البداية"));guideWidget->setVisible(!lastInterrupted.isEmpty()||!pendingReports.isEmpty());
         return;

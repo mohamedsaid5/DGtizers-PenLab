@@ -32,6 +32,7 @@ void makeAdvanced(QVBoxLayout *column){
 // Exercise selection owns the identity shown by the page. The regular task
 // supplies its input route, never a transient page or a persisted preference.
 void launchExercise(int id,bool startNow=true){
+    if(!keepRoute&&plan.symptom>=0)cancelRoute();
     if(!devices.contains(active)||!exerciseAvailable(id,model()))return;
     // QProgressBar::setValue can repaint sibling widgets synchronously. Keep
     // the old frame intact until the entire exercise has been bound.

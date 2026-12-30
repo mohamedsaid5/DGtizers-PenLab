@@ -48,7 +48,7 @@ void optionsPage(){
         if(simpleMode&&book->count()==1&&key=="startPage"){line->hide();lineHost->hide();}
         auto copy=new QVBoxLayout;copy->setSpacing(3);copy->setContentsMargins(0,6,8,6);
         auto caption=label(title,14,ink(),600);caption->setWordWrap(true);copy->addWidget(caption);
-        auto desc=label(hint,12,muted());desc->setWordWrap(true);copy->addWidget(desc);
+        auto desc=label(hint,13,muted());desc->setWordWrap(true);copy->addWidget(desc);
         lineBox->addLayout(copy,1);lineBox->addWidget(field);
     };
     auto toggle=[&](S key,S title,S hint,bool initial=false){
@@ -92,7 +92,7 @@ void optionsPage(){
     settingsFold=toggle("fold",L("Compact sidebar","طيّ القائمة الجانبية"),L("Keep icons visible and hide navigation labels.","اعرض الأيقونات بس عشان توسّع مساحة الرسم."));
     toggle("rememberWindow",L("Restore window","استرجاع النافذة"),L("Remember size and position on exit.","احفظ حجم ومكان النافذة عند الخروج."),true);
     pick("startPage",L("Start page","صفحة البداية"),L("Opens the next time you launch PenLab.","بتظهر المرة الجاية لما تفتح البرنامج."),
-         {L("Tablet test","فحص الرسم"),L("Display","الشاشة"),L("Catalog","الكتالوج"),L("History","السجل"),L("Device status","حالة الأجهزة"),L("Settings","الإعدادات"),L("USB check","فحص USB")});
+         {L("Tablet test","فحص الرسم"),L("Display","الشاشة"),L("Catalog","الكتالوج"),L("History","السجل"),L("Device status","حالة الأجهزة"),L("Settings","الإعدادات"),L("USB check","فحص USB"),L("Diagnostics","التشخيص"),L("Home","الرئيسية")},8);
     add(1,L("Pen & drawing","القلم والرسم"),L("Set up the canvas and the coverage grid.","اختار شكل لوحة الرسم ودقة فحص التغطية."));
     auto size=new Stepper;size->setRange(1,36);size->setSuffix(" px");size->setFixedWidth(144);
     edit("brush",L("Maximum brush width","أقصى سُمك للخط"),L("Changes the stroke width without changing pressure data.","بيغيّر سُمك الخط مع الحفاظ على قراءة الضغط الأصلية."),size,6);
@@ -155,7 +155,7 @@ void optionsPage(){
     step("eraserSize",L("Eraser diameter","قطر الاستيكة"),L("Width used when the eraser is active.","مساحة المسح باستخدام الاستيكة."),4,96,30," px");
     toggle("pointerRing",L("Tip indicator","مؤشر السن"),L("Show the application ring on the canvas.","عرض دايرة السن أثناء الرسم."),true);
     toggle("drawToolbar",L("Extra tools","شريط الأدوات"),L("Undo, redo, zoom and save PNG in free drawing.","تراجع وإعادة وتكبير وحفظ PNG في الرسم الحر."),true);
-    toggle("autoExpand",L("Extra drawing room","توسيع مساحة الرسم"),L("Hide the test list while drawing. Restore it with the list button.","إخفاء قائمة الفحوص في الرسم الحر وإرجاعها بزر القائمة."));
+    toggle("autoExpand",L("Extra drawing room","توسيع مساحة الرسم"),L("Start with the test list collapsed. Use Tests to reopen it.","ابدأ والقائمة مطوية وافتحها بزر الاختبارات."));
     add(3,L("Live strip","شريط القراءات"),L("Arrange the four live indicators. Click the bar to freeze its display.","رتّب القراءات الأربعة. اضغط على الشريط لتثبيت الأرقام مؤقتًا."));
     QStringList readings={L("Peak","القمة"),L("Rate","المعدل"),L("Samples","العينات"),L("Gaps","الفجوات"),L("Minimum","الأدنى"),L("Mean","المتوسط"),L("Current","الحالي"),L("Delta","التغيّر"),L("Hidden","مخفي")};
     for(int j=0;j<4;++j)pick("indicator"+n(j),L("Indicator ","المؤشر ")+n(j+1),L("Select a measurement or hide this slot.","اختار قراءة أو اخفي المؤشر."),readings,j);
@@ -165,18 +165,19 @@ void optionsPage(){
     toggle("qr",L("QR code","رمز QR"),L("Encode numeric report IDs only.","الرمز بيحتوي على رقم الفحص بس."),true);
     toggle("includeFindings",L("Findings","التشخيص"),L("Include evidence and recommended checks.","اعرض أسباب الاشتباه والفحص المقترح."),true);
     toggle("reportHeat",L("Heatmap","الخريطة الحرارية"),L("Show observed surface and window maps separately.","عرض بيانات السطح والنافذة بشكل منفصل."),true);
+    toggle("reportModelPhoto",L("Reference photo","صورة الجهاز"),L("Show the catalog image on service reports.","اعرض صورة الموديل المرجعية في تقرير الصيانة."),true);
     toggle("reportPhotos",L("Service photos","صور الصيانة"),L("Show photos before and after service.","عرض صور قبل وبعد الصيانة."),true);
     toggle("reportCharts",L("Charts and drawings","الرسومات والمنحنيات"),L("Show saved drawing and pressure plots.","إظهار الرسمة ومنحنى الضغط."),true);
     add(6,L("Workspace","مساحة العمل"),L("Personalize controls, notifications and local recovery.","تخصيص العرض والتنبيهات واستعادة الفحص محليًا."));
     pick("densityUI",L("Control size","حجم عناصر التحكم"),L("Compact, standard or larger controls for touch.","واجهات مدمجة أو عادية أو أكبر لسهولة اللمس."),{L("Standard","عادي"),L("Compact","مدمج"),L("Touch","لمس")});
-    step("fontPx",L("Control text","خط عناصر التحكم"),L("Base text size for controls and menus.","حجم النص الأساسي للقوائم وعناصر التحكم."),12,16,13," px");
+    step("fontPx",L("Control text","خط عناصر التحكم"),L("Base text size for controls and menus.","حجم النص الأساسي للقوائم وعناصر التحكم."),12,16,14," px");
     step("panelWidth",L("Readings panel","عرض لوحة القياسات"),L("Used on large screens. Drag the panel edge to resize.","للشاشات الكبيرة. اسحب طرف اللوحة لتغيير العرض."),215,360,265," px");
     toggle("followOS",L("Use system colors","اتّباع ألوان النظام"),L("Choose the theme from the system palette at launch.","اختيار الثيم من ألوان النظام عند التشغيل."));
     toggle("soundEvents",L("Connection sound","صوت الاتصال"),L("Play a system sound on plug and unplug.","صوت النظام عند التوصيل والفصل."));
     toggle("autoRecovery",L("Recovery drafts","مسودات الاسترجاع"),L("Keep a local checkpoint for unsaved sessions.","حفظ مسودة محلية للفحص غير المحفوظ."),true);
     step("recoverySeconds",L("Autosave interval","تكرار الحفظ"),L("Time between recovery checkpoints.","الوقت بين مسودات الاسترجاع."),15,600,60," s");
     toggle("backupReports",L("Report backups","نسخ احتياطي للتقارير"),L("Save an additional local copy for each numeric report ID.","حفظ نسخة محلية إضافية لكل تقرير برقم فحص."),true);
-    add(4,L("About PenLab","عن البرنامج"),"PenLab 1.6.1 Beta   •   Windows x64");
+    add(4,L("About PenLab","عن البرنامج"),"PenLab 2.0.0 Beta   •   Windows x64");
     if(!branding::company.isEmpty()){
         auto organization=label(branding::company,16,teal(),600);
         organization->setObjectName("aboutCompany");organization->setWordWrap(true);fix(organization);

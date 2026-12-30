@@ -30,20 +30,7 @@ void testsPage() {
     auto scanButton=iconBtn(8,L("Rescan","إعادة البحث"),[this]{scan();});
     auto infoButton=btn("",[this]{go(4);});
     auto choose=btn("",[this]{
-        ensurePage(2);
-        search->clear();
-        removed->setChecked(false);
-        go(2);
-        if(now().model>=0) {
-            for(int i=0;i<gallery->count();i++) {
-                auto item=gallery->item(i);
-                if(item->data(Qt::UserRole).toInt()==now().model){
-                    gallery->setCurrentItem(item);
-                    gallery->scrollToItem(item);
-                    break;
-                }
-            }
-        }
+        showPhotos(model());
     });
     tasks=new QListWidget;
     tasks->setUniformItemSizes(true);
@@ -190,6 +177,16 @@ void testsPage() {
     themeButton->setAccessibleName(themeButton->text());
     themeButton->setText("");themeButton->setFixedWidth(39);themeButton->setStyleSheet("padding:0;");
     simpleWidgets(qobject_cast<QLabel*>(heading),choose,infoButton);
+    if(!simpleMode){
+        stageHint=label("",14,ink(),500);fix(stageHint);stageHint->setWordWrap(true);
+        stageHint->setStyleSheet("font-size:14px;padding:5px 9px;background:"+wash()+";color:"+ink()+";border-radius:7px;");
+        drawingCol->insertWidget(drawingCol->indexOf(canvas),stageHint);
+    }else stageHint=nullptr;
+    routeWidgets();
+    drawer=btn(L("Tests","الاختبارات"),[this]{expandDraw=!expandDraw;redrawTools();fitPanels();});
+    drawer->setVisible(!simpleMode);drawer->setCheckable(true);drawer->setChecked(true);
+    static_cast<QHBoxLayout*>(selector->layout())->insertWidget(1,drawer);
+    drawer->setMinimumWidth(1);
     if(!sessions.contains(active))now().task=tasks->currentRow();
     fillTasks();
 }
@@ -217,7 +214,7 @@ void fitPanels() {
     int h=qBound(29,(height()-225)/rows,extra?38:43);
     if(tasks->item(0)->sizeHint().height()!=h)
         for(int i=0;i<Count;++i) tasks->item(i)->setSizeHint({110,h});
-    int mid=usable-(simpleMode?0:panelW)-(usable>=940?265:usable>=800?226:198)-85;
+    int mid=usable-(simpleMode||rail->isHidden()?0:panelW)-(usable>=940?265:usable>=800?226:198)-85;
     bool compact=mid<465;
     for (int i=0;i<4;i++) {
         auto b=gridTools[i];
@@ -229,7 +226,7 @@ void fitPanels() {
     body->setContentsMargins(pad,14,pad,12);
     body->setSpacing(height()<680?7:12);
     if(grip)grip->setVisible(!simpleMode&&usable>=980);
-    panelScroll->setFixedWidth(simpleMode?qBound(206,usable/4,288):usable>=980?qBound(215,pref.value("panelWidth",265).toInt(),360):usable>=940?265:usable>=800?226:198);
+    panelScroll->setFixedWidth(simpleMode?qBound(202,usable/4,285):usable>=980?qBound(215,pref.value("panelWidth",265).toInt(),360):usable>=940?265:usable>=800?226:198);
     redrawTools();
     fitReadout(now().task);
 }

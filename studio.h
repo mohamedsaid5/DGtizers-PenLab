@@ -15,9 +15,9 @@ static void installStudioFonts(){
 }
 static S studioTheme(){
     S qss=QStringLiteral(R"QSS(
-QWidget{font-family:"Inter","Noto Sans Arabic","Segoe UI";font-size:13px;color:@ink;}
+QWidget{font-family:"Inter","Noto Sans Arabic","Segoe UI";font-size:14px;color:@ink;}
 QDialog,QMessageBox{background:@bg;}
-QFrame#side{background:#191a20;border:none}
+QFrame#side{background:#151d26;border:none}
 QFrame#card{background:@card;border:1px solid @edge;border-radius:12px}
 QFrame#selector{background:transparent;border:none}
 QFrame#divider{background:#32333c;max-height:1px;min-height:1px;border:0}
@@ -26,20 +26,20 @@ QPushButton:hover{background:@hover;border-color:@dim}
 QPushButton:pressed,QPushButton:checked{background:@wash;color:@accent;border-color:@accent}
 QPushButton:disabled{color:@dim;background:@soft;border-color:@edge}
 QPushButton:focus,QLineEdit:focus,QPlainTextEdit:focus,QTextEdit:focus,QSpinBox:focus{border-color:@accent}
-QPushButton#primary{min-height:38px;background:#545fc2;border:1px solid #545fc2;color:white;font-weight:600;padding:0 20px}
-QPushButton#primary:hover{background:#4953b2}
-QPushButton#primary:pressed{background:#3d4599}
+QPushButton#primary{min-height:38px;background:#216c73;border:1px solid #216c73;color:white;font-weight:600;padding:0 20px}
+QPushButton#primary:hover{background:#185e63}
+QPushButton#primary:pressed{background:#134d51}
 QPushButton#primary:disabled{background:@edge;border-color:@edge;color:@muted}
-QPushButton#nav,QPushButton#chosen{border:none;background:transparent;min-height:38px;border-radius:7px;text-align:@align;color:#d4d4de;padding:0 10px;font-size:13px}
+QPushButton#nav,QPushButton#chosen{border:none;background:transparent;min-height:36px;border-radius:8px;text-align:@align;color:#d4d4de;padding:0 10px;font-size:13px}
 QPushButton#nav:hover,QPushButton#nav:focus{background:#292a33;color:white}
-QPushButton#chosen{background:#35364e;color:#f4f3ff;font-weight:600}
+QPushButton#chosen{background:#1f4145;color:#e0fbf6;font-weight:600}
 QPushButton#chosen:focus{background:#404364}
 QPushButton#scope{padding:0 3px;font-size:12px;font-weight:600;border:1px solid transparent;border-radius:6px;background:transparent;color:@muted}
 QPushButton#scope:hover{background:@hover;color:@ink}
 QPushButton#scope:checked,QPushButton#accept:checked{background:@wash;color:@accent}
 QPushButton#dispute:checked{border-color:@warn;color:@warn}
 QPushButton#dispute,QPushButton#accept{font-size:12px;padding:0 4px}
-QLineEdit,QComboBox,QSpinBox,QTextBrowser,QPlainTextEdit,QTextEdit{background:@card;selection-background-color:#545fc2;selection-color:white;border:1px solid @stroke;border-radius:7px;padding:0 10px;min-height:32px}
+QLineEdit,QComboBox,QSpinBox,QTextBrowser,QPlainTextEdit,QTextEdit{background:@card;selection-background-color:#216c73;selection-color:white;border:1px solid @stroke;border-radius:7px;padding:0 10px;min-height:32px}
 QLineEdit:hover{border-color:@dim}
 QLineEdit:disabled{background:@soft;color:@muted}
 QTextBrowser,QTextEdit,QPlainTextEdit{padding:10px}

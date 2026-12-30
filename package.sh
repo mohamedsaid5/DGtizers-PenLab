@@ -37,14 +37,14 @@ for rel in reversed(dirs):
 PY
 for mode in setup portable; do
     extra=()
-    name=PenLab-Setup-1.6.1-Beta.exe
+    name=PenLab-Setup-2.0.0-Beta.exe
     if [[ "$mode" == portable ]]; then
         extra=(-DPORTABLE)
-        name=PenLab-1.6.1-Beta.exe
+        name=PenLab-2.0.0-Beta.exe
     fi
     makensis -NOCD -V2 "-DSTAGE=$stage" "-DMANIFEST=$work/delete.nsh" "-DOUTPUT=$work/$name" "${extra[@]}" packaging/penlab.nsi
 done
-for name in PenLab-Setup-1.6.1-Beta.exe PenLab-1.6.1-Beta.exe; do
+for name in PenLab-Setup-2.0.0-Beta.exe PenLab-2.0.0-Beta.exe; do
     cp "$work/$name" "$out/"
     sha256sum "$out/$name"
 done

@@ -195,17 +195,7 @@ void openDriverPage(const S &url) {
         info(normal,L("Link copied. Open it in a browser. ","تم نسخ الرابط. افتحه في المتصفح. ")+url);
     }
 }
-void showPhotos(const Model &m,bool pen=false){
-    photos::Browser browser(this,m,pen);
-    browser.exec();
-}
-void displayDetails() {
-    auto it = gallery->currentItem();
-    if (!it) {
-        details->setPlainText(L("No matching models. Try another name or USB ID.","مفيش موديل مطابق. جرّب اسم أو معرّف USB تاني."));
-        return;
-    }
-    auto m = cat.get(it->data(Qt::UserRole).toInt());
+S profileSpecs(const Model &m){
     S s = "<b>" + escape(m.name) + "</b>   ·   " + escape(m.code) + "   " + escape(m.usb) + "<br>" +
           L("Model levels  ", "مستويات الموديل  ") + m.levels() + "    ·    " + n(m.keys) + L(" keys", " أزرار") +
           "    ·    " + n(m.dials) + L(" dials", " بكرات") + "   " + escape(m.spec["detail"].toString());
@@ -223,134 +213,336 @@ void displayDetails() {
              L("Specification source", "مصدر المواصفات") + "</a>";
     if (!m.spec["note"].toString().isEmpty())
         s += "<br>" + escape(m.spec["note"].toString());
-    details->setHtml("<div dir='"+S(ar?"rtl":"ltr")+"'>"+s+"</div>");
+    return s;
 }
-void catalogPage() {
-    auto w = new QWidget;
-    stack->addWidget(w);
-    auto v = col(w, 0);
-    auto r = row(v);
-    search = new QLineEdit;
-    search->setPlaceholderText(L("Search by name, model or USB ID", "بحث بالاسم أو الموديل أو معرّف USB"));
-    search->setClearButtonEnabled(true);
-    r->addWidget(search, 1);
-    removed = new Toggle(L("Deleted models", "الموديلات المحذوفة"));
-    r->addWidget(removed);
-    auto pictures=btn(L("Device & pen photos","صور الأجهزة والأقلام"),[this]{
-        auto item=gallery->currentItem();
-        showPhotos(item?cat.get(item->data(Qt::UserRole).toInt()):Model());
-    });
-    pictures->setProperty("photoLibrary",true);
-    r->addWidget(pictures);
-    r->addWidget(btn(L("Compatibility","دعم الموديل"),[this]{
-        catalogSupport=gallery->currentItem()?gallery->currentItem()->data(Qt::UserRole).toInt():-1;
-        openDiagnostics(4);
+#include "finder.inc"
+photos::Index library;
+int scope=0,angle=0,pinnedPen=-1,pinnedProfile=-1;
+QVector<S> photosShown;
+QPushButton *scopeBtn[3],*returnLink,*nextAngle,*useProfile,*supportProfile,*expandPhoto,*compareAction,*manageCatalog;
+QComboBox *variants;
+QLabel *productName,*productType,*matches,*cue,*pairHeading;
+photos::View *picture;
+QAction *editAction,*deleteAction,*addAction;
+struct Location {int scope,id,profile;S text;};
+QVector<Location> trail;
+int entryId()const{
+    return gallery->currentItem()?gallery->currentItem()->data(Qt::UserRole+3).toInt():-1;
+}
+int profileId()const{
+    return gallery->currentItem()?gallery->currentItem()->data(Qt::UserRole).toInt():-1;
+}
+void showPhotos(const Model &m,bool pen=false){
+    ensurePage(2);starredOnly=false;
+    const int id=library.byProfile.value(m.id,-1);
+    pinnedPen=-1;
+    int target=id;
+    if(pen)target=id>=0&&library.rows[id].links.size()==1?library.rows[id].links.first().target:-1;
+    trail.clear();
+    go(2);
+    if(pen&&id>=0&&library.rows[id].links.size()>1)browse({1,id,m.id,{}});
+    else browse({pen?2:1,target,pen?-1:m.id,{}});
+}
+void browse(Location loc){
+    if(recentDelay)recentDelay->stop();
+    QSignalBlocker q(search),r(removed);
+    scope=loc.scope;
+    search->setText(loc.text);removed->setChecked(false);
+    filter(loc.id,loc.profile);
+}
+void followPair(int id){
+    int from=entryId();
+    if(from<0||id<0||id>=library.rows.size())return;
+    for(auto pair:library.rows[from].links)if(pair.target==id){
+        if(trail.size()>=32)trail.removeFirst();
+        pinnedPen=-1;starredOnly=false;
+        trail.append({scope,from,profileId(),search->text()});
+        browse({library.rows[id].pen?2:1,id,-1,{}});
+        return;
+    }
+}
+void zoomCatalog(){
+    if(photosShown.isEmpty())return;
+    QDialog dlg(this);
+    dlg.setWindowTitle(productName->text());dlg.setStyleSheet(theme());
+    dlg.resize(width()-40,height()-55);
+    auto box=col(&dlg,14);auto line=row(box);
+    auto title=label(productName->text(),17,ink(),600);fix(title);line->addWidget(title,1);
+    auto view=new photos::View;
+    int i=angle;
+    if(photosShown.size()>1)line->addWidget(btn(L("Next photo","الصورة التالية"),[&]{
+        i=(i+1)%photosShown.size();view->showPhoto(photosShown[i]);
     }));
-    r->addWidget(btn(L("Back to test", "رجوع للفحص"), [this] { go(0); }));
-    gallery = new QListWidget;
-    gallery->setViewMode(QListView::IconMode);
-    gallery->setResizeMode(QListView::Adjust);
-    gallery->setMovement(QListView::Static);
+    line->addWidget(btn("−",[=]{view->zoom(.8);}));
+    line->addWidget(btn(L("Fit","ملاءمة"),[=]{view->zoom(0);}));
+    line->addWidget(btn("+",[=]{view->zoom(1.25);}));
+    line->addWidget(btn(L("Close","إغلاق"),[&]{dlg.accept();}));
+    box->addWidget(view,1);view->showPhoto(photosShown[i]);dlg.exec();
+}
+void compareProducts(){
+    int id=entryId();
+    if(id<0||removed->isChecked())return;
+    const bool pens=library.rows[id].pen;
+    if(pinnedPen<0||pinnedPen==id){
+        pinnedPen=pinnedPen==id?-1:id;pinnedProfile=profileId();
+        if(pinnedPen>=0){
+            starredOnly=false;trail.clear();browse({pens?2:1,id,profileId(),{}});
+            search->setFocus();
+        }else filter();
+        return;
+    }
+    QDialog dlg(this);dlg.setStyleSheet(theme());dlg.setObjectName("comparison");dlg.setWindowTitle(pens?L("Compare pens","مقارنة قلمين"):L("Compare devices","مقارنة جهازين"));
+    dlg.resize(width()-70,height()-75);
+    auto box=col(&dlg,16);auto head=row(box);
+    head->addWidget(label(dlg.windowTitle(),19,ink(),600),1);
+    head->addWidget(btn(L("Close","إغلاق"),[&]{dlg.accept();}));
+    auto panes=row(box);box->setStretchFactor(panes,1);
+    if(pens!=library.rows[pinnedPen].pen){pinnedPen=-1;filter();return;}
+    for(int key:{pinnedPen,id}){
+        auto pane=frame();panes->addWidget(pane,1);
+        auto side=col(pane,14);
+        const auto &e=library.rows[key];
+        auto title=label(e.name,17,ink(),600);fix(title);title->setWordWrap(true);side->addWidget(title);
+        auto files=e.files;S info=e.cue;
+        if(!pens){
+            auto profile=cat.get(key==id?profileId():pinnedProfile);
+            if(profile.id>=0&&!profile.deleted){
+                title->setText(profile.name);
+                if(!profile.photo.isEmpty())files={profile.photo};
+                info=L("Pressure levels  ","مستويات الضغط  ")+profile.levels()+"   ·   "+n(profile.keys)+L(" keys"," أزرار")+"   ·   "+n(profile.dials)+L(" dials"," بكرات");
+                if(!profile.spec["detail"].toString().isEmpty())info+="\n"+profile.spec["detail"].toString();
+            }else info=L("No test profile. Check the device revision.","مفيش ملف فحص. راجع إصدار الجهاز.");
+            QStringList matches;
+            for(auto link:e.links)matches<<library.rows[link.target].name+(link.retailer?L(" (retailer)"," (متجر)"):"");
+            info+="\n"+L("Pens   ","الأقلام   ")+(matches.isEmpty()?na():matches.join("   ·   "));
+        }
+        auto view=new photos::View;side->addWidget(view,1);view->showPhoto(files.value(0));
+        auto cues=label(info,14,ink());cues->setWordWrap(true);fix(cues);cues->setMinimumHeight(68);side->addWidget(cues);
+        auto tools=row(side);
+        auto next=btn(L("Next photo","صورة تانية"),[view,files]{
+            int i=(view->property("angle").toInt()+1)%files.size();
+            view->setProperty("angle",i);view->showPhoto(files[i]);
+        });
+        next->setVisible(files.size()>1);tools->addWidget(next);
+        tools->addStretch();tools->addWidget(btn(L("Fit","ملاءمة"),[view]{view->zoom(0);}));
+    }
+    auto note=label(pens?L("Check the exact device revision. Similar pens may use different protocols.",
+        "راجع إصدار التابلت قبل اختيار القلم. تشابه الشكل مش دليل على التوافق."):L("Confirm the model and revision before choosing a pen.","راجع كود الجهاز وإصداره قبل اختيار القلم."),13,muted());
+    box->addWidget(note);dlg.exec();
+    pinnedPen=-1;filter();
+}
+S angleCaption()const{
+    return L("Next photo","صورة تانية")+"   "+n(angle+1)+L(" of "," من ")+n(photosShown.size());
+}
+void displayDetails(){
+    const int id=entryId(),profile=profileId();
+    const bool valid=id>=0, deleted=removed->isChecked();
+    const auto e=valid?library.rows.at(id):photos::Entry();
+    const auto m=cat.get(profile);
+    const bool diagnostic=valid&&profile>=0&&!m.deleted&&!deleted;
+    const bool admin=diagnostic&&!simpleMode;
+    returnLink->setVisible(!trail.isEmpty());
+    picture->setVisible(valid);
+    pairHeading->setVisible(valid);
+    productName->setText(valid?(profile>=0?m.name:e.name):L("No matches","مفيش نتائج"));
+    productType->setText(!valid?(starredOnly?L("Use the star to save a favorite","اضغط على النجمة لحفظ موديل"):L("Try another name or code","جرّب اسم أو كود تاني")):e.pen?
+        L("Pen identification","تمييز القلم"):deleted?L("Deleted profile","موديل محذوف"):
+        diagnostic?L("Test profile available","له ملف فحص"):L("Reference only","للاستعلام فقط"));
+    cue->setText(e.cue);cue->setVisible(!e.cue.isEmpty());
+    photosShown=e.files;
+    if(profile>=0&&!m.photo.isEmpty()){
+        photosShown.removeAll(m.photo);
+        // Do not mix the photo of a different colour with a chosen variant.
+        if(e.profiles.size()>1)photosShown.clear();
+        photosShown.prepend(m.photo);
+    }
+    angle=0;
+    if(valid)picture->showPhoto(photosShown.value(0));
+    expandPhoto->setVisible(!photosShown.isEmpty());
+    nextAngle->setVisible(photosShown.size()>1);
+    nextAngle->setText(angleCaption());
+    starProduct->setVisible(valid&&!deleted);
+    bool favorite=valid&&favorites().contains(e.stable);
+    starProduct->setText(favorite?"★":"☆");starProduct->setChecked(favorite);
+    starProduct->setToolTip(favorite?L("Remove favorite","إزالة من المفضلة"):L("Add favorite","إضافة للمفضلة"));
+    starProduct->setAccessibleName(starProduct->toolTip());
+    compareAction->setVisible(valid&&!deleted);
+    compareAction->setText(pinnedPen<0?(e.pen?L("Compare pens","قارن بقلم تاني"):L("Compare","مقارنة")):
+        pinnedPen==id?L("Cancel comparison","إلغاء المقارنة"):
+        L("Compare now","قارن دلوقتي"));
+    useProfile->setVisible(admin);
+    supportProfile->setVisible(admin);
+    editAction->setEnabled(admin);deleteAction->setEnabled(profile>=0);
+    deleteAction->setText(deleted?L("Restore","استعادة"):L("Move to deleted","نقل للمحذوفات"));
+    addAction->setEnabled(!deleted);
+    QSignalBlocker lock(variants);variants->clear();
+    for(int p:e.profiles)if(cat.get(p).deleted==deleted)
+        variants->addItem(cat.get(p).name,p);
+    variants->setCurrentIndex(variants->findData(profile));
+    variants->setVisible(variants->count()>1);
+    pairHeading->setText((e.pen?L("Compatible devices","الأجهزة المتوافقة"):L("Compatible pens","الأقلام المتوافقة"))+
+        (e.links.isEmpty()?S():"   ·   "+n(e.links.size())));
+    S html;
+    for(const auto &link:e.links){
+        const auto &other=library.rows.at(link.target);
+        html+="<p style='margin:4px 0 10px'><a style='color:"+teal()+"' href='match:"+n(link.target)+"'><b>"+
+            escape(other.name)+"  ↗</b></a>";
+        if(link.retailer)html+=" &nbsp; <b style='color:"+ink()+"'>"+L("Retailer only · verify first","ترشيح متجر فقط، راجع الإصدار")+"</b>";
+        if(!link.note.isEmpty())html+="<br>"+escape(link.note);
+        html+="</p>";
+    }
+    if(valid&&e.links.isEmpty())html+=profile>=0&&m.remote()?L("Standalone controller","وحدة تحكم مستقلة"):
+        L("No confirmed match for this revision.","مفيش توافق مؤكد للإصدار ده.");
+    if(admin)html+="<p style='color:"+muted()+"'>"+profileSpecs(m)+"</p>";
+    details->setHtml("<div dir='"+S(ar?"rtl":"ltr")+"'>"+html+"</div>");
+    details->verticalScrollBar()->setValue(0);
+    details->setVisible(valid);
+}
+void clearCatalogFilters(){starredOnly=false;pinnedPen=-1;trail.clear();browse({0,-1,-1,{}});}
+void catalogPage(){
+    library.build(cat);
+    starredOnly=false;trail.clear();pinnedPen=-1;scope=0;
+    auto w=new QWidget;stack->addWidget(w);
+    auto v=col(w,0);
+    auto top=row(v);
+    returnLink=btn(L("Back","رجوع"),[this]{if(!trail.isEmpty())browse(trail.takeLast());});
+    top->addWidget(returnLink);
+    search=new QLineEdit;
+    search->setPlaceholderText(L("Search tablet, pen, model or USB ID","ابحث باسم الجهاز أو القلم أو كود الموديل أو USB"));
+    search->setClearButtonEnabled(true);search->setMinimumWidth(110);top->addWidget(search,1);
+    for(int i=0;i<3;++i){
+        auto b=scopeBtn[i]=btn(i==0?L("All","الكل"):i==1?L("Devices","الأجهزة"):L("Pens","الأقلام"),[this,i]{
+            scope=i;trail.clear();pinnedPen=-1;
+            QSignalBlocker lock(removed);removed->setChecked(false);filter();
+        });
+        b->setCheckable(true);top->addWidget(b);
+    }
+    manageCatalog=btn(L("Manage","إدارة"),[]{});
+    auto menu=new QMenu(manageCatalog);manageCatalog->setMenu(menu);
+    addAction=menu->addAction(L("Add model","إضافة موديل"),[this]{editModel(-1);});
+    editAction=menu->addAction(L("Edit profile","تعديل الموديل"),[this]{if(profileId()>=0)editModel(profileId());});
+    deleteAction=menu->addAction("",[this]{
+        int i=profileId();if(i<0)return;
+        if(!removed->isChecked()&&!ask(this,L("Move profile to Deleted? History is kept.","تنقل ملف الفحص للمحذوفات؟ السجل هيفضل محفوظ.")))return;
+        auto o=cat.edit[n(i)].toObject();o["deleted"]=!removed->isChecked();commitModel(i,o);
+    });
+    removed=new Toggle(L("Deleted profiles","المحذوفات"));removed->setParent(w);removed->hide();
+    auto trash=menu->addAction(removed->text());trash->setCheckable(true);
+    connect(trash,&QAction::toggled,removed,&QCheckBox::setChecked);
+    connect(menu,&QMenu::aboutToShow,w,[=]{QSignalBlocker b(trash);trash->setChecked(removed->isChecked());});
+    auto automatic=menu->addAction(L("Restore automatic detection","استعادة التعرّف التلقائي"),[this]{
+        if(active.isEmpty()||!devices.contains(active))return;
+        auto key=active;if(!resetSession()||key!=active)return;
+        rememberModel(devices.value(active),-1);now().manual=false;populate();go(0);
+    });
+    connect(menu,&QMenu::aboutToShow,w,[=]{automatic->setVisible(now().manual&&devices.contains(active));});
+    top->addWidget(manageCatalog);manageCatalog->setVisible(!simpleMode);
+    top->addWidget(btn(L("Back to test","رجوع للفحص"),[this]{go(0);}));
+    auto body=row(v);body->setSpacing(12);v->setStretchFactor(body,1);
+    auto results=new QVBoxLayout;body->addLayout(results,6);
+    finderTools(results,menu);
+    matches=label("",13,muted());fix(matches);results->addWidget(matches);
+    gallery=new QListWidget;
+    gallery->setViewMode(QListView::IconMode);gallery->setResizeMode(QListView::Adjust);
+    gallery->setMovement(QListView::Static);gallery->setSpacing(0);
     gallery->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
-    gallery->setSpacing(0);
-    gallery->verticalScrollBar()->setSingleStep(36);
-    gallery->setUniformItemSizes(true);
-    gallery->setGridSize(QVector<QSize>{{231,179},{273,211},{323,248}}.value(pref.value("tileSize",0).toInt(),QSize(231,179))); // 0x14001f8a0, 0xb3000000e7
     gallery->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    gallery->verticalScrollBar()->setSingleStep(36);gallery->setUniformItemSizes(true);
+    gallery->setGridSize(QVector<QSize>{{231,179},{273,211},{323,248}}.value(pref.value("tileSize",0).toInt(),QSize(231,179)));
     gallery->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    gallery->setItemDelegate(new Tile(gallery));
-    v->addWidget(gallery, 1);
-    details = new QTextBrowser;
-    details->setFixedHeight(106);
-    details->document()->setDocumentMargin(9);
-    details->setOpenLinks(false);
-    connect(details, &QTextBrowser::anchorClicked, details, [this](QUrl url) {
-        if(url.scheme()=="vendor"&&gallery->currentItem()){
-            const int idx=gallery->currentItem()->data(Qt::UserRole).toInt();
-            const auto r=vendor_pages::get(idx);
-            if(!r||cat.get(idx).deleted)return;
+    gallery->setItemDelegate(new Tile(gallery));results->addWidget(gallery,1);
+    auto panel=frame();body->addWidget(panel,4);panel->setMinimumWidth(320);
+    auto box=col(panel,13);
+    productName=label("",18,ink(),600);fix(productName);productName->setWordWrap(true);
+    auto nameline=row(box);nameline->addWidget(productName,1);starProduct=btn("",[this]{toggleStar();});starProduct->setCheckable(true);
+    starProduct->setFixedSize(40,35);starProduct->setStyleSheet("font-size:19px;padding:0;");nameline->addWidget(starProduct);
+    productType=label("",13,teal(),600);box->addWidget(productType);
+    variants=combo();variants->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
+    variants->setAccessibleName(L("Edition","الإصدار"));box->addWidget(variants);
+    picture=new photos::View;box->addWidget(picture,5);
+    auto tools=row(box);
+    expandPhoto=btn(L("Enlarge","تكبير الصورة"),[this]{zoomCatalog();});
+    nextAngle=btn("",[this]{
+        if(photosShown.isEmpty())return;
+        angle=(angle+1)%photosShown.size();picture->showPhoto(photosShown[angle]);
+        nextAngle->setText(angleCaption());
+    });
+    tools->addWidget(expandPhoto);tools->addWidget(nextAngle);tools->addStretch();
+    cue=label("",13,ink());fix(cue);cue->setWordWrap(true);box->addWidget(cue);
+    pairHeading=label("",14,ink(),600);box->addWidget(pairHeading);
+    details=new QTextBrowser;details->setOpenLinks(false);details->setMinimumHeight(90);
+    details->setStyleSheet("QTextBrowser{border:0;padding:0;background:transparent;}");
+    box->addWidget(details,3);
+    connect(details,&QTextBrowser::anchorClicked,w,[this](QUrl url){
+        if(url.scheme()=="match"){bool ok=false;int i=url.path().toInt(&ok);if(ok)followPair(i);return;}
+        if(url.scheme()=="vendor"&&profileId()>=0){
+            auto r=vendor_pages::get(profileId());if(!r||cat.get(profileId()).deleted)return;
             if(url.path()=="copy")qApp->clipboard()->setText(r->search);
             else if(url.path()=="open")openDriverPage(r->url);
             else if(url.path()=="centre")openDriverPage(r->centre);
-            return;
-        }
-        if (url.scheme() == "https")
-            QDesktopServices::openUrl(url);
+        }else if(url.scheme()=="https")QDesktopServices::openUrl(url);
     });
-    v->addWidget(details);
-    auto buttons = row(v);
-    auto summary=label("",14,muted());
-    auto open=btn(L("Open", "فتح"), [this] { chooseModel(); }, "primary");
-    auto add=btn(L("Add", "إضافة"), [this] { editModel(-1); });
-    auto edit=btn(L("Edit", "تعديل"), [this] {
-        if (gallery->currentItem())
-            editModel(gallery->currentItem()->data(Qt::UserRole).toInt());
+    auto buttons=row(box);
+    useProfile=btn(L("Use for test","اختيار للفحص"),[this]{chooseModel();},"primary");
+    supportProfile=btn(L("Test support","دعم الفحص"),[this]{
+        if(profileId()<0)return;
+        catalogSupport=profileId();openDiagnostics(4);
     });
-    auto remove=btn(L("Delete", "حذف"), [this] {
-        if (!gallery->currentItem())
-            return;
-        int i = gallery->currentItem()->data(Qt::UserRole).toInt();
-        if (!removed->isChecked() &&
-            !ask(this, L("Move this entry to Deleted? Test history is kept.", "نقل للمحذوفات مع حفظ سجل الفحص؟")))
-            return;
-        auto o = cat.edit[n(i)].toObject();
-        o["deleted"] = !removed->isChecked();
-        commitModel(i, o);
+    compareAction=btn("",[this]{compareProducts();});
+    compareAction->setStyleSheet("QPushButton{padding:0 5px;color:"+teal()+";font-weight:600;background:"+wash()+"}QPushButton:hover{border:1px solid "+teal()+"}");
+    buttons->addWidget(useProfile,1);buttons->addWidget(supportProfile);buttons->addWidget(compareAction,1);
+    for(auto b:{useProfile,supportProfile})b->setStyleSheet("padding:0 6px;font-size:13px;");
+    connect(search,&QLineEdit::textChanged,w,[this]{trail.clear();filter();});
+    connect(removed,&QCheckBox::toggled,w,[this]{starredOnly=false;scope=1;trail.clear();pinnedPen=-1;filter();});
+    connect(gallery,&QListWidget::currentRowChanged,w,[this]{displayDetails();});
+    connect(gallery,&QListWidget::itemDoubleClicked,w,[this]{zoomCatalog();});
+    connect(variants,QOverload<int>::of(&QComboBox::currentIndexChanged),w,[this](int i){
+        if(i<0||!gallery->currentItem())return;
+        const int id=variants->itemData(i).toInt();auto m=cat.get(id);
+        auto it=gallery->currentItem();it->setData(Qt::UserRole,id);it->setData(Qt::UserRole+1,m.photo);
+        it->setData(Qt::UserRole+2,m.code);it->setText(m.name);it->setToolTip(m.name);displayDetails();
     });
-    buttons->addWidget(summary);
-    buttons->addStretch();
-    auto autoModel=btn(L("Automatic","تلقائي"),[this] {
-        if(active.isEmpty()||!devices.contains(active))return;
-        auto key=active;
-        if(!resetSession()||key!=active)return;
-        rememberModel(devices.value(active),-1);
-        now().manual=false;
-        populate();go(0);
-    });
-    buttons->addWidget(autoModel);
-    for(auto *b:{add,edit,remove,open}) buttons->addWidget(b);
-    auto updateList=[=] {
-        summary->setText(n(gallery->count())+" / "+n(cat.list.size()));
-        autoModel->setVisible(now().manual && devices.contains(active));
-        open->setEnabled(gallery->currentItem() && !removed->isChecked());
-        add->setEnabled(!removed->isChecked());
-        edit->setEnabled(open->isEnabled());
-        remove->setEnabled(gallery->currentItem()!=nullptr);
-        remove->setText(removed->isChecked()?L("Restore","استعادة"):L("Delete","حذف"));
-    };
-    // Triggered after the signal-blocked filter, even if no rows remain.
-    connect(details,&QTextBrowser::textChanged,summary,updateList);
-    connect(search, &QLineEdit::textChanged, this, [this] { filter(); });
-    connect(removed, &QCheckBox::toggled, this, [this] { filter(); });
-    connect(gallery, &QListWidget::currentRowChanged, this, [this] { displayDetails(); });
-    connect(gallery, &QListWidget::itemDoubleClicked, this, [this] { chooseModel(); });
 }
-void filter() {
-    QSignalBlocker b(gallery);
-    int previously=gallery->currentItem()?gallery->currentItem()->data(Qt::UserRole).toInt():now().model;
+void filter(int wanted=-1,int preferred=-1){
+    QSignalBlocker lock(gallery);
+    if(wanted<0){
+        preferred=gallery->currentItem()?profileId():now().model;
+        wanted=gallery->currentItem()?entryId():library.byProfile.value(preferred,-1);
+    }
     gallery->clear();
-    int match=-1;
-    S text = norm(S(search->text()).replace("+","PLUS"));
-    if (text == "G960PLUS" || text == "G960PLUSE")
-        text = "G960SPLUS";
-    for (auto &m : cat.list) {
-        if (m.deleted != removed->isChecked())
-            continue;
-        if (!text.isEmpty() && !norm(m.name + m.code + m.usb).contains(text))
-            continue;
-        if (text.isEmpty() && !m.name.contains(search->text().trimmed(), Qt::CaseInsensitive))
-            continue;
-        if(m.id==previously)match=gallery->count();
-        auto it = new QListWidgetItem(m.name, gallery);
-        it->setData(Qt::UserRole, m.id);
-        it->setData(Qt::UserRole + 1, m.photo);
-        it->setData(Qt::UserRole + 2, m.code);
-        it->setToolTip(m.name);
+    S term=photos::searchToken(search->text());
+    if(term.isEmpty())term=search->text().trimmed();
+    if(term=="G960PLUS"||term=="G960PLUSE")term="G960SPLUS";
+    for(int i=0;i<3;++i)scopeBtn[i]->setChecked(scope==i);
+    const auto marked=favorites();starFilter->setChecked(starredOnly);
+    int selected=0;
+    for(int id=0;id<library.rows.size();++id){
+        const auto &e=library.rows.at(id);
+        if(starredOnly&&!marked.contains(e.stable))continue;
+        if((scope==1&&e.pen)||(scope==2&&!e.pen)||!e.matches(term))continue;
+        int profile=-1,matched=-1;
+        for(int p:e.profiles){
+            const auto &m=cat.list.at(p);
+            if(m.deleted!=removed->isChecked())continue;
+            if(profile<0||preferred==p)profile=p;
+            if(!term.isEmpty()&&(matched<0||p==preferred)&&e.profiles.size()>1&&
+               photos::searchToken(m.name+" "+m.code+" "+m.usb).contains(term))matched=p;
+        }
+        if(matched>=0)profile=matched;
+        if(profile<0&&(removed->isChecked()||(!e.profiles.isEmpty()&&e.links.isEmpty())))continue;
+        auto m=cat.get(profile);
+        if(id==wanted)selected=gallery->count();
+        const S name=profile>=0&&e.profiles.size()==1?m.name:e.name;
+        auto it=new QListWidgetItem(name,gallery);
+        it->setData(Qt::UserRole,profile);
+        it->setData(Qt::UserRole+1,profile>=0?m.photo:e.files.value(0));
+        it->setData(Qt::UserRole+2,e.pen?L("Pen","قلم"):(profile>=0?m.code:e.code));
+        it->setData(Qt::UserRole+3,id);it->setToolTip(name);
     }
-    if (gallery->count()){
-        gallery->setCurrentRow(qMax(0,match));
-        gallery->scrollToItem(gallery->currentItem());
-    }
+    matches->setText((removed->isChecked()?L("Deleted profiles","المحذوفات"):pinnedPen>=0?
+        L("Choose another to compare with ","اختار التاني للمقارنة مع ")+S("\u200e")+library.rows[pinnedPen].name:
+        L("Results","نتائج البحث"))+(pinnedPen<0?"    ·    "+n(gallery->count()):S()));
+    if(gallery->count()){gallery->setCurrentRow(selected);gallery->scrollToItem(gallery->currentItem());}
     displayDetails();
 }
 bool resetSession() {
@@ -398,6 +590,7 @@ void chooseModel() {
     if (!gallery->currentItem() || removed->isChecked())
         return;
     int chosen=gallery->currentItem()->data(Qt::UserRole).toInt();
+    if(chosen<0||chosen>=cat.list.size()||cat.get(chosen).deleted)return;
     auto key=active;
     if (chosen!=now().model && !resetSession())
         return;
@@ -426,6 +619,7 @@ bool commitModel(int i, Obj o) {
         return false;
     }
     cat.load();
+    library.build(cat);trail.clear();pinnedPen=-1;
     filter();
     return true;
 }

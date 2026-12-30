@@ -17,6 +17,7 @@ int visibleIndex(int first,int direction) {
 }
 void advanceStep(int direction=1) {
     if(page || !now().running||simpleReview)return;
+    if(routeLive()&&direction==1){nextSymptomStep();return;}
     if(now().probe.trial.id>=0){if(focusMode)full(false);now().probe.finish();openDiagnostics(3);return;}
     const int dest=visibleIndex(now().task+direction,direction);
     if(dest<0){
@@ -110,7 +111,7 @@ void initGuide(QPushButton *clear,QPushButton *result,QPushButton *fullButton) {
     guidance.guideLayout->setStretch(0,1);
     drawingCol->insertWidget(2,guideWidget);
     tips=guidance.guideText;
-    tips->setStyleSheet("font-size:13px;font-weight:500;background:transparent;color:"+ink());
+    tips->setStyleSheet("font-size:14px;font-weight:500;background:transparent;color:"+ink());
     tips->setMinimumWidth(1);
     bar=guidance.guideProgress;
     bar->setStyleSheet("QProgressBar{background:"+edge()+";border:0;border-radius:2px}QProgressBar::chunk{background:"+teal()+";border-radius:2px}");
@@ -252,7 +253,7 @@ void updateGuide(const Model&m, S tip) {
                   (complete?L("Next step","الخطوة التالية"):L("Move on without marking this step complete","تخطّي بدون احتساب نجاح"))+" · "+taskName(dest));
     if(next->property("filled")!=QVariant(advance)){
         next->setProperty("filled",advance);
-        next->setStyleSheet(advance?"padding:0 6px;font-size:13px;font-weight:600;color:white;background:#5059b9;border:0;":"padding:0 6px;font-size:13px;font-weight:600;");
+        next->setStyleSheet(advance?"padding:0 6px;font-size:13px;font-weight:600;color:white;background:#216c73;border:0;":"padding:0 6px;font-size:13px;font-weight:600;");
     }
     ui::adorn(next,last?ui::Report:complete?ui::Next:ui::Skip,advance?S("white"):ink(),17);
     if(working && relevant && a.task==Controls && a.unplaced && !a.lastSignalMapped)
@@ -662,13 +663,15 @@ void updateCoach(const Session &a,const Model &m){
     const bool trialActive=a.probe.trial.id>=0;
     const bool drawing=a.task==Draw&&!trialActive;
     updateManual(a,m);
-    gridTools[0]->setVisible(drawing);
+    gridTools[0]->setVisible(drawing&&a.running&&!a.strokes.isEmpty());
     gridTools[0]->setEnabled(drawing&&a.running&&!a.strokes.isEmpty());
     gridTools[1]->setVisible(!trialActive&&(drawing||a.task==Coverage));
     gridTools[1]->setEnabled(devices.contains(active)&&!m.remote());
+    gridTools[2]->setVisible(!simpleMode&&(devices.contains(active)||!a.id.isEmpty()));
+    gridTools[3]->setVisible(!a.id.isEmpty());
     gridTools[2]->setEnabled(devices.contains(active)||!a.id.isEmpty());
     gridTools[3]->setEnabled(!a.id.isEmpty());
-    gridTools[4]->setVisible(a.task!=Photo&&a.task!=Controls&&a.task!=PenKeys&&!m.remote());
+    gridTools[4]->setVisible(devices.contains(active)&&a.task!=Photo&&a.task!=Controls&&a.task!=PenKeys&&!m.remote());
     gridTools[4]->setEnabled(devices.contains(active));
     syncGuard(a,m);
     const bool show=howTo->isChecked() && !detailsOpen;

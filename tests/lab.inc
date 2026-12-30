@@ -136,7 +136,7 @@ int labTest(Lab &l) {
     CHECK(l.now().peak > 8000);
     CHECK(!kam.running && kam.peak>13000);
     l.go(2);
-    CHECK(l.gallery->count() == 238);
+    CHECK(l.gallery->count() == 486);
     l.search->setText("G960 plus");
     CHECK(l.gallery->count() == 1);
     l.search->clear();

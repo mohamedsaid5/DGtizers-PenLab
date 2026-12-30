@@ -190,7 +190,7 @@ class WinTab {
            sys.inOrigin[0]==x.lo && sys.inOrigin[1]==y.lo &&
            sys.inExtent[0]==width && sys.inExtent[1]==height)
             mapped.offer(sys.systemXY[0],sys.systemXY[1],sys.systemExtent[0],sys.systemExtent[1]);
-        lstrcpynW(options.name, L"PenLab 1.6.1 Beta", 40);
+        lstrcpynW(options.name, L"PenLab 2.0.0 Beta", 40);
         options.options |= 4u; // CXO_MESSAGES
         options.base = message;
         options.relative = 0;
