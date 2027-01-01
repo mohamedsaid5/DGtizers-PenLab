@@ -555,15 +555,19 @@ void initCoach(QVBoxLayout *sc) {
     penLayoutChoice->setMinimumHeight(30);
     penLayoutChoice->setStyleSheet("font-size:12px;");
     penLayoutChoice->setAccessibleName(L("Physical pen layout","تجهيزات القلم الفعلي"));
-    penLayoutChoice->setToolTip(L("Use the supplied pen or select a replacement for this session. This never assigns a key.",
-        "اختار القلم المرفق أو مواصفات قلم بديل للفحص ده. مش محتاج تربط الأزرار."));
+    penLayoutChoice->setToolTip(L("Use the supplied pen or choose the physical layout. Saved for this device and model. Auto clears it.",
+        "اختيارك هيتحفظ للجهاز والموديل ده. اختار تلقائي لإلغاء التخصيص."));
     penLayoutChoice->addItems({L("Auto · supplied pen","تلقائي · القلم المرفق"),L("Nib only","سن فقط"),
         L("1 switch","زر واحد"),L("2 switches","زرّين"),L("3 switches","٣ أزرار"),
         L("Nib + eraser","سن وممحاة"),L("1 switch + eraser","زر وممحاة"),
         L("2 switches + eraser","زرّين وممحاة"),L("3 switches + eraser","٣ أزرار وممحاة")});
     connect(penLayoutChoice,QOverload<int>::of(&QComboBox::activated),this,[this](int i){
         if(i<0||i>8||now().task!=PenKeys||i-1==now().penOverride)return;
-        now().penOverride=i-1;now().clearPenMarks();previewIndex=-1;
+        auto &state=now();const auto key=penSetting(state.identity,state.model);
+        if(!key.isEmpty()){
+            if(i==0)pref.remove(key);else pref.setValue(key,i-1);
+        }
+        state.penOverride=i-1;state.clearPenMarks();previewIndex=-1;
         if(!now().id.isEmpty())now().dirty=true;
         refresh();
     });
@@ -681,6 +685,11 @@ void updateCoach(const Session &a,const Model &m){
         previewIndex=-1;lessonTask=a.task;lessonDevice=active;
     }
     penLayoutChoice->setVisible(!trialActive&&a.task==PenKeys&&relevant&&!detailsOpen);
+    if(a.task==PenKeys){
+        int layout=cat.get(a.model).penLayout();
+        S text=L("Auto · ","تلقائي · ")+(penlayout::valid(layout)?penLayoutChoice->itemText(layout+1):L("Choose layout","حدّد شكل القلم"));
+        if(penLayoutChoice->itemText(0)!=text)penLayoutChoice->setItemText(0,text);
+    }
     if(penLayoutChoice->currentIndex()!=a.penOverride+1){
         QSignalBlocker block(penLayoutChoice);penLayoutChoice->setCurrentIndex(a.penOverride+1);
     }

@@ -41,11 +41,17 @@ int main(int argc, char **argv) {
     match(L"USB", L"256C:2008", 65, false, L"HUION_M22c_123456");
     match(L"USB", L"2FEB:0005", 125);
     match(L"USB", L"2FEB:0008", 17);
+    match(L"VEIKK VK1060Pro",L"2FEB:0008",-1,true);
+    match(L"VEIKK VK1061XV",L"2FEB:0008",-1,true);
     match(L"USB", L"2FEB:0009", 21, true);
     match(L"USB", L"2FEB:000B", 124);
     match(L"VEIKK VK1060PRO", L"2FEB:0007", -1);
     match(L"BOSTO T1060K", L"0000:0000", 15);
     match(L"BOSTO", L"0ED1:7821", -1, true);
+    match(L"BOSTO T 1060 K V14",L"0ED1:7821",15);
+    match(L"BOSTO T1060-KD",L"0ED1:7821",-1,true);
+    match(L"BOSTO T1060_K_D",L"0ED1:7821",-1,true);
+    match(L"BOSTO T1061XV",L"0ED1:7821",-1,true);
     match(L"BOSTO 16HD ? T0640 V14 00 1225 ?", L"0ED1:7821", -1,true);
     match(L"BOSTO T0640K V14", L"0ED1:7821",20);
     match(L"BOSTO T640KD", L"0ED1:7821",-1,true);

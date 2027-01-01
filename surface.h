@@ -111,6 +111,9 @@ class Surface : public QWidget {
         auto &a = *s;
         auto &m = model;
         bool pen = (!map && a.task == PenKeys && !m.pen.isEmpty());
+        // The numbered reference is a visual checklist, never a HID mapping.
+        const bool manualMap=map&&a.running&&!a.ambig&&!a.changedLayout(m)&&
+            m.map["geometryOnly"].toBool()&&m.keys>0&&m.map["pts"].toArray().size()==m.keys+m.dials;
         bool reference = map && !m.layout.isEmpty();
         QPixmap pic = artwork(pen ? m.pen : reference ? m.layout : m.photo,1600,pen || reference);
         if(a.task==PenKeys && (!pen || pic.isNull())){
@@ -182,8 +185,8 @@ class Surface : public QWidget {
                 const bool inferred=a.panel.temporary&&a.panel.verified&&!dial&&a.panel.preview==i+1;
                 pulse(pt,!a.panel.testing&&trusted&&(flash||(!dial&&a.down.contains(dataId))),
                       !a.panel.testing&&trusted&&(dial?a.dir.value(dataId)==3:a.up.contains(dataId)),
-                      m.position()?n(i+1):"·",trusted?a.spin.value(dataId)*.35*(rawId<0?-1:1):0.,dial);
-                if(!a.panel.testing&&a.task==Controls&&a.probe.trial.id<0&&m.position()&&!a.ambig&&!a.changedLayout(m)){
+                      (m.position()||manualMap)?n(i+1):"·",trusted?a.spin.value(dataId)*.35*(rawId<0?-1:1):0.,dial);
+                if(!a.panel.testing&&a.task==Controls&&a.probe.trial.id<0&&(m.position()||manualMap)&&!a.ambig&&!a.changedLayout(m)){
                     // Segmented outer rings distinguish human observations
                     // from the filled circles driven by HID events.
                     const auto manual=[&](int control,int start,int span){
@@ -249,7 +252,7 @@ class Surface : public QWidget {
         if (a.task == PenKeys) {
             SurfaceGuides{p,a,m,double(width()),double(height()),full}.penStatus();
         } else if (map) {
-            if(a.running&&a.probe.trial.id<0&&!a.panel.testing&&(a.changedLayout(m)||!m.position()||a.ambig)&&a.keyCount(m)){
+            if(!manualMap&&a.running&&a.probe.trial.id<0&&!a.panel.testing&&(a.changedLayout(m)||!m.position()||a.ambig)&&a.keyCount(m)){
                 // A count override does not create coordinates for unmapped keys.
                 const int count=a.keyCount(m),cols=qMin(count,qMax(1,(width()-12)/31));
                 const int first=qBound(1,a.operatorFocus<=count?a.operatorFocus-cols/2:1,count-cols+1);
@@ -305,6 +308,7 @@ class Surface : public QWidget {
                 dirText+="  D"+n(i)+" "+(flags&(raw>0?1:2)?"↻":"·")+(flags&(raw>0?2:1)?"↺":"·");
             }
             const auto label=(a.panel.verified||a.panel.failed||a.controlsPassed(m))?a.layoutState(m):
+                manualMap?L("Manual guide · numbers show the order to test, not the signal ID","دليل يدوي · الأرقام لترتيب الاختبار، والإشارة وحدها ما بتحدّدش الزر"):
                 m.position()&&!a.signalSource().isEmpty()?a.signalSource():
                 m.position()?L("Choose Check positions to follow the ring","اختار تحقّق من المواضع عشان تتبع الدائرة"):
                 L("Reference only · order unknown", "مرجع فقط · ترتيب غير مؤكد");

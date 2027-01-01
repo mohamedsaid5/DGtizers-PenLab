@@ -237,7 +237,7 @@ void run(Job &j, const Str &key, const Offer &consent) {
     Com<IUpdateSession> session;
     require(CoCreateInstance(__uuidof(UpdateSession), nullptr, CLSCTX_INPROC_SERVER, __uuidof(IUpdateSession),
                              reinterpret_cast<void **>(session.out())));
-    Text app(L"PenLab 2.0.0 Beta");
+    Text app(L"PenLab 2.1.0 Beta");
     require(session->put_ClientApplicationID(app.p));
     Com<IUpdateSearcher> search;
     require(session->CreateUpdateSearcher(search.out()));

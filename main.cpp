@@ -440,7 +440,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         prepared = false;
         applyExperience();
         branding::load(pref);
-        setWindowTitle(branding::title("PenLab 2.0.0 Beta"));
+        setWindowTitle(branding::title("PenLab 2.1.0 Beta"));
         ar = pref.value("ar", false).toBool();
         dark = pref.value("followOS",false).toBool()?qApp->palette().color(QPalette::Window).lightness()<128:pref.value("dark", false).toBool();
         fold = pref.value("fold", QGuiApplication::primaryScreen()->availableGeometry().width()<1080).toBool();
@@ -592,8 +592,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             refresh();
         if (i == 1)
             displayInfo();
-        if (i == 2)
-            filter();
+        if (i == 2)openConnected();
         if (i == 3){
             history();
             if(!openingReview && pendingReports.isEmpty()){
@@ -711,8 +710,7 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
             }
             s.identity = d;
             if (!s.manual && !s.running && !s.dirty) {
-                if(s.model!=i)s.resetManualLayout();
-                s.model = i;
+                if(s.model!=i||fresh){s.resetManualLayout();s.model=i;restorePen(s);}
                 s.manual=saved>=0;
                 s.ambig = amb;
             }
@@ -803,6 +801,8 @@ struct Lab : QWidget, QAbstractNativeEventFilter {
         route->setCurrentIndex(wt ? 2 : s.direct ? 1 : 0);
         route->setEnabled(!active.isEmpty() && !s.running);
         serial->setText(s.serial);
+        if(page==2&&loaded[2]&&(lastCatalogOwner!=active||lastCatalogModel!=s.model))openConnected();
+        if(page==8)updateHome();
         if (!page)
             refresh();
         else syncPad();

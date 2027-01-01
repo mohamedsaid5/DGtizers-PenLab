@@ -1150,10 +1150,12 @@ struct Engine::Impl {
                 if (barrel!=ep.barrelValues.end())r.barrelValues=barrel->second;
                 Event e;
                 if (direct && r.direct(e, fixSecondaryTip, ep.tipReports.count(b[0])!=0)) {
+                    packet::mergeVK(e,ep.profile,b,int(size));
                     s.pen(out, e);
                     continue;
                 }
                 if (r.switches(e, fixSecondaryTip)) {
+                    packet::mergeVK(e,ep.profile,b,int(size));
                     e.signalName = L"Digitizer HID";
                     s.pen(out, e, true);
                     continue;

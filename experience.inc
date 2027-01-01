@@ -86,7 +86,7 @@ void simpleWidgets(QLabel *heading,QPushButton *choose,QPushButton *infoButton){
     stepButtons.clear();stepStates.clear();summaryButtons.clear();
     if(!simpleMode)return;
     simpleHeading=heading;heading->setText(L("Check your tablet","افحص جهازك"));
-    choose->hide();infoButton->hide();rail->hide();usbShortcut->hide();howTo->hide();
+    choose->show();infoButton->hide();rail->hide();usbShortcut->hide();howTo->hide();
     howTo->setChecked(true);
     auto strip=simpleStrip=new QWidget;
     auto steps=new QHBoxLayout(strip);steps->setSpacing(6);steps->setContentsMargins(0,0,0,0);
@@ -198,13 +198,15 @@ void simpleReadout(const Model &m){
     if(!a.running){
         prompt=a.id.isEmpty()?L("Press Start test, then follow the example.","اضغط «بدء الفحص» واتبع الحركة في الرسم."):
             L("Press Resume to continue, or open Summary to review your checks.","اضغط «استكمال» أو افتح «الملخّص» لمراجعة الفحص.");
-        if(a.ambig)prompt+=L(" Confirm the model in Advanced mode."," أكّد الموديل في الوضع المتقدم.");
+        if(a.ambig)prompt+=L(" Use Change model to confirm the code."," اضغط «تغيير الموديل» لتأكيد الكود.");
         else if(a.identity.driverProblem)prompt+=L(" Check the driver in Advanced mode."," راجع التعريف في الوضع المتقدم.");
     }else if(complete){
         prompt=visibleIndex(a.task+1,1)<0?L("Reading recorded. Review your results.","القراءة اتسجّلت. راجع النتيجة."):
             L("Reading recorded. Choose Next.","القراءة اتسجّلت. اضغط «التالي».");
     }
     if(a.running&&a.manualDone(a.task,m))prompt=L("Manual check complete. Continue to review.","اكتمل التأكيد اليدوي. كمّل لمراجعة النتيجة.");
+    else if(a.running&&a.task==PenKeys&&a.unassignedSeen&&!a.side2)
+        prompt=L("Side signal detected without a number. Choose the switch you used and confirm.","وصلت إشارة جانبية من غير رقم. حدّد الزر اللي ضغطته وأكّد النتيجة.");
     else if(a.running&&a.task==PenKeys&&a.penSelected&&m.knownPen()){
         const int step=a.penFocus==4?m.penSides()+1:a.penFocus;
         if(step<lesson.size())prompt=lesson[step].text;

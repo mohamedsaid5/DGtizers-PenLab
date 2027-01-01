@@ -136,7 +136,11 @@ int labTest(Lab &l) {
     CHECK(l.now().peak > 8000);
     CHECK(!kam.running && kam.peak>13000);
     l.go(2);
-    CHECK(l.gallery->count() == 486);
+    CHECK(l.scope == 1 && l.gallery->count() == 381);
+    CHECK(l.profileId() == l.now().model);
+    l.scopeBtn[0]->click();
+    CHECK(l.scope == 0 && l.gallery->count() == 486);
+    l.scopeBtn[1]->click();
     l.search->setText("G960 plus");
     CHECK(l.gallery->count() == 1);
     l.search->clear();

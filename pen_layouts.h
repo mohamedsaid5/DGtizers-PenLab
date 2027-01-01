@@ -12,6 +12,10 @@ constexpr int sides(int profile) {return valid(profile)?profile&3:-1;}
 constexpr bool rear(int profile) {return valid(profile)&&(profile&tail);}
 constexpr int bundled(int id){
     switch(id){
+    // Editable working layouts for W11 and P05 bundles. Never treat
+    // the count as evidence that a physical button has passed.
+    case 15:case 18:case 20:case 74:
+    case 11:case 17:case 21:case 124:case 125:return encode(2,false);
     // XP-Pen Star G960S / Plus manual, Pen settings (First Button) and PH2 eraser.
     // https://download01.xp-pen.com/file/2020/04/Star%20G960S%26Star%20G960S%20Plus%20Manual%28English%29.pdf
     // https://www.xp-pen.com/product/ph2-battery-free-stylus.html

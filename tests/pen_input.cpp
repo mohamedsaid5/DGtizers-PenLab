@@ -25,6 +25,16 @@ int main(){
         a.running=true;a.changeTask(PenKeys);
         return a;
     };
+    {
+        auto x=session();Event sample;
+        sample.pen=sample.genericBarrel=sample.side=sample.contact=true;sample.maximum=1024;sample.value=600;
+        x.record(sample,.3,.6,false);assert(x.unassignedSeen&&!x.side&&!x.tipSeen&&!x.nibLive()&&!x.probe.nib.count);
+        unsigned char vk[]={2,0x41,0xa5,0x70,0xc6,0,6,0x7c,0,0xff,0x1f,20,15};
+        Event mixed;mixed.side=true;
+        auto profile=sensor::packet::identify(L"2FEB:0008",13,L"");
+        sensor::packet::mergeVK(mixed,profile,vk,9);assert(!mixed.side2);
+        sensor::packet::mergeVK(mixed,profile,vk,13);assert(mixed.side2&&!mixed.side);
+    }
     auto a=session();
     a.record(second,-1,-1,false);
     Event ink;

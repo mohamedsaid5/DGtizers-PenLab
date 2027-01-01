@@ -328,6 +328,10 @@ struct Catalog {
             else if (desc.contains("DECOL") || desc.contains("IT1060")) hardwareRow=104;
         }
         if (id == "28BD:5202" || id == "28BD:5203") hardwareRow = 237;
+        // A contradictory printed revision takes precedence over a shared PID.
+        if(id=="2FEB:0008" && (label+" "+hardware).contains(QRegularExpression("VK1060(PRO|PLUS|V[2-9])|VO1060|VK106[1-9]"))){
+            ambiguous=true;return -1;
+        }
         if (id == "2FEB:0008") hardwareRow = 17;
         if (id == "2FEB:000B") hardwareRow = 124;
         if (id == "2FEB:0005") hardwareRow = desc.contains("VK640V2") ? 11 : 125;
@@ -639,8 +643,8 @@ struct Session {
     qint64 panelPenTime=-1;
     int panelPenPackets=0,panelPenPressure=-1;
     bool rawEraseMode=false,pointEraseMode=false,genericSide=false;
-    bool provisionalErase=false,unknownContact=false;
-    bool nibLive()const{return contact&&!rub&&!b1&&!b2&&!b3&&!provisionalErase&&!unknownContact;}
+    bool provisionalErase=false,unknownContact=false,unassignedSeen=false;
+    bool nibLive()const{return contact&&!rub&&!b1&&!b2&&!b3&&!genericSide&&!provisionalErase&&!unknownContact;}
     bool liveSide(int i) const {return i==1?b1:i==2?b2:i==3&&b3;}
     bool switchSeen(int i) const {return i==1?side:i==2?side2:i==3&&side3;}
     bool penDone(const Model &,int k) const {
@@ -655,7 +659,7 @@ struct Session {
     void switches(const Event &e) {
         bool &s1=e.penButtonsOnly?rawB1:pointB1, &s2=e.penButtonsOnly?rawB2:pointB2;
         bool &s3=e.penButtonsOnly?rawB3:pointB3, &end=e.penButtonsOnly?rawRub:pointRub;
-        if(!e.penButtonsOnly)genericSide=e.genericBarrel;
+        if(!e.penButtonsOnly)genericSide=e.genericBarrel&&e.side;
         s1=e.side; s2=e.side2; s3=e.side3; end=e.eraser && !e.eraseModeOnly;
         b2=pointB2||rawB2; b3=pointB3||rawB3;
         if(e.penButtonsOnly)rawEraseMode=e.eraser&&e.eraseModeOnly;
@@ -664,7 +668,11 @@ struct Session {
         // Ink can echo the same secondary switch as BARREL and/or erase
         // mode. Discard that generic echo, so a later HID release cannot
         // turn it into a new primary press. An explicit primary still wins.
-        if(genericSide&&(b2||b3||provisionalErase||pointRub||rawRub))pointB1=false;
+        if(genericSide){
+            pointB1=false;
+            if(!e.penButtonsOnly&&!rawB1&&!b2&&!b3&&!provisionalErase&&!pointRub&&!rawRub)
+                unassignedSeen=true;
+        }
         b1=rawB1||pointB1;
         rub=(rawRub||pointRub) && !(b1||b2||b3);
         side|=b1; side2|=b2; side3|=b3;
@@ -673,7 +681,7 @@ struct Session {
             unknownContact=e.maximum>e.minimum && (e.value<=e.minimum||e.value>e.maximum);
             if(!unknownContact){
                 if(rub)eraser=true;
-                else if(!provisionalErase&&!b1&&!b2&&!b3)tipSeen=true;
+                else if(!genericSide&&!provisionalErase&&!b1&&!b2&&!b3)tipSeen=true;
             }
         }
     }
@@ -739,7 +747,7 @@ struct Session {
         }
         lineActive = contact = havePoint = b1 = b2 = b3 = rub = false;
         rawB1=rawB2=rawB3=rawRub=pointB1=pointB2=pointB3=pointRub=false;
-        provisionalErase=unknownContact=rawEraseMode=pointEraseMode=genericSide=false;
+        unassignedSeen=provisionalErase=unknownContact=rawEraseMode=pointEraseMode=genericSide=false;
         hasChange = false;
         change = 0;
         current = -1;
@@ -998,7 +1006,7 @@ struct Session {
             logical.side=b1;logical.side2=b2;logical.side3=b3;
             logical.eraser=rub||provisionalErase;
             logical.eraseModeOnly=!rub&&provisionalErase;
-            if(b1||b2||b3||unknownContact)logical.contact=false;
+            if(b1||b2||b3||genericSide||unknownContact)logical.contact=false;
             probe.input(logical,u,v,raw,task,continuity);
         }else probe.input(e,u,v,raw,task,continuity);
         if(task==Dropouts)continuity.feed(e,u,v,raw);
@@ -1048,7 +1056,7 @@ struct Session {
             current = e.value;
             pressure = sensor::packet::ratio(current, low, max);
             const bool tipReading=!e.eraser &&
-                (task!=PenKeys||(!b1&&!b2&&!b3&&!rub&&!provisionalErase&&!unknownContact));
+                (task!=PenKeys||(!b1&&!b2&&!b3&&!rub&&!genericSide&&!provisionalErase&&!unknownContact));
             if (e.contact&&tipReading) {
                 peak=qMax(peak,current);
                 values.insert(current);
@@ -1101,7 +1109,7 @@ struct Session {
                 pressureValues.clear();
             }
         }
-        contact = e.contact && (task!=PenKeys||(!b1&&!b2&&!b3&&!provisionalErase&&!unknownContact));
+        contact = e.contact && (task!=PenKeys||(!b1&&!b2&&!b3&&!genericSide&&!provisionalErase&&!unknownContact));
         if (task == Palm) overlap |= contact && !touches.isEmpty();
         if (!contact) {
             lineActive = false;

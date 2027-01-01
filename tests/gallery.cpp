@@ -23,7 +23,7 @@ int main(int argc,char **argv){
         l.now().strokes.push_back({.1,.1,.5,true,false});
         auto original=l.now().model;
         l.nav[2]->click();flush();assert(l.page==2&&l.simpleMode&&!l.manageCatalog->isVisible());
-        assert(l.gallery->count()==486);
+        assert(l.scope==1&&l.gallery->count()==381);
         int forward=0,reverse=0;
         for(int id=0;id<l.library.rows.size();++id){
             const auto &e=l.library.rows.at(id);

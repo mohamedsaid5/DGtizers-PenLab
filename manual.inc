@@ -134,6 +134,9 @@ void updateManual(const Session &s,const Model &m){
         manualKeys=k;manualDials=d;manualPen=m.penLayout();manualSizes->setVisible(!pen);
         auto add=[&](int id){manualControl->addItem(pen?penCaption(id):controlCaption(id),id);};
         if(pen){
+            const S choices=pensFor(connectedEntry());
+            manualPhotos->setText(choices.isEmpty()||choices.size()>25?L("Compatible pens","الأقلام المتوافقة"):choices+"  ↗");
+            manualPhotos->setToolTip(choices);
             for(int i=0;i<=4;i++)if(!m.knownPen()||m.penTarget(i))add(i);
         }else{
             for(int i=1;i<=k;i++)add(i);
@@ -144,6 +147,10 @@ void updateManual(const Session &s,const Model &m){
                 more[i]->setEnabled(i?d<16:k<64);
             }
         }
+    }
+    if(pen&&!s.penSelected&&(s.eraseModeSeen||s.unassignedSeen)&&!s.side2){
+        const int target=s.side||marks.contains(1)?2:1;
+        if(manualControl->findData(target)>=0)now().penFocus=target;
     }
     int pos=manualControl->findData(pen?s.penFocus:s.operatorFocus);
     if(pos<0&&manualControl->count()){
@@ -172,6 +179,9 @@ void updateManual(const Session &s,const Model &m){
     manualHint->setText(pos<0?L("Set the number of keys or dials with +.","حدّد عدد الأزرار أو البكرات بعلامة +."):
         s.manualDone(s.task,m)?L("Manual check complete. Select an item to correct it.","تم التأكيد اليدوي. اختار أي عنصر لتعديله."):
         pen&&s.eraseModeSeen&&!s.side2?L("Erase mode detected. Select the part you used and confirm it.","وصل أمر مسح. اختار الزر أو الاستيكة اللي جرّبتها وأكّد النتيجة."):
+        pen&&s.unassignedSeen&&!s.side2?L("Side signal, no number. Select the button you pressed and confirm.","وصلت إشارة من غير رقم. اختار الزر اللي ضغطت عليه وأكّد النتيجة."):
+        pen&&s.side2?L("Button 2 detected. Manual checks are recorded separately.","تم رصد زر القلم ٢. التأكيد اليدوي بيتسجّل لوحده."):
         pen?L("Choose the pen layout above. Each decision moves to the next part.","اختار نوع القلم فوق. بعد كل تأكيد هننقل للجزء التالي."):
+        !pen&&m.map["geometryOnly"].toBool()&&!s.changedLayout(m)?L("Press the circled key. Confirm what happened to move on.","اضغط الزر اللي عليه دايرة بنفسجي، وأكّد النتيجة عشان ننتقل للي بعده."):
         L("Adjust the counts here. Each decision moves to the next control.","عدّل العدد من هنا. بعد كل تأكيد هننقل للعنصر التالي."));
 }

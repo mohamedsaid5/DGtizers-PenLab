@@ -30,7 +30,7 @@ void testsPage() {
     auto scanButton=iconBtn(8,L("Rescan","إعادة البحث"),[this]{scan();});
     auto infoButton=btn("",[this]{go(4);});
     auto choose=btn("",[this]{
-        showPhotos(model());
+        pickModel();
     });
     tasks=new QListWidget;
     tasks->setUniformItemSizes(true);
@@ -171,6 +171,9 @@ void testsPage() {
     drawingCol->insertWidget(drawingCol->indexOf(canvas)+1,meter);
     ui::adorn(themeButton,dark?ui::Sun:ui::Moon);
     ui::adorn(infoButton,ui::Info);
+    choose->setObjectName("quickModel");
+    choose->setText(L("Change model","تغيير الموديل"));
+    choose->setToolTip(L("Select the code printed on the tablet","اختار الكود المكتوب على الجهاز"));
     ui::adorn(choose,ui::Select);
     ui::adorn(langButton,ui::Language);
     themeButton->setToolTip(themeButton->text());

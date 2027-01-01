@@ -21,7 +21,7 @@ inline Text bostoCode(const Device &d) {
             if (ch >= L'a' && ch <= L'z') ch = wchar_t(ch - L'a' + L'A');
         return s;
     };
-    Text desc = upper(d.name + L" " + d.hardware);
+    Text desc = upper(d.name + L"|" + d.hardware);
     if (upper(d.vidpid) != L"0ED1:7821" && desc.find(L"BOSTO") == Text::npos)
         return {};
     auto alnum = [](wchar_t c) {
@@ -36,7 +36,7 @@ inline Text bostoCode(const Device &d) {
         if (token.substr(0, 5) == L"BOSTO") token.remove_prefix(5);
         if (token.empty() || token.front() != L'T') continue;
         token.remove_prefix(1);
-        if (token.empty() && i+1 < desc.size() && desc[i] == L'-' &&
+        if (token.empty() && i+1 < desc.size() && (desc[i] == L'-'||desc[i]==L' '||desc[i]==L'_') &&
             desc[i+1] >= L'0' && desc[i+1] <= L'9') {
             const auto number = ++i;
             while (i < desc.size() && alnum(desc[i])) ++i;
@@ -46,8 +46,15 @@ inline Text bostoCode(const Device &d) {
         for (View digits : {L"430", L"640", L"1060"}) {
             if (token.substr(0,digits.size()) != digits) continue;
             auto suffix = token.substr(digits.size());
+            // Accept a separated K/KD token, never infer K from a firmware number.
+            if (suffix.empty() && i+1<desc.size() &&
+                (desc[i]==L' '||desc[i]==L'-'||desc[i]==L'_') && desc[i+1]==L'K'){
+                auto j=++i;
+                while(i<desc.size()&&alnum(desc[i]))++i;
+                suffix=View(desc).substr(j,i-j);
+            }
             // A separated '-D' cannot be treated as confirmation of K.
-            if (suffix == L"K" && i+1 < desc.size() && (desc[i] == L'-' || desc[i] == L' ') &&
+            if (suffix == L"K" && i+1 < desc.size() && (desc[i] == L'-' || desc[i] == L' ' || desc[i]==L'_') &&
                 desc[i+1] == L'D' && (i+2 == desc.size() || !alnum(desc[i+2]))) return L"?";
             if ((!family.empty() && family != digits) ||
                 (!suffix.empty() && suffix != L"K" && suffix != L"KD") ||
@@ -713,5 +720,18 @@ inline bool vendor(State &s, List &out, const Profile &p, const Byte *b, int n, 
     e.signalName = L"USB · " + Text(p.name);
     s.pen(out, e, switchesOnly);
     return true;
+}
+// A digitizer collection can expose positions but omit the second barrel
+// usage. Reuse only validated VEIKK pen frames, keeping HID coordinates.
+inline void mergeVK(Event &e,const Profile *p,const Byte *b,int n){
+    if(!p || n<9 || n!=p->length || b[1]!=0x41 ||
+       (p->proto!=Proto::VK && p->proto!=Proto::VKTilt && p->proto!=Proto::VKShort))return;
+    State scratch;List decoded;
+    if(!vendor(scratch,decoded,*p,b,n,true,false)||decoded.size()!=1||!decoded[0].pen)return;
+    const auto &valid=decoded.front();
+    if(valid.side2||valid.side){
+        e.side=valid.side;e.side2=valid.side2;
+        e.eraseModeOnly=e.eraser=false;
+    }
 }
 } // namespace sensor::packet

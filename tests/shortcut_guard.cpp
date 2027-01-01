@@ -69,7 +69,12 @@ int main(int argc,char **argv){
     l.go(4);assert(!l.guarded());l.go(0);assert(l.guarded());
     l.start->click();assert(!l.guarded() && !l.guardButton->isVisible() && l.serial->isEnabled());
     l.start->click();assert(l.guarded());
-    l.selectTask(Draw);assert(!l.guarded());key(l.canvas,Qt::Key_F11);assert(l.focusMode);
+    l.selectTask(Draw);assert(!l.guarded());
+    // Offscreen Qt can drop the active window after changing RTL and
+    // rebuilding the controls. F11 is a foreground window shortcut.
+    l.activateWindow();flush();
+    assert(QApplication::activeWindow()==&l);
+    key(l.canvas,Qt::Key_F11);assert(l.focusMode);
     key(l.canvas,Qt::Key_Escape);assert(!l.focusMode);
     l.selectTask(Controls);assert(l.guarded());
     l.guardButton->click();assert(!l.guarded());

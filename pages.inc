@@ -232,6 +232,7 @@ int entryId()const{
 int profileId()const{
     return gallery->currentItem()?gallery->currentItem()->data(Qt::UserRole).toInt():-1;
 }
+#include "model_choice.inc"
 void showPhotos(const Model &m,bool pen=false){
     ensurePage(2);starredOnly=false;
     const int id=library.byProfile.value(m.id,-1);
@@ -370,7 +371,9 @@ void displayDetails(){
     compareAction->setText(pinnedPen<0?(e.pen?L("Compare pens","قارن بقلم تاني"):L("Compare","مقارنة")):
         pinnedPen==id?L("Cancel comparison","إلغاء المقارنة"):
         L("Compare now","قارن دلوقتي"));
-    useProfile->setVisible(admin);
+    useProfile->setVisible(diagnostic&&(!simpleMode||devices.contains(active)));
+    if(diagnostic&&devices.contains(active)&&now().model==profile)
+        productType->setText(now().ambig?L("Possible match · check the code","تطابق محتمل · راجع الكود"):L("●  Connected device","●  الجهاز المتصل"));
     supportProfile->setVisible(admin);
     editAction->setEnabled(admin);deleteAction->setEnabled(profile>=0);
     deleteAction->setText(deleted?L("Restore","استعادة"):L("Move to deleted","نقل للمحذوفات"));
@@ -404,6 +407,13 @@ void catalogPage(){
     starredOnly=false;trail.clear();pinnedPen=-1;scope=0;
     auto w=new QWidget;stack->addWidget(w);
     auto v=col(w,0);
+    auto liveBar=row(v);
+    connectedLink=btn("",[this]{if(connectedEntry()<0)pickModel();else openConnected();});
+    connectedLink->setStyleSheet("color:"+successInk()+";background:"+wash()+";border-radius:8px;padding:6px;");
+    connectedLink->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
+    liveBar->addWidget(connectedLink,1);
+    changeDevice=btn(L("Change model","تغيير الموديل"),[this]{pickModel();});
+    liveBar->addWidget(changeDevice);
     auto top=row(v);
     returnLink=btn(L("Back","رجوع"),[this]{if(!trail.isEmpty())browse(trail.takeLast());});
     top->addWidget(returnLink);
@@ -431,9 +441,7 @@ void catalogPage(){
     connect(trash,&QAction::toggled,removed,&QCheckBox::setChecked);
     connect(menu,&QMenu::aboutToShow,w,[=]{QSignalBlocker b(trash);trash->setChecked(removed->isChecked());});
     auto automatic=menu->addAction(L("Restore automatic detection","استعادة التعرّف التلقائي"),[this]{
-        if(active.isEmpty()||!devices.contains(active))return;
-        auto key=active;if(!resetSession()||key!=active)return;
-        rememberModel(devices.value(active),-1);now().manual=false;populate();go(0);
+        returnToAutomatic();
     });
     connect(menu,&QMenu::aboutToShow,w,[=]{automatic->setVisible(now().manual&&devices.contains(active));});
     top->addWidget(manageCatalog);manageCatalog->setVisible(!simpleMode);
@@ -560,7 +568,7 @@ bool resetSession() {
     clean.identity = a.identity;
     clean.gridMode=qBound(0,pref.value("gridStart",0).toInt(),2);
     clean.usbRevisionAtReset=usb.revision;
-    clean.model = a.model;
+    clean.model = a.model;clean.penOverride=a.penOverride;
     clean.direct = a.direct;
     clean.manual = a.manual;
     clean.ambig = a.ambig;
@@ -590,13 +598,19 @@ void chooseModel() {
     if (!gallery->currentItem() || removed->isChecked())
         return;
     int chosen=gallery->currentItem()->data(Qt::UserRole).toInt();
+    applyDeviceModel(chosen);
+}
+void applyDeviceModel(int chosen) {
     if(chosen<0||chosen>=cat.list.size()||cat.get(chosen).deleted)return;
     auto key=active;
     if (chosen!=now().model && !resetSession())
         return;
     if(key!=active)return;
     auto &s = now();
-    s.model = chosen;
+    if(chosen!=s.model){
+        cancelRoute();simpleReview=false;s.model=chosen;restorePen(s);
+        if(model().remote())s.task=Controls;
+    }
     s.manual = true;
     s.ambig = false;
     if (!active.isEmpty())

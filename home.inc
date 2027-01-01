@@ -1,6 +1,7 @@
 // The home dashboard and the symptom wizard share the existing device session.
 QLabel *stageHint=nullptr;
 QLabel *homeName=nullptr,*homeHint=nullptr,*homeArt=nullptr,*homeState=nullptr;
+QPushButton *homeChange=nullptr,*homePens=nullptr;
 QLabel *homeCheck=nullptr;
 QVector<QPushButton*> homeActions;
 QWidget *routeStrip=nullptr;
@@ -137,10 +138,17 @@ void routeWidgets(){
 void updateHome(){
     if(!loaded[8]||!homeName)return;
     const auto m=model();bool live=devices.contains(active);
-    homeState->setText(live?L("●   Connected tablet","●   الجهاز المتصل"):L("PENLAB    /    2.0   BETA","PENLAB    /    2.0   BETA"));
+    homeState->setText(live?L("●   Connected tablet","●   الجهاز المتصل"):L("PENLAB    /    2.1   BETA","PENLAB    /    2.1   BETA"));
     homeName->setText(live?(m.name.isEmpty()?deviceList->currentText():m.name):L("What would you like to do?","تحب تبدأ بإيه؟"));
     homeHint->setText(live?L("Start a check or follow a guide for a specific symptom.","ابدأ الفحص أو اختار المشكلة عشان نحدد الخطوات المناسبة."):
         L("Connect a tablet to test it, or explore pens and devices offline.","وصّل تابلت للفحص، أو ابحث عن قلم وجهاز حتى من غير توصيل."));
+    homeChange->setVisible(live);homePens->setVisible(live&&m.id>=0);
+    if(live){
+        auto names=pensFor(connectedEntry());
+        homeState->setText(now().ambig?L("●   Check the model","●   راجع الموديل"):now().manual?L("●   Connected · manual selection","●   متصل · اختيار يدوي"):L("●   Connected tablet","●   الجهاز المتصل"));
+        homeHint->setText(now().ambig||m.id<0?L("Select the exact code on the back before testing.","اختار الكود المكتوب على ضهر التابلت قبل الفحص."):
+            names.isEmpty()?L("No pen confirmed for this model","مفيش قلم مؤكّد للموديل ده"):L("Compatible pens   ·   ","الأقلام المتوافقة   ·   ")+names);
+    }
     homeCheck->setText(live&&now().running?L("Return to test","استكمل الفحص"):L("Test device","فحص الجهاز"));
     const S file=live?m.photo:S();
     if(homeArt->property("photo").toString()!=file||homeArt->pixmap(Qt::ReturnByValue).isNull()){
@@ -157,6 +165,14 @@ void homePage(){
     homeState=label("",13,"#75e1c4",600);copy->addWidget(homeState);
     homeName=label("",24,"#ffffff",700);fix(homeName);homeName->setWordWrap(true);copy->addWidget(homeName);
     homeHint=label("",14,"#d8e6ef");fix(homeHint);homeHint->setWordWrap(true);copy->addWidget(homeHint);
+    auto tools=row(copy);
+    homeChange=btn(L("Change model","تغيير الموديل"),[this]{pickModel();});
+    homePens=btn(L("Device & pens","الجهاز والأقلام"),[this]{go(2);});
+    for(auto b:{homeChange,homePens}){
+        b->setStyleSheet("QPushButton{background:#2b4b61;color:#f4f8ff;border:1px solid #44667d;padding:4px 12px;border-radius:8px;} QPushButton:hover{background:#416486;}");
+        b->setMinimumHeight(32);tools->addWidget(b);
+    }
+    tools->addStretch();
     homeArt=label("");homeArt->setFixedSize(195,108);homeArt->setAlignment(Qt::AlignCenter);line->addWidget(homeArt);
     box->addWidget(hero);
     S titles[]={L("Test device","فحص الجهاز"),L("Find a pen","البحث عن قلم"),L("Catalog","الكتالوج"),L("USB check","فحص USB"),L("Display test","اختبار الشاشة"),L("Service history","سجل الصيانة")};
@@ -167,7 +183,7 @@ void homePage(){
         const S tint=QVector<S>{teal(),successInk(),teal(),alert(),successInk(),teal()}[i];
         auto b=btn("",[this,i]{
             if(i==1){go(2);starredOnly=false;pinnedPen=-1;trail.clear();browse({2,-1,-1,{}});search->setFocus();return;}
-            if(i==2){go(2);clearCatalogFilters();return;}
+            if(i==2){go(2);return;}
             go(QVector<int>{0,2,2,6,1,3}[i]);
         });
         homeActions<<b;b->setObjectName("homeAction"+n(i));b->setAccessibleName(titles[i]);b->setMinimumHeight(100);

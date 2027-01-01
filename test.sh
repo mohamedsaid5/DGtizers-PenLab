@@ -57,7 +57,7 @@ wait_for_group
 timeout 90 "$dir/visuals"
 timeout 90 "$dir/page"
 # These executables exercise the real Qt controls with synthetic sensors in an isolated data directory.
-for test in workflow tests_reports interaction performance usb_check coaching dropouts long_watch shortcut_guard display_guide coach_preview release130 release140 release150 release160 gallery experience branding advanced_atomic usb_simple panel_stability home20 studio20; do
+for test in workflow tests_reports interaction performance usb_check coaching dropouts long_watch shortcut_guard display_guide coach_preview release130 release140 release150 release160 gallery experience branding advanced_atomic usb_simple panel_stability home20 selection studio20; do
   qtlinux -DDRIVER_CHECK "tests/$test.cpp" "${objs[@]}" -o "$dir/$test" &
   jobslist+=($!)
   if (( ${#jobslist[@]} >= 3 )); then wait_for_group; fi
@@ -65,6 +65,6 @@ done
 qtlinux -DTEST_LAB -DDRIVER_CHECK main.cpp "${objs[@]}" -o "$dir/uitest" &
 jobslist+=($!)
 wait_for_group
-for test in workflow tests_reports interaction performance usb_check coaching dropouts long_watch shortcut_guard display_guide coach_preview release130 release140 release150 release160 gallery experience branding advanced_atomic usb_simple panel_stability home20 studio20 uitest; do timeout 90 "$dir/$test";done
+for test in workflow tests_reports interaction performance usb_check coaching dropouts long_watch shortcut_guard display_guide coach_preview release130 release140 release150 release160 gallery experience branding advanced_atomic usb_simple panel_stability home20 selection studio20 uitest; do timeout 90 "$dir/$test";done
 
 QT_SCALE_FACTOR=1.5 timeout 90 "$dir/panel_stability"
