@@ -1,0 +1,62 @@
+name: PenLab 2.1.0 Beta release
+on:
+  push:
+    branches: [publish/penlab-v2.1.0]
+permissions:
+  contents: write
+concurrency: penlab-v2.1.0
+jobs:
+  release:
+    if: github.repository == 'mohamedsaid5/DGtizers-PenLab' && github.ref == 'refs/heads/publish/penlab-v2.1.0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      SOURCE_COMMIT: d137f92480796296039318816d892e240b6cfa4d
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify all source files and package them
+        run: |
+          mkdir -p previous output
+          sha256sum --quiet -c SOURCE.sha256
+          python3 tools/backup.py output/PenLab-2.1.0-Beta-Source.zip
+      - name: Install release tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xdelta3
+          python3 -m venv "$RUNNER_TEMP/gallery"
+          "$RUNNER_TEMP/gallery/bin/pip" install --only-binary=:all: PyMuPDF==1.26.6
+      - name: Download and verify public 2.0.0 base assets
+        run: |
+          base=https://github.com/mohamedsaid5/DGtizers-PenLab/releases/download/v2.0.0
+          for asset in PenLab-2.0.0-Beta.exe PenLab-Setup-2.0.0-Beta.exe Sources.txt; do
+            curl -fsSL --retry 3 "$base/$asset" -o "previous/$asset"
+          done
+          for lang in AR EN; do
+            curl -fsSL --retry 3 "$base/PenLab-2.0-Gallery-$lang.pdf" -o "previous/$lang.pdf"
+          done
+          sha256sum -c publishing/previous.sha256
+      - name: Restore and verify the two approved Windows executables
+        run: |
+          for name in PenLab PenLab-Setup; do
+            xdelta3 -d -s "previous/$name-2.0.0-Beta.exe" "publishing/$name-2.1.0-Beta.exe.vcdiff" "output/$name-2.1.0-Beta.exe"
+          done
+          sha256sum -c publishing/approved.sha256
+      - name: Create the illustrated guides and checksums
+        run: |
+          "$RUNNER_TEMP/gallery/bin/python" publishing/gallery.py . previous output
+          sed -e 's/PenLab 2\.0 Beta/PenLab 2.1.0 Beta/g' -e 's/v2\.0\.0/v2.1.0/g' previous/Sources.txt >output/Sources.txt
+          sha256sum -c publishing/approved.sha256
+          cd output
+          sha256sum *.exe *.pdf *.zip Sources.txt > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - name: Publish verified files against the source commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: mohamedsaid5/DGtizers-PenLab
+        run: |
+          test "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$SOURCE_COMMIT"
+          gh release create v2.1.0 output/* --target "$SOURCE_COMMIT" --prerelease --title "PenLab 2.1.0 Beta · Windows x64" --notes-file publishing/notes.md
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/v2.1.0" --jq .object.sha)" = "$SOURCE_COMMIT"
+          gh release view v2.1.0 --json assets,url --jq '{url,files: [.assets[].name]}'
